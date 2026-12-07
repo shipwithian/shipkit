@@ -6,7 +6,7 @@
 
 A major release: ShipKit moves from pull requests to trunk-based development. Every change is pushed to `main` in small increments, each checked before the push and reviewed after it, and CI decides the deploy. The commands, skills, rules, and config that served pull requests change with it. [UPGRADE.md](UPGRADE.md#upgrading-to-70) has the steps.
 
-- **`shipkit:ship` (new):** the one way a change reaches the trunk. It rebases onto `origin/<trunk>`, runs `composer ci:check`, and pushes only when every check is green, retrying once when someone pushed first. It warns when a batch grows past `shipkit.ship.batch_lines` (400 changed lines, lock files and generated code aside). After the push it reviews what it pushed. `--review=later` leaves the review to `shipkit:review`. It ships from the trunk or from a short-lived local branch or worktree, pushing to the trunk and never the branch, and warns when the oldest commit is older than `shipkit.ship.branch_hours` (24).
+- **`shipkit:ship` (new):** the one way a change reaches the trunk. It rebases onto `origin/<trunk>`, runs `composer ci:check`, and pushes only when every check is green, retrying once when someone pushed first. It warns when a batch grows past `shipkit.ship.batch_lines` (400 changed lines, lock files and generated code aside). After the push it reviews what it pushed. `--review=later` leaves the review to `shipkit:review`. It ships from the trunk or from a short-lived local branch or worktree, pushing to the trunk and never the branch, and warns when the oldest commit is older than `shipkit.ship.max_age_hours` (24).
 - **Flags (new), on Laravel Pennant, which core now requires:**
     - A flag is a class in `app/Flags` extending `ShipKit\Core\Flags\Flag`. It starts off, and switching it for everyone also covers users checked later.
     - `shipkit:flag {flag} on|off [--user=]` switches one.
@@ -15,7 +15,7 @@ A major release: ShipKit moves from pull requests to trunk-based development. Ev
     - The new `flags` rule says how to check, test and remove one.
 - **`shipkit:review`:** reviews a range of commits (`origin/<trunk>..HEAD` by default) instead of a pull request, and returns findings with a severity: `fix-first`, `fix-next`, or `note`. `--publish` sets the `shipkit/review` status on the last commit, failing when a `fix-first` finding exists, and files the findings as one issue labelled `review`. The review is feedback, not a gate. The verdicts, the pull request comment, `--pr`, `--dry-run`, and the CODEOWNERS cap are gone.
 - **`shipkit:doctor`:** checks that the trunk is GitHub's default branch, that the `review` label exists, and reports a `staging` branch left from the pull request workflow. `--fix` sets the default branch and creates the label. It no longer creates `staging` or changes merged-branch deletion.
-- **Config:** `workflow.integration_branch` becomes `workflow.trunk` (`main`). A new `ship` block holds `batch_lines`, `branch_hours`, and `review`, and a `flags` block holds `stale_days`.
+- **Config:** `workflow.integration_branch` becomes `workflow.trunk` (`main`). A new `ship` block holds `batch_lines`, `max_age_hours`, and `review`, and a `flags` block holds `stale_days`.
 - **Guidance:**
     - The `branches` rule is now the trunk rule: small increments, unfinished work switched off, revert first and then fix forward, and review findings before new work.
     - The architecture guideline has "The trunk", "What agents may push", and "What the review is for".

@@ -126,12 +126,12 @@ class ShipCommand extends Command
     }
 
     /**
-     * Warn when the oldest commit being shipped is older than shipkit.ship.branch_hours: work held
+     * Warn when the oldest commit being shipped is older than shipkit.ship.max_age_hours: work held
      * back that long is a big batch in the making. Author dates survive the rebase.
      */
     private function warnAboutAge(string $trunk): void
     {
-        $limit = (int) config('shipkit.ship.branch_hours', 24);
+        $limit = (int) config('shipkit.ship.max_age_hours', 24);
         $dates = preg_split('/\R/', trim($this->git('log --reverse --format=%at '.escapeshellarg("origin/{$trunk}..HEAD"), 'reading the commit dates'))) ?: [];
         $oldest = (int) ($dates[0] ?? 0);
 

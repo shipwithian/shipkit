@@ -120,7 +120,7 @@ return [
     | `php artisan shipkit:ship` integrates the commits on the trunk, or on a short-lived local
     | branch, into the trunk: it rebases, runs `composer ci:check`, pushes, and then reviews what it
     | pushed. batch_lines: above this many changed lines (lock files and generated files aside) it
-    | warns that the batch is too big to integrate safely. branch_hours: when the oldest commit
+    | warns that the batch is too big to integrate safely. max_age_hours: when the oldest commit
     | being shipped is older than this, it warns that the work was held back too long. review: `now`
     | reviews right after the push, `later` leaves it to `php artisan shipkit:review`. The review
     | never blocks the push.
@@ -129,7 +129,7 @@ return [
 
     'ship' => [
         'batch_lines' => 400,
-        'branch_hours' => 24,
+        'max_age_hours' => 24,
         'review' => 'now',
     ],
 
