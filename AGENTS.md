@@ -310,7 +310,7 @@ Every change is pushed to the trunk, `main` unless `php artisan config:show ship
 
 ### What agents may push
 
-Agents push through `php artisan shipkit:ship` alone, on the handoff evidence in the `implement` skill: a regression test shown failing without the change for every invariant change and bug fix, and a green `composer ci:check`, which `shipkit:ship` runs again before it pushes. Never weaken, skip, or work around a check to get a change pushed; a change to a check, a test listed in `.ai/rules/enforcement.md`, or agent guidance says why in its commit message.
+Agents push through `php artisan shipkit:ship` alone, on the handoff evidence in the `implement` skill: a regression test shown failing without the change for every invariant change and bug fix, and a green `composer ci:check`, which `shipkit:ship` runs again before it pushes. Never weaken, skip, or work around a check to get a change pushed; a change to a check, a test listed in `.ai/rules/enforcement.md`, or agent guidance says why in its commit message. Deleting, emptying, or skipping a listed test needs a `Weakens-check: <reason>` trailer: `shipkit:checks` refuses it otherwise, both in `shipkit:ship` and in CI.
 
 ### What the review is for
 

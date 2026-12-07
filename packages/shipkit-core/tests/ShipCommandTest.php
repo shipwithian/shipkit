@@ -31,6 +31,10 @@ function fakeShip(array $overrides = []): void
         "git log --reverse --format=%at 'origin/main..HEAD'" => Process::result((now()->getTimestamp() - 2 * 3600)."\n".(now()->getTimestamp() - 600)."\n"),
         "git diff --numstat 'origin/main..HEAD'" => Process::result("12\t3\tapp/Models/Order.php\n40\t0\ttests/Feature/Orders/OrderTotalTest.php\n"),
         'composer ci:check' => Process::result('All checks passed.'),
+        "git show 'origin/main:.ai/rules/enforcement.md'" => Process::result("| Rule | Check |\n| --- | --- |\n| Layers stay apart | `ArchitectureTest` |\n"),
+        "git ls-tree -r --name-only 'origin/main'" => Process::result("tests/ArchitectureTest.php\napp/Models/Order.php\n"),
+        "git show 'origin/main:tests/ArchitectureTest.php'" => Process::result("<?php\n\nit('keeps layers apart', fn () => true);\n"),
+        "git show 'HEAD:tests/ArchitectureTest.php'" => Process::result("<?php\n\nit('keeps layers apart', fn () => true);\n"),
         "git rev-parse 'origin/main'" => Process::result(SHIP_BASE."\n"),
         "git push --quiet origin 'HEAD:main'" => Process::result(),
         'git rev-parse HEAD' => Process::result(SHIP_END."\n"),
@@ -159,6 +163,20 @@ it('pushes nothing when a check fails', function () {
 
     $this->artisan('shipkit:ship')
         ->expectsOutputToContain('OrderTotalTest')
+        ->expectsOutputToContain('nothing was pushed')
+        ->assertFailed();
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
+});
+
+it('pushes nothing when the commits weaken a protected test', function () {
+    fakeShip([
+        "git show 'HEAD:tests/ArchitectureTest.php'" => Process::result('', 'fatal: does not exist', 128),
+        "git log --format=%B 'origin/main..HEAD'" => Process::result("Tidy the tests\n"),
+    ]);
+
+    $this->artisan('shipkit:ship')
+        ->expectsOutputToContain('tests/ArchitectureTest.php was deleted')
         ->expectsOutputToContain('nothing was pushed')
         ->assertFailed();
 

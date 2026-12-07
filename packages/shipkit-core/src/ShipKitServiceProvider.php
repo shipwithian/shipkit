@@ -6,6 +6,7 @@ use Illuminate\Foundation\DevCommands;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Pennant\Middleware\EnsureFeaturesAreActive;
 use ShipKit\Core\Console\AgentsCommand;
+use ShipKit\Core\Console\ChecksCommand;
 use ShipKit\Core\Console\DoctorCommand;
 use ShipKit\Core\Console\FlagCommand;
 use ShipKit\Core\Console\MakeFeatureCommand;
@@ -40,7 +41,7 @@ class ShipKitServiceProvider extends ServiceProvider
         EnsureFeaturesAreActive::whenInactive(fn () => abort(404));
 
         if ($this->app->runningInConsole()) {
-            $this->commands([AgentsCommand::class, DoctorCommand::class, FlagCommand::class, MakeFeatureCommand::class, ReviewCommand::class, ShipCommand::class, UpgradeCommand::class, VerifyCommand::class]);
+            $this->commands([AgentsCommand::class, ChecksCommand::class, DoctorCommand::class, FlagCommand::class, MakeFeatureCommand::class, ReviewCommand::class, ShipCommand::class, UpgradeCommand::class, VerifyCommand::class]);
 
             $this->publishes([
                 __DIR__.'/../config/shipkit.php' => config_path('shipkit.php'),

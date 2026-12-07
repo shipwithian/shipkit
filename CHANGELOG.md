@@ -8,6 +8,7 @@ Requires `shipwithian/shipkit-core` 7.0, which moves ShipKit to trunk-based deve
 
 - **Workflow:** every change is pushed to `main` with `php artisan shipkit:ship`, and `SHIPKIT_TRUNK` (`main`) replaces `SHIPKIT_INTEGRATION_BRANCH`.
 - **Deploys:** the `tests` workflow's new `deploy` job calls the host's deploy hook (`LARAVEL_CLOUD_DEPLOY_HOOK`) with the tested commit, once `ci`, `flags-on`, and both `concurrency` jobs pass, so push to deploy can be turned off.
+- **Weakened checks:** the `ci` job runs `shipkit:checks` on every push, with the full history checked out.
 - **Flags:** Laravel Pennant is installed, with its `features` table. The shared `flags` prop tells pages which flags are on, and a `flags-on` CI job, which `deploy` waits for, runs the suite with every flag on.
 - **Removed:**
     - the `pull request base` workflow;

@@ -66,14 +66,14 @@ class ShipCommand extends Command
 
             $this->warnAboutBatchSize($trunk);
             $this->warnAboutAge($trunk);
-            $this->check();
+            $this->check($trunk);
 
             $base = trim($this->git('rev-parse '.escapeshellarg("origin/{$trunk}"), "reading origin/{$trunk}"));
 
             if (! $this->push($trunk)) {
                 $this->components->warn("Someone pushed to {$trunk} first. Rebasing onto their work and checking again.");
                 $this->rebase($trunk);
-                $this->check();
+                $this->check($trunk);
                 $base = trim($this->git('rev-parse '.escapeshellarg("origin/{$trunk}"), "reading origin/{$trunk}"));
 
                 if (! $this->push($trunk)) {
@@ -211,7 +211,7 @@ class ShipCommand extends Command
     /**
      * @throws RuntimeException when a check fails
      */
-    private function check(): void
+    private function check(string $trunk): void
     {
         $this->components->info('Running every check (composer ci:check).');
 
@@ -221,6 +221,10 @@ class ShipCommand extends Command
             $this->line($this->tail($result));
 
             throw new RuntimeException('A check failed, so nothing was pushed. Fix it, commit, and ship again.');
+        }
+
+        if ($this->call('shipkit:checks', ['range' => "origin/{$trunk}..HEAD"]) !== self::SUCCESS) {
+            throw new RuntimeException('These commits weaken a protected test, so nothing was pushed.');
         }
     }
 
