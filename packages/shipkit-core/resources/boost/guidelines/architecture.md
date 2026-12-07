@@ -99,7 +99,7 @@ ShipKit's path rules ship with `shipkit-core` in `vendor/shipwithian/shipkit-cor
 
 ### The trunk
 
-Every change is pushed to the trunk, `main` unless `php artisan config:show shipkit.workflow.trunk` says otherwise. There are no pull requests. Commit small working increments on the trunk, each with its test, and ship each one with `php artisan shipkit:ship`: it rebases, runs `composer ci:check`, pushes only when every check is green, then reviews what it pushed. CI on the trunk deploys. Unfinished work ships switched off, a broken trunk is reverted before anything else, and open `review` issues are fixed before new work. Details: `vendor/shipwithian/shipkit-core/resources/rules/branches.md`.
+Every change is pushed to the trunk, `main` unless `php artisan config:show shipkit.workflow.trunk` says otherwise. There are no pull requests. Commit small working increments on the trunk, or on a local branch that lives a few hours, each with its test, and ship each one with `php artisan shipkit:ship`: it rebases, runs `composer ci:check`, pushes only when every check is green, then reviews what it pushed. CI on the trunk deploys. Unfinished work ships switched off, a broken trunk is reverted before anything else, and open `review` issues are fixed before new work. Details: `vendor/shipwithian/shipkit-core/resources/rules/branches.md`.
 
 ### What agents may push
 

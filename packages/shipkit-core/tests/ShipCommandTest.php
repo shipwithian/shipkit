@@ -28,6 +28,7 @@ function fakeShip(array $overrides = []): void
         "git fetch --quiet origin 'main'" => Process::result(),
         "git rebase --quiet 'origin/main'" => Process::result(),
         "git rev-list --count 'origin/main..HEAD'" => Process::result("2\n"),
+        "git log --reverse --format=%at 'origin/main..HEAD'" => Process::result((now()->getTimestamp() - 2 * 3600)."\n".(now()->getTimestamp() - 600)."\n"),
         "git diff --numstat 'origin/main..HEAD'" => Process::result("12\t3\tapp/Models/Order.php\n40\t0\ttests/Feature/Orders/OrderTotalTest.php\n"),
         'composer ci:check' => Process::result('All checks passed.'),
         "git rev-parse 'origin/main'" => Process::result(SHIP_BASE."\n"),
@@ -74,7 +75,7 @@ it('checks, pushes, then reviews what it pushed', function () {
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.SHIP_END.' -f state=success '));
 });
 
-it('refuses to ship from anywhere but a clean trunk', function (Closure $overrides, string $message) {
+it('refuses a detached HEAD or uncommitted changes', function (Closure $overrides, string $message) {
     fakeShip($overrides());
 
     $this->artisan('shipkit:ship')
@@ -83,8 +84,53 @@ it('refuses to ship from anywhere but a clean trunk', function (Closure $overrid
 
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
 })->with([
-    'another branch' => [fn (): array => ['git rev-parse --abbrev-ref HEAD' => Process::result("feature/orders\n")], 'switch to `main`'],
+    'a detached HEAD' => [fn (): array => ['git rev-parse --abbrev-ref HEAD' => Process::result("HEAD\n")], 'HEAD is detached'],
     'uncommitted changes' => [fn (): array => ['git status --porcelain --untracked-files=no' => Process::result(" M app/Models/Order.php\n")], 'uncommitted changes'],
+]);
+
+it('ships a short-lived branch to the trunk, and moves the local trunk up to it', function () {
+    fakeShip([
+        'git rev-parse --abbrev-ref HEAD' => Process::result("order-total\n"),
+        "git merge-base --is-ancestor 'main' HEAD" => Process::result(),
+        "git branch -f 'main' HEAD" => Process::result(),
+    ]);
+
+    $this->artisan('shipkit:ship')
+        ->expectsOutputToContain('Pushed 2 commits to main')
+        ->expectsOutputToContain('`order-total` is fully shipped')
+        ->assertSuccessful();
+
+    Process::assertRan("git push --quiet origin 'HEAD:main'");
+    Process::assertNotRan(fn ($process) => str_contains($process->command, "origin 'order-total'") || str_contains($process->command, 'HEAD:order-total'));
+    Process::assertRan("git branch -f 'main' HEAD");
+});
+
+it('leaves a local trunk that has its own commits alone', function () {
+    fakeShip([
+        'git rev-parse --abbrev-ref HEAD' => Process::result("order-total\n"),
+        "git merge-base --is-ancestor 'main' HEAD" => Process::result('', '', 1),
+    ]);
+
+    $this->artisan('shipkit:ship')
+        ->expectsOutputToContain('Left the local main as it is')
+        ->assertSuccessful();
+
+    Process::assertNotRan("git branch -f 'main' HEAD");
+});
+
+it('warns when the work was held back too long, but still ships it', function (int $hoursOld, bool $warns) {
+    fakeShip(["git log --reverse --format=%at 'origin/main..HEAD'" => Process::result((now()->getTimestamp() - $hoursOld * 3600)."\n")]);
+
+    $command = $this->artisan('shipkit:ship');
+    $warns
+        ? $command->expectsOutputToContain("{$hoursOld} hours old")
+        : $command->doesntExpectOutputToContain('hours old');
+    $command->assertSuccessful()->run();
+
+    Process::assertRan("git push --quiet origin 'HEAD:main'");
+})->with([
+    'a day and a half' => [36, true],
+    'a few hours' => [3, false],
 ]);
 
 it('undoes a rebase that conflicts, and pushes nothing', function () {

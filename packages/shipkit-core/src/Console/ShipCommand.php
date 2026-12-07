@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\Process;
 use RuntimeException;
 
 /**
- * Integrates the commits on the trunk, the one way a change reaches it: rebase onto the trunk, run
- * every check with `composer ci:check`, push, then review what was pushed. The checks are the
+ * Integrates the commits on the trunk, or on a short-lived local branch, the one way a change
+ * reaches the trunk: rebase onto the trunk, run every check with `composer ci:check`, push to the
+ * trunk, then review what was pushed. A branch is never pushed as a branch. The checks are the
  * gate, so a red check pushes nothing. The review is feedback, not a gate: it runs after the push,
  * and its findings are fixed in the next increment. CI on the trunk then decides the deploy.
  */
@@ -48,7 +49,7 @@ class ShipCommand extends Command
                 throw new RuntimeException("--review takes now or later; got \"{$review}\".");
             }
 
-            $this->ensureReady($trunk);
+            $branch = $this->ensureReady();
             $this->rebase($trunk);
 
             $count = (int) trim($this->git('rev-list --count '.escapeshellarg("origin/{$trunk}..HEAD"), 'counting the commits'));
@@ -60,6 +61,7 @@ class ShipCommand extends Command
             }
 
             $this->warnAboutBatchSize($trunk);
+            $this->warnAboutAge($trunk);
             $this->check();
 
             $base = trim($this->git('rev-parse '.escapeshellarg("origin/{$trunk}"), "reading origin/{$trunk}"));
@@ -86,6 +88,10 @@ class ShipCommand extends Command
 
         $this->components->info("Pushed {$count} ".($count === 1 ? 'commit' : 'commits')." to {$trunk}. CI runs on it now, and deploys it when every check passes.");
 
+        if ($branch !== $trunk) {
+            $this->catchUpTrunk($trunk, $branch);
+        }
+
         if ($review === 'later') {
             $this->components->info("Review it when you are ready: php artisan shipkit:review {$base}..{$end} --publish");
 
@@ -100,19 +106,58 @@ class ShipCommand extends Command
     }
 
     /**
-     * @throws RuntimeException when this is not a clean checkout of the trunk
+     * The branch being shipped: the trunk, or a short-lived local branch whose commits go to it.
+     *
+     * @throws RuntimeException when HEAD is detached or the working tree has uncommitted changes
      */
-    private function ensureReady(string $trunk): void
+    private function ensureReady(): string
     {
         $branch = trim($this->git('rev-parse --abbrev-ref HEAD', 'reading the current branch'));
 
-        if ($branch !== $trunk) {
-            throw new RuntimeException("This checkout is on `{$branch}`. Changes are shipped from the trunk: switch to `{$trunk}` and commit there.");
+        if ($branch === 'HEAD') {
+            throw new RuntimeException('HEAD is detached. Check out the trunk, or a branch, and commit there.');
         }
 
         if (trim($this->git('status --porcelain --untracked-files=no', 'reading the working tree')) !== '') {
             throw new RuntimeException('The working tree has uncommitted changes. Commit them, or stash them, first: only commits are shipped.');
         }
+
+        return $branch;
+    }
+
+    /**
+     * Warn when the oldest commit being shipped is older than shipkit.ship.branch_hours: work held
+     * back that long is a big batch in the making. Author dates survive the rebase.
+     */
+    private function warnAboutAge(string $trunk): void
+    {
+        $limit = (int) config('shipkit.ship.branch_hours', 24);
+        $dates = preg_split('/\R/', trim($this->git('log --reverse --format=%at '.escapeshellarg("origin/{$trunk}..HEAD"), 'reading the commit dates'))) ?: [];
+        $oldest = (int) ($dates[0] ?? 0);
+
+        if ($limit <= 0 || $oldest === 0) {
+            return;
+        }
+
+        $hours = intdiv(now()->getTimestamp() - $oldest, 3600);
+
+        if ($hours >= $limit) {
+            $this->components->warn("The oldest commit here is {$hours} hours old, past the {$limit} the project allows. Ship at least daily: switch unfinished work off with a flag and ship it.");
+        }
+    }
+
+    /**
+     * After shipping from a branch, move the local trunk up to what was pushed, but only when that
+     * is a fast-forward and the trunk is not checked out in another worktree.
+     */
+    private function catchUpTrunk(string $trunk, string $branch): void
+    {
+        $fastForward = Process::run('git merge-base --is-ancestor '.escapeshellarg($trunk).' HEAD')->successful()
+            && Process::run('git branch -f '.escapeshellarg($trunk).' HEAD')->successful();
+
+        $this->components->info($fastForward
+            ? "Moved {$trunk} up to it. `{$branch}` is fully shipped: delete it, or keep committing on it and ship again today."
+            : "Left the local {$trunk} as it is (it has its own commits, or is checked out elsewhere): run `git pull --rebase origin {$trunk}` there. `{$branch}` is fully shipped.");
     }
 
     /**

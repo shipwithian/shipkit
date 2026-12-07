@@ -9,7 +9,7 @@ Every change goes to one branch, the trunk: `php artisan config:show shipkit.wor
 
 ## Ship each increment
 
-Work on the trunk itself. Commit one working step at a time, each with its test, and ship it with `php artisan shipkit:ship`, which rebases onto the trunk, runs `composer ci:check`, pushes, and then reviews what it pushed. A red check pushes nothing: fix it and ship again. When `shipkit:ship` warns that the batch is big, ship the next change in smaller steps.
+Work on the trunk, or on a short-lived local branch: a worktree, or a branch you cut for a few hours. Commit one working step at a time, each with its test, and ship it with `php artisan shipkit:ship`, which rebases onto the trunk, runs `composer ci:check`, pushes, and then reviews what it pushed. A red check pushes nothing: fix it and ship again. From a branch, `shipkit:ship` pushes to the trunk, never to the branch: a branch stays local, lives a few hours, and is shipped at least daily, and `shipkit:ship` warns when its oldest commit is older than `shipkit.ship.branch_hours`. When `shipkit:ship` warns that the batch is big, ship the next change in smaller steps.
 
 Reference the ticket in the commit message ("Refs #41", or "Closes #41" on its last increment), so the review reads the spec and the issue closes itself.
 
