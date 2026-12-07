@@ -298,7 +298,18 @@ class ProjectLayout
             return is_subclass_of($class, Model::class);
         }
 
-        return (bool) preg_match('/\bextends\s+\\\\?(?:[\w\\\\]*\\\\)?(?:Model|Pivot|MorphPivot|Authenticatable)\b/', (string) file_get_contents($path));
+        return $this->extendsAnyOf((string) file_get_contents($path), ['Model', 'Pivot', 'MorphPivot', 'Authenticatable']);
+    }
+
+    /**
+     * Whether PHP source declares a class extending one of these short class names, with or
+     * without a namespace before it.
+     *
+     * @param  list<string>  $classes
+     */
+    private function extendsAnyOf(string $source, array $classes): bool
+    {
+        return (bool) preg_match('/\bextends\s+\\\\?(?:[\w\\\\]*\\\\)?(?:'.implode('|', $classes).')\b/', $source);
     }
 
     /**
@@ -367,7 +378,7 @@ class ProjectLayout
             $relative = substr($path, strlen($this->path()) + 1);
             $class = basename($path, '.php');
 
-            if (! preg_match('/\bextends\s+\\\\?(?:[\w\\\\]*\\\\)?Flag\b/', $this->withoutComments((string) file_get_contents($path)))) {
+            if (! $this->extendsAnyOf($this->withoutComments((string) file_get_contents($path)), ['Flag'])) {
                 $violations[] = "{$relative} must extend ShipKit\\Core\\Flags\\Flag, so it starts off and switches with php artisan shipkit:flag";
             }
 

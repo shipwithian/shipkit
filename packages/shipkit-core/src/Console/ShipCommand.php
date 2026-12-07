@@ -8,6 +8,8 @@ use Illuminate\Console\Command;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
 use RuntimeException;
+use ShipKit\Core\Console\Concerns\ReadsStringOptions;
+use ShipKit\Core\Console\Concerns\RunsGit;
 
 /**
  * Integrates the commits on the trunk, or on a short-lived local branch, the one way a change
@@ -21,6 +23,8 @@ use RuntimeException;
 #[Description('Rebase onto the trunk, run every check, push, and review what was pushed')]
 class ShipCommand extends Command
 {
+    use ReadsStringOptions, RunsGit;
+
     /**
      * Files left out of the batch size: lock files and code generated from other files.
      */
@@ -132,10 +136,9 @@ class ShipCommand extends Command
     private function warnAboutAge(string $trunk): void
     {
         $limit = (int) config('shipkit.ship.max_age_hours', 24);
-        $dates = preg_split('/\R/', trim($this->git('log --reverse --format=%at '.escapeshellarg("origin/{$trunk}..HEAD"), 'reading the commit dates'))) ?: [];
-        $oldest = (int) ($dates[0] ?? 0);
+        $oldest = $this->oldestTimestamp('log --reverse --format=%at '.escapeshellarg("origin/{$trunk}..HEAD"));
 
-        if ($limit <= 0 || $oldest === 0) {
+        if ($limit <= 0 || $oldest === null) {
             return;
         }
 
@@ -246,23 +249,5 @@ class ShipCommand extends Command
         $lines = explode("\n", trim($result->output()."\n".$result->errorOutput()));
 
         return implode("\n", array_slice($lines, -30));
-    }
-
-    private function git(string $arguments, string $doing): string
-    {
-        $result = Process::run("git {$arguments}");
-
-        if ($result->failed()) {
-            throw new RuntimeException("git failed while {$doing}: ".trim($result->errorOutput()));
-        }
-
-        return $result->output();
-    }
-
-    private function stringOption(string $name): ?string
-    {
-        $value = $this->option($name);
-
-        return is_string($value) && $value !== '' ? $value : null;
     }
 }

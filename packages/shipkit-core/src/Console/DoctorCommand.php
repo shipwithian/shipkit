@@ -11,6 +11,7 @@ use InvalidArgumentException;
 use Laravel\Pennant\Feature;
 use ShipKit\Core\Agents\AgentDefinitions;
 use ShipKit\Core\Console\Concerns\ReadsGitHubRepository;
+use ShipKit\Core\Console\Concerns\RunsGit;
 use ShipKit\Core\Flags\Flags;
 use Symfony\Component\Process\ExecutableFinder;
 
@@ -32,7 +33,7 @@ use Symfony\Component\Process\ExecutableFinder;
 #[Description('Check, and with --fix set up, the GitHub settings and agent definitions ShipKit\'s workflow relies on')]
 class DoctorCommand extends Command
 {
-    use ReadsGitHubRepository;
+    use ReadsGitHubRepository, RunsGit;
 
     /**
      * What is wrong, each with the change that would fix it when the command can make it.
@@ -180,10 +181,9 @@ class DoctorCommand extends Command
         }
 
         foreach ($flags->files() as $class => $path) {
-            $dates = preg_split('/\R/', trim(Process::run('git log --diff-filter=A --format=%at -- '.escapeshellarg($path))->output())) ?: [];
-            $added = (int) end($dates);
+            $added = $this->oldestTimestamp('log --diff-filter=A --format=%at -- '.escapeshellarg($path));
 
-            if ($added === 0) {
+            if ($added === null) {
                 continue;
             }
 

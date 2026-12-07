@@ -8,6 +8,8 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Process;
 use RuntimeException;
 use ShipKit\Core\Console\Concerns\ReadsGitHubRepository;
+use ShipKit\Core\Console\Concerns\ReadsStringOptions;
+use ShipKit\Core\Console\Concerns\RunsGit;
 use Symfony\Component\Process\ExecutableFinder;
 
 /**
@@ -24,7 +26,7 @@ use Symfony\Component\Process\ExecutableFinder;
 #[Description('Review a range of commits with review-diff in a fresh session, and optionally publish the findings to GitHub')]
 class ReviewCommand extends Command
 {
-    use ReadsGitHubRepository;
+    use ReadsGitHubRepository, ReadsStringOptions, RunsGit;
 
     public const string STATUS_CONTEXT = 'shipkit/review';
 
@@ -328,17 +330,6 @@ class ReviewCommand extends Command
         return implode(', ', array_map(fn (string $severity): string => "{$counts[$severity]} {$severity}", array_keys($counts)));
     }
 
-    private function git(string $arguments, string $doing): string
-    {
-        $result = Process::run("git {$arguments}");
-
-        if ($result->failed()) {
-            throw new RuntimeException("git failed while {$doing}: ".trim($result->errorOutput()));
-        }
-
-        return $result->output();
-    }
-
     /**
      * Run a gh command, and fail with what it was doing when GitHub refuses it.
      */
@@ -351,12 +342,5 @@ class ReviewCommand extends Command
         }
 
         return $result->output();
-    }
-
-    private function stringOption(string $name): ?string
-    {
-        $value = $this->hasArgument($name) ? $this->argument($name) : $this->option($name);
-
-        return is_string($value) && $value !== '' ? $value : null;
     }
 }
