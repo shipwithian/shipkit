@@ -80,6 +80,13 @@ it('refuses a flag without a kebab-case name', function (string $name) {
     'not kebab-case' => ["#[Name('NewCheckout')]"],
 ]);
 
+it('refuses a Pennant feature outside app/Flags', function () {
+    expect(flagViolationsOf([
+        'app/Features/NewCheckout.php' => str_replace('namespace App\Flags;', 'namespace App\Features;', VALID_FLAG),
+        'tests/Feature/Checkout/NewCheckoutTest.php' => FLAG_TEST,
+    ]))->toHaveCount(1)->{0}->toContain('app/Features/NewCheckout.php is a Pennant feature outside app/Flags');
+});
+
 it('refuses a flag that does not extend Flag', function () {
     expect(flagViolationsOf([
         'app/Flags/NewCheckout.php' => str_replace(' extends Flag', '', VALID_FLAG),

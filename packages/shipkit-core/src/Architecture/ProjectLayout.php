@@ -312,13 +312,16 @@ class ProjectLayout
     public function flagViolations(): array
     {
         $flags = $this->phpFiles('app/Flags');
+        $violations = array_map(
+            fn (string $path): string => substr($path, strlen($this->path()) + 1).' is a Pennant feature outside app/Flags. Move it to app/Flags as a class extending ShipKit\\Core\\Flags\\Flag',
+            $this->phpFiles('app/Features'),
+        );
 
         if ($flags === []) {
-            return [];
+            return $violations;
         }
 
         $tests = implode("\n", array_map(fn (string $path): string => $this->withoutComments((string) file_get_contents($path)), $this->phpFiles('tests')));
-        $violations = [];
 
         foreach ($flags as $path) {
             $relative = substr($path, strlen($this->path()) + 1);
