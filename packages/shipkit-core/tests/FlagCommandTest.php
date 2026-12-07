@@ -69,7 +69,7 @@ it('switches a flag for one user only', function () {
 
 it('names the flags it knows when the flag does not exist', function () {
     $this->artisan('shipkit:flag new-chekout on')
-        ->expectsOutputToContain('The flags are: new-checkout, '.WeeklyDigest::class)
+        ->expectsOutputToContain('The flags are: new-checkout, weekly-digest')
         ->assertFailed();
 });
 
@@ -86,12 +86,12 @@ it('reports each flag as on or off for the shared props, keyed by name', functio
     $user = flagUser();
     Feature::for($user)->activate(NewCheckout::class);
 
-    expect(app(Flags::class)->activeFor($user))->toBe(['new-checkout' => true, WeeklyDigest::class => false])
-        ->and(app(Flags::class)->activeFor(null))->toBe(['new-checkout' => false, WeeklyDigest::class => false]);
+    expect(app(Flags::class)->activeFor($user))->toBe(['new-checkout' => true, 'weekly-digest' => false])
+        ->and(app(Flags::class)->activeFor(null))->toBe(['new-checkout' => false, 'weekly-digest' => false]);
 });
 
 it('switches every flag on for a test run of the switched-on paths', function () {
     app(Flags::class)->switchAllOn();
 
-    expect(app(Flags::class)->activeFor(flagUser()))->toBe(['new-checkout' => true, WeeklyDigest::class => true]);
+    expect(app(Flags::class)->activeFor(flagUser()))->toBe(['new-checkout' => true, 'weekly-digest' => true]);
 });

@@ -70,6 +70,16 @@ it('refuses a flag that no test names', function () {
     ]))->toHaveCount(1)->{0}->toContain('app/Flags/NewCheckout.php is not named in any test');
 });
 
+it('refuses a flag without a kebab-case name', function (string $name) {
+    expect(flagViolationsOf([
+        'app/Flags/NewCheckout.php' => str_replace("#[Name('new-checkout')]", $name, VALID_FLAG),
+        'tests/Feature/Checkout/NewCheckoutTest.php' => FLAG_TEST,
+    ]))->toHaveCount(1)->{0}->toContain('needs a kebab-case #[Name');
+})->with([
+    'no name' => [''],
+    'not kebab-case' => ["#[Name('NewCheckout')]"],
+]);
+
 it('refuses a flag that does not extend Flag', function () {
     expect(flagViolationsOf([
         'app/Flags/NewCheckout.php' => str_replace(' extends Flag', '', VALID_FLAG),

@@ -303,8 +303,9 @@ class ProjectLayout
 
     /**
      * Flags that break ShipKit's flag conventions: each class in `app/Flags` extends
-     * `ShipKit\Core\Flags\Flag`, so it starts off and switches with `shipkit:flag`, and is named
-     * in at least one test under `tests/`, so its switched-on path is tested before it ships.
+     * `ShipKit\Core\Flags\Flag`, so it starts off and switches with `shipkit:flag`; has a
+     * `#[Name]`, the key pages read it by; and is named in at least one test under `tests/`, so
+     * the work behind it is tested before it ships.
      *
      * @return list<string>
      */
@@ -325,6 +326,10 @@ class ProjectLayout
 
             if (! preg_match('/\bextends\s+\\\\?(?:[\w\\\\]*\\\\)?Flag\b/', $this->withoutComments((string) file_get_contents($path)))) {
                 $violations[] = "{$relative} must extend ShipKit\\Core\\Flags\\Flag, so it starts off and switches with php artisan shipkit:flag";
+            }
+
+            if (! preg_match('/#\[Name\(\s*[\'"][a-z0-9]+(?:-[a-z0-9]+)*[\'"]\s*\)\]/', (string) file_get_contents($path))) {
+                $violations[] = "{$relative} needs a kebab-case #[Name('...')] attribute (Laravel\\Pennant\\Attributes\\Name): pages read the flag by that name, as flags['name']";
             }
 
             if (! preg_match('/\b'.preg_quote($class, '/').'\b/', $tests)) {

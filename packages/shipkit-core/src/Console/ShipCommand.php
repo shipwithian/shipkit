@@ -152,10 +152,10 @@ class ShipCommand extends Command
      */
     private function catchUpTrunk(string $trunk, string $branch): void
     {
-        $fastForward = Process::run('git merge-base --is-ancestor '.escapeshellarg($trunk).' HEAD')->successful()
+        $trunkMoved = Process::run('git merge-base --is-ancestor '.escapeshellarg($trunk).' HEAD')->successful()
             && Process::run('git branch -f '.escapeshellarg($trunk).' HEAD')->successful();
 
-        $this->components->info($fastForward
+        $this->components->info($trunkMoved
             ? "Moved {$trunk} up to it. `{$branch}` is fully shipped: delete it, or keep committing on it and ship again today."
             : "Left the local {$trunk} as it is (it has its own commits, or is checked out elsewhere): run `git pull --rebase origin {$trunk}` there. `{$branch}` is fully shipped.");
     }
