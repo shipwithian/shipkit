@@ -10,9 +10,12 @@ use App\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Middleware;
+use ShipKit\Core\Flags\Flags;
 
 class HandleInertiaRequests extends Middleware
 {
+    public function __construct(private readonly Flags $flags) {}
+
     /**
      * The root template that's loaded on the first page visit.
      *
@@ -39,7 +42,8 @@ class HandleInertiaRequests extends Middleware
      *
      * The typed `SharedProps` sits in the list next to Inertia's own shared props, and Inertia
      * expands it into its public properties. The navigation abilities come from the same policy
-     * abilities the access control index controllers authorize.
+     * abilities the access control index controllers authorize. The flags say which unfinished work in app/Flags
+     * is switched on for the visitor, so a page can show or hide it.
      *
      * @return array<array-key, mixed>
      */
@@ -55,6 +59,7 @@ class HandleInertiaRequests extends Middleware
                     viewUsers: Gate::allows('assignToUsers', Role::class),
                 )),
                 sidebarOpen: ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+                flags: $this->flags->activeFor($request->user()),
             ),
         ];
     }

@@ -445,13 +445,13 @@ php artisan shipkit:doctor
 
 ### Every day
 
-Commit one working step at a time on `main`, each with its test, and reference the ticket in the message ("Refs #41"). Then ship it:
+Commit one working step at a time on `main`, or on a local branch or worktree that lives a few hours, each with its test, and reference the ticket in the message ("Refs #41"). Then ship it:
 
 ```bash
 php artisan shipkit:ship
 ```
 
-It rebases onto `origin/main`, runs `composer ci:check`, and pushes only when every check is green. Then it reviews what it pushed with the `review-diff` skill in a fresh read-only session on your machine (with the [Claude Code CLI](https://code.claude.com) signed in, on your Claude plan; nothing runs in CI). It sets the `shipkit/review` status on the commit, and files any findings as one issue labelled `review`. When a batch grows past 400 changed lines, it warns you to ship smaller steps.
+It rebases onto `origin/main`, runs `composer ci:check`, and pushes only when every check is green. Then it reviews what it pushed with the `review-diff` skill in a fresh read-only session on your machine (with the [Claude Code CLI](https://code.claude.com) signed in, on your Claude plan; nothing runs in CI). It sets the `shipkit/review` status on the commit, and files any findings as one issue labelled `review`. From a branch, it pushes to `main` and never pushes the branch itself. It warns when a batch grows past 400 changed lines, or when its oldest commit is more than a day old: ship smaller, and ship at least daily.
 
 Fix open `review` issues before new work:
 
@@ -477,7 +477,26 @@ git revert <sha>
 php artisan shipkit:ship
 ```
 
-Work that is not ready for users ships switched off, behind a configuration flag, instead of waiting on a branch.
+### Unfinished work
+
+Work that is not ready for users ships switched off, behind a flag, instead of waiting on a branch. A flag is a [Laravel Pennant](https://laravel.com/docs/pennant) class in `app/Flags` that extends `ShipKit\Core\Flags\Flag`, and it starts off:
+
+```php
+#[Name('new-checkout')]
+final class NewCheckout extends Flag {}
+```
+
+Check it with `Feature::for($user)->active(NewCheckout::class)`, or `flags['new-checkout']` in a page. Try it in production yourself, then switch it on for everyone:
+
+```bash
+php artisan shipkit:flag new-checkout on --user=1
+```
+
+```bash
+php artisan shipkit:flag new-checkout on
+```
+
+Every flag must be named in a test, and CI runs the suite a second time with every flag on, so both states stay green. Once a flag is on for everyone, remove it and the code behind its off state; `shipkit:doctor` reminds you after 30 days.
 
 ### Release
 

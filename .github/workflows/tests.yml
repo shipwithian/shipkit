@@ -38,6 +38,50 @@ jobs:
       - name: Run CI Checks
         run: composer ci:check
 
+  # The suite again with every flag in app/Flags switched on, so unfinished work merged behind a
+  # flag is tested on as well as off. Without flags there is nothing more to test.
+  flags-on:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Look for flags
+        id: flags
+        run: |
+          if compgen -G 'app/Flags/*.php' > /dev/null; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::app/Flags has no flags, so there is nothing to test switched on."
+          fi
+
+      - name: Setup PHP
+        if: steps.flags.outputs.present == 'true'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        if: steps.flags.outputs.present == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Setup Application
+        if: steps.flags.outputs.present == 'true'
+        run: composer setup
+
+      - name: Run the tests with every flag on
+        if: steps.flags.outputs.present == 'true'
+        env:
+          SHIPKIT_FLAGS: 'on'
+        run: php artisan test --compact
+
   concurrency:
     name: concurrency (${{ matrix.database }})
     runs-on: ubuntu-latest
@@ -116,7 +160,7 @@ jobs:
   # on that exact commit. Set the repository secret LARAVEL_CLOUD_DEPLOY_HOOK to the environment's
   # deploy hook URL; without it this job does nothing.
   deploy:
-    needs: [ci, concurrency]
+    needs: [ci, flags-on, concurrency]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 

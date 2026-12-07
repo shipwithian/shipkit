@@ -163,6 +163,7 @@ export type SharedProps = {
     readonly name: string;
     readonly auth: AuthProps;
     readonly sidebarOpen: boolean;
+    readonly flags: Record<string, boolean>;
 };
 export type UserListFilters = {
     readonly search: string | null;
