@@ -302,6 +302,46 @@ class ProjectLayout
     }
 
     /**
+     * Places where Actions, Queries, models, policies, and exceptions read the request's user or
+     * state instead of taking the acting user as a parameter: `auth()`, `Auth::user()`,
+     * `request()`, `session()`, and a Pennant check against the default scope, which is the
+     * signed-in user, instead of `Feature::for($actor)`.
+     *
+     * @return list<string>
+     */
+    public function ambientStateViolations(): array
+    {
+        $violations = [];
+        $folders = [
+            ...array_map(fn (string $feature): string => "app/Actions/{$feature}", $this->features()),
+            ...array_map(fn (string $feature): string => "app/Queries/{$feature}", $this->features()),
+            'app/Models',
+            'app/Policies',
+            'app/Exceptions',
+        ];
+
+        foreach ($folders as $folder) {
+            foreach ($this->phpFiles($folder) as $path) {
+                $source = $this->withoutComments((string) file_get_contents($path));
+
+                if (preg_match_all('/\bauth\(|\bAuth::(?:user|id|check|guest|hasUser)\b|\brequest\(|\bsession\(/', $source, $matches)) {
+                    foreach ($matches[0] as $match) {
+                        $violations[] = "{$path}: {$match} (take the acting user as a `User \$actor` parameter; the controller passes \$request->user())";
+                    }
+                }
+
+                if (preg_match_all('/\bFeature::(?!for\b|globally\b|name\b|define\b|discover\b|purge\b|flushCache\b)\w+/', $source, $matches)) {
+                    foreach ($matches[0] as $match) {
+                        $violations[] = "{$path}: {$match} (check flags for the acting user: Feature::for(\$actor)->active(...))";
+                    }
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
      * Flags that break ShipKit's flag conventions: each class in `app/Flags` extends
      * `ShipKit\Core\Flags\Flag`, so it starts off and switches with `shipkit:flag`; has a
      * `#[Name]`, the key pages read it by; and is named in at least one test under `tests/`, so

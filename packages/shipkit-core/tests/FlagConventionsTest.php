@@ -87,6 +87,19 @@ it('refuses a Pennant feature outside app/Flags', function () {
     ]))->toHaveCount(1)->{0}->toContain('app/Features/NewCheckout.php is a Pennant feature outside app/Flags');
 });
 
+it('requires Actions and Queries to check flags for the acting user', function (string $check, int $violations) {
+    $basePath = sys_get_temp_dir().'/shipkit-flags-'.Str::uuid();
+    $filesystem = new Filesystem;
+    $filesystem->ensureDirectoryExists("{$basePath}/app/Actions/Checkout");
+    $filesystem->put("{$basePath}/composer.json", (string) json_encode(['autoload' => ['psr-4' => ['App\\' => 'app/']]]));
+    $filesystem->put("{$basePath}/app/Actions/Checkout/PlaceOrderAction.php", "<?php\n\nnamespace App\\Actions\\Checkout;\n\nclass PlaceOrderAction\n{\n    public function handle(User \$actor): bool\n    {\n        return {$check};\n    }\n}\n");
+
+    expect((new ProjectLayout($basePath))->ambientStateViolations())->toHaveCount($violations);
+})->with([
+    'the default scope' => ['Feature::active(NewCheckout::class)', 1],
+    'the acting user' => ['Feature::for($actor)->active(NewCheckout::class)', 0],
+]);
+
 it('refuses a flag that does not extend Flag', function () {
     expect(flagViolationsOf([
         'app/Flags/NewCheckout.php' => str_replace(' extends Flag', '', VALID_FLAG),
