@@ -3,34 +3,28 @@ paths:
     - '**'
 ---
 
-# Branches and pull requests
+# The trunk
 
-The integration branch is the one every pull request targets: `php artisan config:show shipkit.workflow.integration_branch`. A project created from ShipKit uses `staging`: work collects there without deploying, and `main` holds what is released, so the host can deploy on every change to `main`. A project that works on one branch sets it to `main`. `php artisan shipkit:doctor` checks that the branch exists, that it is GitHub's default branch, and that GitHub deletes merged branches; `php artisan shipkit:doctor --fix` sets all three up.
+Every change goes to one branch, the trunk: `php artisan config:show shipkit.workflow.trunk`, `main` unless the project set `SHIPKIT_TRUNK`. There are no pull requests. Small increments reach the trunk often, each one checked before the push, reviewed after it, and deployed once CI is green on the trunk. Big batches are where integration goes wrong; small increments, validated often, are what keep the trunk deployable. `php artisan shipkit:doctor` checks that the trunk is GitHub's default branch and that the `review` label exists; `--fix` sets both up.
 
-## Target the integration branch
+## Ship each increment
 
-Start a branch from the integration branch (`git switch -c <branch> origin/<integration-branch>`) and open every pull request against it. Never merge one into a feature branch or another pull request's branch, except the bottom of a stack below. When the integration branch is not `main`, only the release and a hotfix, below, target `main`.
+Work on the trunk itself. Commit one working step at a time, each with its test, and ship it with `php artisan shipkit:ship`, which rebases onto the trunk, runs `composer ci:check`, pushes, and then reviews what it pushed. A red check pushes nothing: fix it and ship again. When `shipkit:ship` warns that the batch is big, ship the next change in smaller steps.
 
-## Stack only on a real dependency
+Reference the ticket in the commit message ("Refs #41", or "Closes #41" on its last increment), so the review reads the spec and the issue closes itself.
 
-Base a pull request on another one's branch only when it cannot work without it, such as editing the same file or calling code the lower one adds. Independent work gets its own pull request on the integration branch, even when it was written in the same session.
+## Keep the trunk deployable
 
-## Merge a stack bottom-up, with merge commits
+Every push can deploy, so an increment is complete in itself: its migrations, code, tests, and frontend together. Work that is not ready for users ships switched off, behind a configuration flag or a check that hides it, rather than waiting on a branch. Never force-push the trunk or rewrite its history.
 
-Merge the lowest pull request first, then the next, each with a merge commit rather than a squash: a squash rewrites the lower work, so the upper pull request conflicts with its own history.
+## When the trunk breaks
 
-## Retarget before merging
+When CI goes red on the trunk or production misbehaves, fixing it comes before anything else. Revert the commit (`git revert <sha>`, then `php artisan shipkit:ship`) to get back to green, then fix forward in a new increment. A fix is just the next increment; there are no hotfix branches.
 
-Before merging, read the pull request's base with `gh pr view <n> --json baseRefName`. When it is not the integration branch and that branch's own pull request is already merged, the work would land on a leftover branch and never reach the integration branch. Retarget it first with `gh pr edit <n> --base <integration-branch>`, wait for its checks, then merge. GitHub retargets a stacked pull request on its own only when the merged branch is deleted.
+## Review findings come first
 
-## Delete the head branch after merging
+`shipkit:ship` files the review's findings as one GitHub issue labelled `review`. Before starting new work, fix the open `review` issues in the next increment, `fix-first` findings before any other, and close each issue from the commit that fixes it ("Fixes #90").
 
-Delete the merged branch (`gh pr merge <n> --merge --delete-branch`), and turn on "Automatically delete head branches" in the repository's settings so a forgotten one is removed too.
+## Releases
 
-## Release to `main`
-
-When the integration branch is not `main`, a release is one pull request from the integration branch into `main`: `gh pr create --base main --head <integration-branch> --title "Release <date or version>"`. Open it when the maintainer asks, and list the pull requests it carries. Merging it is the maintainer's, never an agent's: merging is what deploys. Merge it with a merge commit, never a squash or a rebase, or the two branches diverge and the next release conflicts with itself. Never delete the integration branch after the release merges.
-
-## Hotfix
-
-A fix that cannot wait for the next release starts from `main` on a `hotfix/<name>` branch and targets `main`, with the maintainer's agreement. After it merges, bring it back with a pull request from `main` into the integration branch, so the next release does not undo it.
+A release is a version tag on the trunk, cut by the maintainer. Nothing needs merging to release: the trunk is always what would ship.

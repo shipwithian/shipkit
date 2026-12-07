@@ -8,6 +8,7 @@ use ShipKit\Core\Console\AgentsCommand;
 use ShipKit\Core\Console\DoctorCommand;
 use ShipKit\Core\Console\MakeFeatureCommand;
 use ShipKit\Core\Console\ReviewCommand;
+use ShipKit\Core\Console\ShipCommand;
 use ShipKit\Core\Console\UpgradeCommand;
 use ShipKit\Core\Console\VerifyCommand;
 use Symfony\Component\Process\ExecutableFinder;
@@ -29,7 +30,7 @@ class ShipKitServiceProvider extends ServiceProvider
         $this->app->make(GuardedModelMap::class)->ensureMappedModelsAreGuarded();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([AgentsCommand::class, DoctorCommand::class, MakeFeatureCommand::class, ReviewCommand::class, UpgradeCommand::class, VerifyCommand::class]);
+            $this->commands([AgentsCommand::class, DoctorCommand::class, MakeFeatureCommand::class, ReviewCommand::class, ShipCommand::class, UpgradeCommand::class, VerifyCommand::class]);
 
             $this->publishes([
                 __DIR__.'/../config/shipkit.php' => config_path('shipkit.php'),

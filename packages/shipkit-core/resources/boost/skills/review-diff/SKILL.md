@@ -1,29 +1,40 @@
 ---
 name: review-diff
-description: 'Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes: Standards (does the code follow this repo''s .ai rules?) and Spec (does it match the originating issue?). Runs both reviews in parallel sub-agents. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to "review since X".'
+description: 'Review a range of commits along two axes: Standards (does the code follow this repo''s .ai rules?) and Spec (does it match the originating issue?), and report findings with a severity. Runs both reviews in parallel sub-agents. Use when the user wants to review recent commits, work in progress, or asks to "review since X"; shipkit:ship runs it after every push.'
 license: MIT
 metadata:
     source: https://github.com/mattpocock/skills/tree/main/skills/engineering/code-review
 ---
 
-Two-axis review of the diff between `HEAD` and a fixed point the user supplies:
+Two-axis review of a range of commits, `<from>..<to>`:
 
 - **Standards**: does the code conform to this repo's documented coding standards?
 - **Spec**: does the code faithfully implement the originating issue / spec?
 
 Both axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings.
 
+## What the review is for
+
+The review is feedback, not a gate. It runs after the commits reach the trunk, never holds up integration, and never approves anything: the tests and `composer ci:check` prove correctness. It is for:
+
+- keeping the code consistent with the project's rules and vocabulary (Standards);
+- checking that the change does what its ticket or spec says (Spec);
+- catching a check, test, or guidance that was weakened or removed, which nothing else catches without pull requests;
+- passing on what the next person to touch this code should know.
+
+Every finding is fixed forward, in the next small increment.
+
 The issue tracker is described in `.ai/issue-tracker.md`.
 
 ## Process
 
-### 1. Pin the fixed point
+### 1. Pin the range
 
-Whatever the user said is the fixed point (a commit SHA, branch name, tag, `main`, `HEAD~5`, etc.). If they didn't specify one, ask for it.
+Whatever the user said is the range (`1a2b3c4..5d6e7f8`, `HEAD~5..HEAD`, "since X"). If they gave none, review the unpushed commits, `origin/<trunk>..HEAD`, with the trunk from `php artisan config:show shipkit.workflow.trunk`.
 
-Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so the comparison is against the merge-base). Also note the list of commits via `git log <fixed-point>..HEAD --oneline`.
+Capture the diff command once: `git diff <from> <to>`. Also note the commits and their messages via `git log <from>..<to> --format='%h %s%n%n%b'`.
 
-Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
+Before going further, confirm both ends resolve (`git rev-parse <from> <to>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
 
 ### 2. Identify the spec source
 
@@ -65,7 +76,7 @@ Each smell reads _what it is_ → _how to fix_; match it against the diff:
 
 ### 4. Spawn both sub-agents in parallel
 
-Issue both sub-agent calls together, in the foreground, and aggregate the reports they return. Spawn the `shipkit-standards-reviewer` and `shipkit-spec-reviewer` agents by name: their definitions pin opus at low effort and carry each reviewer's brief. For a large diff (over about 800 changed lines in `git diff --shortstat <fixed-point>...HEAD`), pass `effort: medium`. Where a client has no agent definitions, pass the model and effort explicitly, per the sub-agents guideline, and paste the body of `vendor/shipwithian/shipkit-core/resources/claude/agents/shipkit-standards-reviewer.md` or `shipkit-spec-reviewer.md` into the prompt as the brief. A user or project instruction about models wins.
+Issue both sub-agent calls together, in the foreground, and aggregate the reports they return. Spawn the `shipkit-standards-reviewer` and `shipkit-spec-reviewer` agents by name: their definitions pin opus at low effort and carry each reviewer's brief. For a large diff (over about 800 changed lines in `git diff --shortstat <from> <to>`), pass `effort: medium`. Where a client has no agent definitions, pass the model and effort explicitly, per the sub-agents guideline, and paste the body of `vendor/shipwithian/shipkit-core/resources/claude/agents/shipkit-standards-reviewer.md` or `shipkit-spec-reviewer.md` into the prompt as the brief. A user or project instruction about models wins.
 
 **Standards sub-agent prompt** should include:
 
@@ -85,21 +96,17 @@ Present the two reports under `## Standards` and `## Spec` headings, verbatim or
 
 End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
 
-### 6. Handoff verdict
+### 6. Findings
 
-Close the report with a `## Handoff` section that decides whether an agent may merge the work under the merge rule in the `implement` skill. Check each item and say what you found:
+Close the report with a `## Findings` section that lists every finding from both axes, each on one line naming its file, with a severity:
 
-- **Independence:** did this session write any of the diff? If it did, say so. The report then cannot serve as the independent review.
-- **Regression test:** if the diff changes an invariant or fixes a bug, is there a test recorded as failing without the production change and passing with it? Missing evidence is a hard finding.
-- **Checks:** did `composer ci:check` pass on this HEAD? Run it if nobody has.
-- **Base branch:** does the pull request target the integration branch (`php artisan config:show shipkit.workflow.integration_branch`), or a still-open branch it is stacked on? A feature pull request into `main` when the integration branch is another branch is a hard finding; a release or hotfix into `main` needs the maintainer.
-- **Maintainer-owned paths:** list every changed file that matches the CODEOWNERS file on the base branch (without one, the list in the architecture guideline's agent workflow section). Do this with `git diff --name-only <fixed-point>...HEAD`. Under `shipkit:review`, the command has already matched them against CODEOWNERS and saved the result in `maintainer-owned.txt`; use that list, and it overrides an "Agent may merge" when the list is not empty.
+- **fix-first:** a weakened, skipped, or removed check, test, or guidance; a broken invariant; or an invariant change or bug fix with no regression test shown failing without the production change. The next increment fixes or reverts it before anything else.
+- **fix-next:** anything else that should change.
+- **note:** a remark that needs no change.
 
-Give one verdict:
+Then say whether this session wrote any of the commits. If it did, the report is a self-review and cannot serve as the independent one.
 
-- **Agent may merge:** independent, no hard findings on either axis, the evidence is present, the base is the integration branch, and no maintainer-owned path is touched.
-- **Needs the maintainer:** everything else is in order, but a maintainer-owned path is touched.
-- **Not ready:** a hard finding or a missing piece of evidence remains. Name it.
+An empty `## Findings` section means nothing to change; say so in one line.
 
 ## Why two axes
 

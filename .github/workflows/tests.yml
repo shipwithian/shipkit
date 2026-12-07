@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - staging
+  # Only Dependabot opens pull requests; everything else is pushed to main with shipkit:ship.
   pull_request:
 
 permissions:
@@ -111,3 +111,26 @@ jobs:
 
       - name: Run Concurrency Tests
         run: php artisan test --group=concurrency --fail-on-skipped
+
+  # Push to deploy is off on the host, so a push reaches production only after every check passed
+  # on that exact commit. Set the repository secret LARAVEL_CLOUD_DEPLOY_HOOK to the environment's
+  # deploy hook URL; without it this job does nothing.
+  deploy:
+    needs: [ci, concurrency]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    env:
+      DEPLOY_HOOK: ${{ secrets.LARAVEL_CLOUD_DEPLOY_HOOK }}
+
+    steps:
+      - name: Deploy the tested commit
+        if: env.DEPLOY_HOOK != ''
+        run: |
+          separator='?'
+          case "$DEPLOY_HOOK" in *\?*) separator='&' ;; esac
+          curl --fail-with-body --silent --show-error -X POST "${DEPLOY_HOOK}${separator}commit_hash=${GITHUB_SHA}"
+
+      - name: No deploy hook
+        if: env.DEPLOY_HOOK == ''
+        run: echo "::notice::LARAVEL_CLOUD_DEPLOY_HOOK is not set, so nothing was deployed."

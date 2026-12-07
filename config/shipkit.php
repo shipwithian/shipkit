@@ -27,16 +27,16 @@ return [
     | Workflow
     |--------------------------------------------------------------------------
     |
-    | integration_branch: the branch every pull request targets, read by the `branches` rule, the
-    | skills that open and merge pull requests, and `shipkit:doctor`. Work collects on `staging`, and
-    | one pull request from it into `main` is a release, so merging a change never deploys by
-    | itself. Set it to `main` to work on one branch. `php artisan shipkit:doctor --fix` creates the
-    | branch and sets it as GitHub's default.
+    | trunk: the one branch every change is pushed to, with `php artisan shipkit:ship`, read by the
+    | `branches` rule, the skills, `shipkit:ship`, `shipkit:review` and `shipkit:doctor`. There are
+    | no pull requests: each small increment is checked before the push, reviewed after it, and
+    | deployed once CI passes on the trunk. `php artisan shipkit:doctor --fix` makes it GitHub's
+    | default branch.
     |
     */
 
     'workflow' => [
-        'integration_branch' => env('SHIPKIT_INTEGRATION_BRANCH', 'staging'),
+        'trunk' => env('SHIPKIT_TRUNK', 'main'),
     ],
 
     /*
@@ -57,8 +57,8 @@ return [
     | Review
     |--------------------------------------------------------------------------
     |
-    | The session `php artisan shipkit:review` starts to run review-diff. The two reviewers it
-    | spawns keep the model and effort their agent definitions pin.
+    | The session `php artisan shipkit:review` starts to run review-diff on a range of commits. The
+    | two reviewers it spawns keep the model and effort their agent definitions pin.
     |
     */
 
@@ -66,6 +66,24 @@ return [
         'model' => 'sonnet',
         'effort' => 'low',
         'timeout' => 1800,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Ship
+    |--------------------------------------------------------------------------
+    |
+    | `php artisan shipkit:ship` integrates the commits on the trunk: it rebases, runs
+    | `composer ci:check`, pushes, and then reviews what it pushed. batch_lines: above this many
+    | changed lines (lock files and generated files aside) it warns that the batch is too big to
+    | integrate safely, and suggests splitting it. review: `now` reviews right after the push,
+    | `later` leaves it to `php artisan shipkit:review`. The review never blocks the push.
+    |
+    */
+
+    'ship' => [
+        'batch_lines' => 400,
+        'review' => 'now',
     ],
 
     /*

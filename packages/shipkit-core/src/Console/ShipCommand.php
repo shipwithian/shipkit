@@ -1,0 +1,221 @@
+<?php
+
+namespace ShipKit\Core\Console;
+
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
+use Illuminate\Console\Command;
+use Illuminate\Contracts\Process\ProcessResult;
+use Illuminate\Support\Facades\Process;
+use RuntimeException;
+
+/**
+ * Integrates the commits on the trunk, the one way a change reaches it: rebase onto the trunk, run
+ * every check with `composer ci:check`, push, then review what was pushed. The checks are the
+ * gate, so a red check pushes nothing. The review is feedback, not a gate: it runs after the push,
+ * and its findings are fixed in the next increment. CI on the trunk then decides the deploy.
+ */
+#[Signature('shipkit:ship
+    {--review= : now reviews right after the push, later leaves it to shipkit:review; shipkit.ship.review by default}')]
+#[Description('Rebase onto the trunk, run every check, push, and review what was pushed')]
+class ShipCommand extends Command
+{
+    /**
+     * Files left out of the batch size: lock files and code generated from other files.
+     */
+    public const array GENERATED = [
+        '*.lock',
+        'package-lock.json',
+        'pnpm-lock.yaml',
+        'resources/js/types/generated.ts',
+        'resources/js/actions/*',
+        'resources/js/routes/*',
+        'resources/js/wayfinder/*',
+    ];
+
+    /**
+     * How long `composer ci:check` may run, in seconds.
+     */
+    public const int CHECK_TIMEOUT = 3600;
+
+    public function handle(): int
+    {
+        $trunk = (string) config('shipkit.workflow.trunk', 'main');
+        $review = $this->stringOption('review') ?? (string) config('shipkit.ship.review', 'now');
+
+        try {
+            if (! in_array($review, ['now', 'later'], true)) {
+                throw new RuntimeException("--review takes now or later; got \"{$review}\".");
+            }
+
+            $this->ensureReady($trunk);
+            $this->rebase($trunk);
+
+            $count = (int) trim($this->git('rev-list --count '.escapeshellarg("origin/{$trunk}..HEAD"), 'counting the commits'));
+
+            if ($count === 0) {
+                $this->components->info("Nothing to ship: {$trunk} has no commits that origin/{$trunk} lacks.");
+
+                return self::SUCCESS;
+            }
+
+            $this->warnAboutBatchSize($trunk);
+            $this->check();
+
+            $base = trim($this->git('rev-parse '.escapeshellarg("origin/{$trunk}"), "reading origin/{$trunk}"));
+
+            if (! $this->push($trunk)) {
+                $this->components->warn("Someone pushed to {$trunk} first. Rebasing onto their work and checking again.");
+                $this->rebase($trunk);
+                $this->check();
+                $base = trim($this->git('rev-parse '.escapeshellarg("origin/{$trunk}"), "reading origin/{$trunk}"));
+
+                if (! $this->push($trunk)) {
+                    throw new RuntimeException("{$trunk} moved again while checking. Run shipkit:ship again.");
+                }
+            }
+
+            $end = trim($this->git('rev-parse HEAD', 'reading the pushed commit'));
+        } catch (RuntimeException $exception) {
+            $this->components->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
+
+        $this->components->info("Pushed {$count} ".($count === 1 ? 'commit' : 'commits')." to {$trunk}. CI runs on it now, and deploys it when every check passes.");
+
+        if ($review === 'later') {
+            $this->components->info("Review it when you are ready: php artisan shipkit:review {$base}..{$end} --publish");
+
+            return self::SUCCESS;
+        }
+
+        if ($this->call('shipkit:review', ['range' => "{$base}..{$end}", '--publish' => true]) !== self::SUCCESS) {
+            $this->components->warn("The push stands, but the review did not finish. Run it again: php artisan shipkit:review {$base}..{$end} --publish");
+        }
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * @throws RuntimeException when this is not a clean checkout of the trunk
+     */
+    private function ensureReady(string $trunk): void
+    {
+        $branch = trim($this->git('rev-parse --abbrev-ref HEAD', 'reading the current branch'));
+
+        if ($branch !== $trunk) {
+            throw new RuntimeException("This checkout is on `{$branch}`. Changes are shipped from the trunk: switch to `{$trunk}` and commit there.");
+        }
+
+        if (trim($this->git('status --porcelain --untracked-files=no', 'reading the working tree')) !== '') {
+            throw new RuntimeException('The working tree has uncommitted changes. Commit them, or stash them, first: only commits are shipped.');
+        }
+    }
+
+    /**
+     * @throws RuntimeException when the commits conflict with the trunk
+     */
+    private function rebase(string $trunk): void
+    {
+        $this->git('fetch --quiet origin '.escapeshellarg($trunk), "fetching origin/{$trunk}");
+
+        $rebase = Process::run('git rebase --quiet '.escapeshellarg("origin/{$trunk}"));
+
+        if ($rebase->failed()) {
+            Process::run('git rebase --abort');
+
+            throw new RuntimeException("Your commits conflict with origin/{$trunk}, so nothing was shipped and the rebase was undone. Run `git pull --rebase origin {$trunk}`, resolve the conflicts, and ship again.");
+        }
+    }
+
+    private function warnAboutBatchSize(string $trunk): void
+    {
+        $limit = (int) config('shipkit.ship.batch_lines', 400);
+        $lines = 0;
+
+        foreach (explode("\n", trim($this->git('diff --numstat '.escapeshellarg("origin/{$trunk}..HEAD"), 'measuring the batch'))) as $row) {
+            $columns = explode("\t", $row, 3);
+
+            if (count($columns) === 3 && ! $this->isGenerated($columns[2])) {
+                $lines += (int) $columns[0] + (int) $columns[1];
+            }
+        }
+
+        if ($limit > 0 && $lines > $limit) {
+            $this->components->warn("This batch changes {$lines} lines, more than shipkit.ship.batch_lines ({$limit}). Big batches are where integration goes wrong: next time, ship each working step on its own.");
+        }
+    }
+
+    private function isGenerated(string $path): bool
+    {
+        foreach (self::GENERATED as $pattern) {
+            if (fnmatch($pattern, $path) || fnmatch($pattern, basename($path))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @throws RuntimeException when a check fails
+     */
+    private function check(): void
+    {
+        $this->components->info('Running every check (composer ci:check).');
+
+        $result = Process::timeout(self::CHECK_TIMEOUT)->run('composer ci:check');
+
+        if ($result->failed()) {
+            $this->line($this->tail($result));
+
+            throw new RuntimeException('A check failed, so nothing was pushed. Fix it, commit, and ship again.');
+        }
+    }
+
+    /**
+     * Push to the trunk; false when the trunk moved since the rebase.
+     *
+     * @throws RuntimeException when the push fails for another reason
+     */
+    private function push(string $trunk): bool
+    {
+        $push = Process::run('git push --quiet origin '.escapeshellarg("HEAD:{$trunk}"));
+
+        if ($push->successful()) {
+            return true;
+        }
+
+        if (preg_match('/\b(rejected|fetch first|non-fast-forward)\b/', $push->errorOutput()) === 1) {
+            return false;
+        }
+
+        throw new RuntimeException("The push to {$trunk} failed: ".trim($push->errorOutput()));
+    }
+
+    private function tail(ProcessResult $result): string
+    {
+        $lines = explode("\n", trim($result->output()."\n".$result->errorOutput()));
+
+        return implode("\n", array_slice($lines, -30));
+    }
+
+    private function git(string $arguments, string $doing): string
+    {
+        $result = Process::run("git {$arguments}");
+
+        if ($result->failed()) {
+            throw new RuntimeException("git failed while {$doing}: ".trim($result->errorOutput()));
+        }
+
+        return $result->output();
+    }
+
+    private function stringOption(string $name): ?string
+    {
+        $value = $this->option($name);
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+}

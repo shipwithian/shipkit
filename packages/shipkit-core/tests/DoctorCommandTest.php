@@ -25,7 +25,8 @@ function ghInstalled(bool $installed): void
 }
 
 /**
- * Fake the git and gh calls of a project on GitHub, overriding any of them.
+ * Fake the git and gh calls of a project on GitHub that is set up for the trunk `main`: it is the
+ * default branch, the `review` label exists, and no `staging` branch is left. Override any call.
  *
  * @param  array<string, FakeProcessResult>  $overrides
  */
@@ -34,8 +35,10 @@ function fakeGitHub(array $overrides = []): void
     Process::fake([
         'git remote get-url origin' => Process::result("git@github.com:acme/cafe.git\n"),
         'gh auth status' => Process::result(),
-        'gh api repos/acme/cafe --jq .delete_branch_on_merge' => Process::result("true\n"),
+        'gh api repos/acme/cafe --jq .default_branch' => Process::result("main\n"),
         'gh api repos/acme/cafe/branches/main --jq .name' => Process::result("main\n"),
+        'gh api repos/acme/cafe/labels/review --jq .name' => Process::result("review\n"),
+        'gh api repos/acme/cafe/branches/staging --jq .name' => Process::result('', 'gh: Branch not found (HTTP 404)', 1),
         ...$overrides,
     ]);
 }
@@ -55,6 +58,28 @@ function doctorInScratchProject(array $boostAgents): string
     return $basePath;
 }
 
+/**
+ * A repository still set up for the pull request workflow: `staging` is the default branch, and
+ * the `review` label is missing.
+ *
+ * @param  array<string, FakeProcessResult>  $overrides
+ */
+function fakePullRequestRepository(array $overrides = []): void
+{
+    fakeGitHub([
+        'gh api repos/acme/cafe --jq .default_branch' => Process::result("staging\n"),
+        'gh api repos/acme/cafe/labels/review --jq .name' => Process::result('', 'gh: Not Found (HTTP 404)', 1),
+        'gh api -X PATCH repos/acme/cafe -f default_branch=main --silent' => Process::result(),
+        "gh api repos/acme/cafe/labels -f name=review -f color=d93f0b -f 'description=Findings from shipkit:review, fixed in the next increment' --silent" => Process::result(),
+        ...$overrides,
+    ]);
+}
+
+const FIX_COMMANDS = [
+    'gh api -X PATCH repos/acme/cafe -f default_branch=main --silent',
+    "gh api repos/acme/cafe/labels -f name=review -f color=d93f0b -f 'description=Findings from shipkit:review, fixed in the next increment' --silent",
+];
+
 afterEach(function () {
     if (str_starts_with(base_path(), sys_get_temp_dir().'/shipkit-doctor-')) {
         File::deleteDirectory(base_path());
@@ -65,13 +90,15 @@ beforeEach(function () {
     Process::preventStrayProcesses();
     doctorInScratchProject(['codex']);
     ghInstalled(true);
-    config(['shipkit.workflow.integration_branch' => 'main']);
+    config(['shipkit.workflow.trunk' => 'main']);
 });
 
-it('passes when GitHub deletes merged branches and the integration branch exists', function () {
+it('passes when the trunk is the default branch and the review label exists', function () {
     fakeGitHub();
 
-    $this->artisan('shipkit:doctor')->assertSuccessful();
+    $this->artisan('shipkit:doctor')
+        ->expectsOutputToContain('works on the trunk `main`')
+        ->assertSuccessful();
 });
 
 it('reads an https remote', function () {
@@ -80,24 +107,43 @@ it('reads an https remote', function () {
     $this->artisan('shipkit:doctor')->assertSuccessful();
 });
 
-it('fails with the fix when GitHub keeps merged branches', function () {
-    fakeGitHub(['gh api repos/acme/cafe --jq .delete_branch_on_merge' => Process::result("false\n")]);
-
-    $this->artisan('shipkit:doctor')
-        ->expectsOutputToContain('gh api -X PATCH repos/acme/cafe -F delete_branch_on_merge=true')
-        ->assertFailed();
-});
-
-it('fails when the integration branch does not exist on GitHub', function () {
-    config(['shipkit.workflow.integration_branch' => 'staging']);
+it('fails when the trunk does not exist on GitHub', function () {
+    config(['shipkit.workflow.trunk' => 'trunk']);
     fakeGitHub([
-        'gh api repos/acme/cafe/branches/staging --jq .name' => Process::result('', 'gh: Branch not found (HTTP 404)', 1),
-        'gh api repos/acme/cafe --jq .default_branch' => Process::result("staging\n"),
+        'gh api repos/acme/cafe --jq .default_branch' => Process::result("trunk\n"),
+        'gh api repos/acme/cafe/branches/trunk --jq .name' => Process::result('', 'gh: Branch not found (HTTP 404)', 1),
     ]);
 
     $this->artisan('shipkit:doctor')
-        ->expectsOutputToContain('staging')
+        ->expectsOutputToContain('SHIPKIT_TRUNK')
         ->assertFailed();
+});
+
+it('fails with the fix when the trunk is not GitHub\'s default branch', function () {
+    fakeGitHub(['gh api repos/acme/cafe --jq .default_branch' => Process::result("staging\n")]);
+
+    $this->artisan('shipkit:doctor')
+        ->expectsOutputToContain('default branch is `staging`')
+        ->expectsOutputToContain('php artisan shipkit:doctor --fix')
+        ->assertFailed();
+});
+
+it('fails when the review label is missing', function () {
+    fakeGitHub(['gh api repos/acme/cafe/labels/review --jq .name' => Process::result('', 'gh: Not Found (HTTP 404)', 1)]);
+
+    $this->artisan('shipkit:doctor')
+        ->expectsOutputToContain('`review` label is missing')
+        ->assertFailed();
+});
+
+it('reports a staging branch left from the pull request workflow, and never deletes it', function () {
+    fakeGitHub(['gh api repos/acme/cafe/branches/staging --jq .name' => Process::result("staging\n")]);
+
+    $this->artisan('shipkit:doctor --fix --force --no-interaction')
+        ->expectsOutputToContain('A `staging` branch remains')
+        ->assertFailed();
+
+    Process::assertNotRan(fn ($process) => str_contains($process->command, '-X DELETE'));
 });
 
 it('skips the GitHub checks when gh is not installed', function () {
@@ -135,13 +181,16 @@ it('skips the GitHub checks without an origin remote', function () {
         ->assertSuccessful();
 });
 
-it('skips instead of failing when GitHub cannot be reached', function () {
-    fakeGitHub(['gh api repos/acme/cafe --jq .delete_branch_on_merge' => Process::result('', 'error connecting to api.github.com', 1)]);
+it('skips instead of failing when GitHub cannot be reached', function (string $call) {
+    fakeGitHub([$call => Process::result('', 'error connecting to api.github.com', 1)]);
 
     $this->artisan('shipkit:doctor')
         ->expectsOutputToContain('could not reach GitHub')
         ->assertSuccessful();
-});
+})->with([
+    'the repository' => 'gh api repos/acme/cafe --jq .default_branch',
+    'the label' => 'gh api repos/acme/cafe/labels/review --jq .name',
+]);
 
 it('fails when the agent definitions are missing for Claude Code', function () {
     doctorInScratchProject(['claude_code']);
@@ -173,81 +222,14 @@ it('still checks the agent definitions when GitHub is skipped', function () {
         ->assertFailed();
 });
 
-/**
- * Fake a project on GitHub that works on `staging`, with every setting in place unless overridden.
- *
- * @param  array<string, FakeProcessResult>  $overrides
- */
-function fakeGitHubOnStaging(array $overrides = []): void
-{
-    config(['shipkit.workflow.integration_branch' => 'staging']);
-
-    fakeGitHub([
-        'gh api repos/acme/cafe/branches/staging --jq .name' => Process::result("staging\n"),
-        'gh api repos/acme/cafe --jq .default_branch' => Process::result("staging\n"),
-        ...$overrides,
-    ]);
-}
-
-/**
- * A repository as GitHub creates it: only `main`, which is the default, and merged branches kept.
- *
- * @param  array<string, FakeProcessResult>  $overrides
- */
-function fakeFreshGitHubRepository(array $overrides = []): void
-{
-    fakeGitHubOnStaging([
-        'gh api repos/acme/cafe/branches/staging --jq .name' => Process::result('', 'gh: Branch not found (HTTP 404)', 1),
-        'gh api repos/acme/cafe --jq .default_branch' => Process::result("main\n"),
-        'gh api repos/acme/cafe --jq .delete_branch_on_merge' => Process::result("false\n"),
-        'gh api repos/acme/cafe/git/ref/heads/main --jq .object.sha' => Process::result("abc123\n"),
-        'gh api repos/acme/cafe/git/refs -f ref=refs/heads/staging -f sha=abc123 --silent' => Process::result(),
-        'gh api -X PATCH repos/acme/cafe -f default_branch=staging --silent' => Process::result(),
-        'gh api -X PATCH repos/acme/cafe -F delete_branch_on_merge=true --silent' => Process::result(),
-        ...$overrides,
-    ]);
-}
-
-const FIX_COMMANDS = [
-    'gh api repos/acme/cafe/git/refs -f ref=refs/heads/staging -f sha=abc123 --silent',
-    'gh api -X PATCH repos/acme/cafe -f default_branch=staging --silent',
-    'gh api -X PATCH repos/acme/cafe -F delete_branch_on_merge=true --silent',
-];
-
-it('passes for a project on staging when it is the default branch', function () {
-    fakeGitHubOnStaging();
-
-    $this->artisan('shipkit:doctor')
-        ->expectsOutputToContain('pull requests target `staging`')
-        ->assertSuccessful();
-});
-
-it('fails when the integration branch is not GitHub\'s default branch', function () {
-    fakeGitHubOnStaging(['gh api repos/acme/cafe --jq .default_branch' => Process::result("main\n")]);
-
-    $this->artisan('shipkit:doctor')
-        ->expectsOutputToContain('default branch is `main`')
-        ->expectsOutputToContain('php artisan shipkit:doctor --fix')
-        ->assertFailed();
-});
-
-it('does not ask for the default branch of a project that works on main', function () {
-    fakeGitHub();
-
-    $this->artisan('shipkit:doctor')->assertSuccessful();
-
-    Process::assertNotRan('gh api repos/acme/cafe --jq .default_branch');
-});
-
-it('sets up a fresh repository with --fix, after confirmation', function () {
-    fakeFreshGitHubRepository();
+it('sets up a repository from the pull request workflow with --fix, after confirmation', function () {
+    fakePullRequestRepository();
 
     $this->artisan('shipkit:doctor --fix')
-        ->expectsOutputToContain('Create the `staging` branch from `main`')
-        ->expectsOutputToContain('Make `staging` the default branch')
-        ->expectsOutputToContain('Delete branches automatically after they merge')
+        ->expectsOutputToContain('Make `main` the default branch')
+        ->expectsOutputToContain('Create the `review` label')
         ->expectsConfirmation('Make these changes to acme/cafe?', 'yes')
-        ->expectsOutputToContain('set the production environment\'s branch to main')
+        ->expectsOutputToContain('turn off push to deploy')
         ->assertSuccessful();
 
     foreach (FIX_COMMANDS as $command) {
@@ -256,7 +238,7 @@ it('sets up a fresh repository with --fix, after confirmation', function () {
 });
 
 it('changes nothing when the confirmation is declined', function () {
-    fakeFreshGitHubRepository();
+    fakePullRequestRepository();
 
     $this->artisan('shipkit:doctor --fix')
         ->expectsConfirmation('Make these changes to acme/cafe?', 'no')
@@ -268,7 +250,7 @@ it('changes nothing when the confirmation is declined', function () {
 });
 
 it('needs --force to fix without a prompt', function () {
-    fakeFreshGitHubRepository();
+    fakePullRequestRepository();
 
     $this->artisan('shipkit:doctor --fix --no-interaction')
         ->expectsOutputToContain('--force')
@@ -286,30 +268,29 @@ it('needs --force to fix without a prompt', function () {
 });
 
 it('fixes only what is wrong', function () {
-    fakeGitHubOnStaging(['gh api repos/acme/cafe --jq .default_branch' => Process::result("main\n"),
-        'gh api -X PATCH repos/acme/cafe -f default_branch=staging --silent' => Process::result()]);
+    fakePullRequestRepository(['gh api repos/acme/cafe/labels/review --jq .name' => Process::result("review\n")]);
 
     $this->artisan('shipkit:doctor --fix')
         ->expectsConfirmation('Make these changes to acme/cafe?', 'yes')
         ->assertSuccessful();
 
-    Process::assertRan('gh api -X PATCH repos/acme/cafe -f default_branch=staging --silent');
-    Process::assertNotRan('gh api -X PATCH repos/acme/cafe -F delete_branch_on_merge=true --silent');
+    Process::assertRan(FIX_COMMANDS[0]);
+    Process::assertNotRan(FIX_COMMANDS[1]);
 });
 
 it('reports a change GitHub refuses and stays failed', function () {
-    fakeFreshGitHubRepository(['gh api -X PATCH repos/acme/cafe -f default_branch=staging --silent' => Process::result('', 'gh: Must have admin rights to Repository. (HTTP 403)', 1)]);
+    fakePullRequestRepository([FIX_COMMANDS[0] => Process::result('', 'gh: Must have admin rights to Repository. (HTTP 403)', 1)]);
 
     $this->artisan('shipkit:doctor --fix')
         ->expectsConfirmation('Make these changes to acme/cafe?', 'yes')
         ->expectsOutputToContain('Must have admin rights')
         ->assertFailed();
 
-    Process::assertRan('gh api -X PATCH repos/acme/cafe -F delete_branch_on_merge=true --silent');
+    Process::assertRan(FIX_COMMANDS[1]);
 });
 
 it('says so when --fix finds nothing to change', function () {
-    fakeGitHubOnStaging();
+    fakeGitHub();
 
     $this->artisan('shipkit:doctor --fix')
         ->expectsOutputToContain('Nothing to fix')

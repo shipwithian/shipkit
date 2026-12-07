@@ -4,7 +4,18 @@
 
 ## Unreleased
 
-- **`shipkit:review` respects CODEOWNERS:** the command matches the changed files against the base branch's CODEOWNERS file, the one GitHub enforces, and gives the reviewer the list as `maintainer-owned.txt`. When a listed file changed, an "Agent may merge" verdict becomes "Needs the maintainer", whatever the reviewer concluded. Before this, the reviewer only saw the architecture guideline's list, so 6.0.1's release notes were marked "Agent may merge" although CODEOWNERS owns `packages/shipkit-core/`. The matching follows GitHub's rules: anchored and unanchored patterns, `*`, `**`, and the last matching line wins.
+A major release: ShipKit moves from pull requests to trunk-based development. Every change is pushed to `main` in small increments, each checked before the push and reviewed after it, and CI decides the deploy. The commands, skills, rules, and config that served pull requests change with it. [UPGRADE.md](UPGRADE.md#upgrading-to-70) has the steps.
+
+- **`shipkit:ship` (new):** the one way a change reaches the trunk. It rebases onto `origin/<trunk>`, runs `composer ci:check`, and pushes only when every check is green, retrying once when someone pushed first. It warns when a batch grows past `shipkit.ship.batch_lines` (400 changed lines, lock files and generated code aside). After the push it reviews what it pushed. `--review=later` leaves the review to `shipkit:review`.
+- **`shipkit:review`:** reviews a range of commits (`origin/<trunk>..HEAD` by default) instead of a pull request, and returns findings with a severity: `fix-first`, `fix-next`, or `note`. `--publish` sets the `shipkit/review` status on the last commit, failing when a `fix-first` finding exists, and files the findings as one issue labelled `review`. The review is feedback, not a gate. The verdicts, the pull request comment, `--pr`, `--dry-run`, and the CODEOWNERS cap are gone.
+- **`shipkit:doctor`:** checks that the trunk is GitHub's default branch, that the `review` label exists, and reports a `staging` branch left from the pull request workflow. `--fix` sets the default branch and creates the label. It no longer creates `staging` or changes merged-branch deletion.
+- **Config:** `workflow.integration_branch` becomes `workflow.trunk` (`main`). A new `ship` block holds `batch_lines` and `review`.
+- **Guidance:**
+    - The `branches` rule is now the trunk rule: small increments, unfinished work switched off, revert first and then fix forward, and review findings before new work.
+    - The architecture guideline has "The trunk", "What agents may push", and "What the review is for".
+    - `review-diff` reviews a range and lists findings by severity, and states what the review is for.
+    - `implement` works in increments and ends with `shipkit:ship`.
+    - `to-tickets`, `diagnosing-bugs`, and `upgrade` follow.
 
 ## 6.0.1 (2026-11-24)
 
