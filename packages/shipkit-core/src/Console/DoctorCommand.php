@@ -8,8 +8,10 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Process;
 use InvalidArgumentException;
+use Laravel\Pennant\Feature;
 use ShipKit\Core\Agents\AgentDefinitions;
 use ShipKit\Core\Console\Concerns\ReadsGitHubRepository;
+use ShipKit\Core\Flags\Flags;
 use Symfony\Component\Process\ExecutableFinder;
 
 /**
@@ -46,10 +48,11 @@ class DoctorCommand extends Command
 
     private ?string $repository = null;
 
-    public function handle(ExecutableFinder $executables, AgentDefinitions $agents): int
+    public function handle(ExecutableFinder $executables, AgentDefinitions $agents, Flags $flags): int
     {
         $this->checkAgents($agents);
         $this->checkGitHub($executables);
+        $this->warnAboutStaleFlags($flags);
 
         foreach ($this->passed as $line) {
             $this->components->info($line);
@@ -161,6 +164,35 @@ class DoctorCommand extends Command
             "Copy the environment's deploy hook URL into the repository secret the tests workflow calls: gh secret set LARAVEL_CLOUD_DEPLOY_HOOK",
             'Integrate every change with: php artisan shipkit:ship',
         ]);
+    }
+
+    /**
+     * Warn about flags added more than shipkit.flags.stale_days ago: a flag is for work in
+     * progress, so an old one is either finished and due for removal, or work held back too long.
+     * A warning, never a failure.
+     */
+    private function warnAboutStaleFlags(Flags $flags): void
+    {
+        $limit = (int) config('shipkit.flags.stale_days', 30);
+
+        if ($limit <= 0) {
+            return;
+        }
+
+        foreach ($flags->files() as $class => $path) {
+            $dates = preg_split('/\R/', trim(Process::run('git log --diff-filter=A --format=%at -- '.escapeshellarg($path))->output())) ?: [];
+            $added = (int) end($dates);
+
+            if ($added === 0) {
+                continue;
+            }
+
+            $days = intdiv(now()->getTimestamp() - $added, 86400);
+
+            if ($days >= $limit) {
+                $this->components->warn(Feature::name($class)." was added {$days} days ago. Once it is on for everyone, remove it and the code behind its off state, then run php artisan pennant:purge.");
+            }
+        }
     }
 
     private function checkAgents(AgentDefinitions $agents): void

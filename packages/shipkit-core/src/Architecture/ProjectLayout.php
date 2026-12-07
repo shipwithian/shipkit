@@ -302,6 +302,40 @@ class ProjectLayout
     }
 
     /**
+     * Flags that break ShipKit's flag conventions: each class in `app/Flags` extends
+     * `ShipKit\Core\Flags\Flag`, so it starts off and switches with `shipkit:flag`, and is named
+     * in at least one test under `tests/`, so its switched-on path is tested before it ships.
+     *
+     * @return list<string>
+     */
+    public function flagViolations(): array
+    {
+        $flags = $this->phpFiles('app/Flags');
+
+        if ($flags === []) {
+            return [];
+        }
+
+        $tests = implode("\n", array_map(fn (string $path): string => $this->withoutComments((string) file_get_contents($path)), $this->phpFiles('tests')));
+        $violations = [];
+
+        foreach ($flags as $path) {
+            $relative = substr($path, strlen($this->path()) + 1);
+            $class = basename($path, '.php');
+
+            if (! preg_match('/\bextends\s+\\\\?(?:[\w\\\\]*\\\\)?Flag\b/', $this->withoutComments((string) file_get_contents($path)))) {
+                $violations[] = "{$relative} must extend ShipKit\\Core\\Flags\\Flag, so it starts off and switches with php artisan shipkit:flag";
+            }
+
+            if (! preg_match('/\b'.preg_quote($class, '/').'\b/', $tests)) {
+                $violations[] = "{$relative} is not named in any test under tests/. Test the work behind it with the flag on and off: Feature::for(\$user)->activate({$class}::class)";
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
      * Every PHP file below a project directory, or none when it does not exist.
      *
      * @return list<string>

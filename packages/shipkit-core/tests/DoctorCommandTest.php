@@ -4,6 +4,7 @@ use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Process\FakeProcessResult;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
+use ShipKit\Core\Flags\Flags;
 use Symfony\Component\Process\ExecutableFinder;
 
 uses(TestCase::class);
@@ -308,3 +309,19 @@ it('installs the agent definitions with --fix, without asking, even when GitHub 
 
     expect(File::exists("{$basePath}/.claude/agents/shipkit-explorer.md"))->toBeTrue();
 });
+
+it('warns about a flag added long ago, without failing', function (int $daysOld, bool $warns) {
+    fakeGitHub(['git log --diff-filter=A --format=%at -- *' => Process::result((now()->getTimestamp() - $daysOld * 86400)."\n")]);
+    app()->instance(Flags::class, new Flags(__DIR__.'/Fixtures/Flags', 'ShipKit\Core\Tests\Fixtures\Flags'));
+    require_once __DIR__.'/Fixtures/Flags/NewCheckout.php';
+    require_once __DIR__.'/Fixtures/Flags/WeeklyDigest.php';
+
+    $command = $this->artisan('shipkit:doctor');
+    $warns
+        ? $command->expectsOutputToContain("new-checkout was added {$daysOld} days ago")
+        : $command->doesntExpectOutputToContain('days ago');
+    $command->assertSuccessful()->run();
+})->with([
+    'two months' => [60, true],
+    'a week' => [7, false],
+]);

@@ -87,6 +87,12 @@ it('keeps each kind of class in its standard folder', function () {
     expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
 });
 
+it('keeps every flag switchable and tested', function () {
+    $violations = ProjectLayout::current()->flagViolations();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
 it('follows the MCP tool conventions', function () {
     $violations = ProjectLayout::current()->toolConventionViolations();
 

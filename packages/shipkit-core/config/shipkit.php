@@ -133,6 +133,21 @@ return [
         'review' => 'now',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Flags
+    |--------------------------------------------------------------------------
+    |
+    | Flags in app/Flags switch merged but unfinished work on and off (`php artisan shipkit:flag`).
+    | stale_days: `shipkit:doctor` warns about a flag added longer ago than this, because a flag is
+    | for work in progress: remove it once it is on for everyone. 0 turns the warning off.
+    |
+    */
+
+    'flags' => [
+        'stale_days' => 30,
+    ],
+
     'architecture' => [
         'features_using_framework_exceptions' => [],
         'non_feature_folders' => [],

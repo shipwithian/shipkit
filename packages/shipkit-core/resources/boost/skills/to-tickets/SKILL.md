@@ -34,6 +34,7 @@ Break the work into **tracer bullet** tickets.
 - Each slice cuts a narrow but COMPLETE path through every layer (migration, model and invariants, Action or Query, controller and Form Request, Inertia page, Pest tests): vertical, NOT a horizontal slice of one layer
 - If the work needs a new feature, the first ticket runs `php artisan make:feature {Name}` and fills in its rule file
 - A completed slice is demoable or verifiable on its own
+- A slice users should not see yet names its flag (`app/Flags`, `vendor/shipwithian/shipkit-core/resources/rules/flags.md`): the first such ticket adds it switched off, and the last switches it on and removes it
 - Each slice is sized to fit in a single fresh context window
 - Any prefactoring should be done first
 

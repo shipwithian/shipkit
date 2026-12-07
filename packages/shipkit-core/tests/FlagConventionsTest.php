@@ -1,0 +1,78 @@
+<?php
+
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Str;
+use ShipKit\Core\Architecture\ProjectLayout;
+
+const VALID_FLAG = <<<'PHP'
+<?php
+
+namespace App\Flags;
+
+use Laravel\Pennant\Attributes\Name;
+use ShipKit\Core\Flags\Flag;
+
+#[Name('new-checkout')]
+final class NewCheckout extends Flag {}
+PHP;
+
+const FLAG_TEST = <<<'PHP'
+<?php
+
+use App\Flags\NewCheckout;
+
+it('shows the new checkout when the flag is on', function () {
+    Feature::for($user)->activate(NewCheckout::class);
+});
+PHP;
+
+/**
+ * A scratch project with the given files, read through its own layout.
+ *
+ * @param  array<string, string>  $files
+ * @return list<string>
+ */
+function flagViolationsOf(array $files): array
+{
+    $basePath = sys_get_temp_dir().'/shipkit-flags-'.Str::uuid();
+    $filesystem = new Filesystem;
+    $files['composer.json'] = (string) json_encode(['autoload' => ['psr-4' => ['App\\' => 'app/']]]);
+
+    foreach ($files as $path => $contents) {
+        $filesystem->ensureDirectoryExists(dirname("{$basePath}/{$path}"));
+        $filesystem->put("{$basePath}/{$path}", $contents);
+    }
+
+    return (new ProjectLayout($basePath))->flagViolations();
+}
+
+afterEach(function () {
+    foreach (glob(sys_get_temp_dir().'/shipkit-flags-*', GLOB_ONLYDIR) ?: [] as $path) {
+        (new Filesystem)->deleteDirectory($path);
+    }
+});
+
+it('accepts a flag that extends Flag and is named in a test', function () {
+    expect(flagViolationsOf([
+        'app/Flags/NewCheckout.php' => VALID_FLAG,
+        'tests/Feature/Checkout/NewCheckoutTest.php' => FLAG_TEST,
+    ]))->toBeEmpty();
+});
+
+it('accepts a project without flags', function () {
+    expect(flagViolationsOf([]))->toBeEmpty();
+});
+
+it('refuses a flag that no test names', function () {
+    expect(flagViolationsOf([
+        'app/Flags/NewCheckout.php' => VALID_FLAG,
+        'tests/Feature/Checkout/CheckoutTest.php' => "<?php\n\n// NewCheckout is mentioned only in a comment.\nit('checks out', fn () => true);\n",
+    ]))->toHaveCount(1)->{0}->toContain('app/Flags/NewCheckout.php is not named in any test');
+});
+
+it('refuses a flag that does not extend Flag', function () {
+    expect(flagViolationsOf([
+        'app/Flags/NewCheckout.php' => str_replace(' extends Flag', '', VALID_FLAG),
+        'tests/Feature/Checkout/NewCheckoutTest.php' => FLAG_TEST,
+    ]))->toHaveCount(1)->{0}->toContain('must extend ShipKit\Core\Flags\Flag');
+});
