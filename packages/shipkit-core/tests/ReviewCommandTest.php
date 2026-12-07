@@ -199,6 +199,16 @@ it('fails, and says so, when GitHub refuses the issue or the status', function (
     'the status' => ['gh api repos/acme/cafe/statuses/*', 'Not published: GitHub refused setting the shipkit/review status'],
 ]);
 
+it('still records the review on the commit when GitHub refuses the issue', function () {
+    fakeReview([['severity' => 'fix-next', 'summary' => 'a change']], ['gh issue create *' => Process::result('', 'could not add label: \'review\' not found', 1)]);
+
+    $this->artisan('shipkit:review --publish')
+        ->expectsOutputToContain('not found')
+        ->assertFailed();
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END.' -f state=success '));
+});
+
 it('reads the result from the result text when the session returns no structured output', function () {
     fakeReview(overrides: ['claude -p *' => Process::result((string) json_encode([
         'type' => 'result', 'is_error' => false, 'result' => (string) json_encode(['findings' => [], 'report' => 'Looks consistent.']),

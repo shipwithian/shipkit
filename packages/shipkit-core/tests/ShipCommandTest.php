@@ -143,11 +143,12 @@ it('rebases, checks again, and pushes when someone pushed first', function () {
             Process::result('', " ! [rejected]        HEAD -> main (fetch first)\nerror: failed to push some refs", 1),
             Process::result(),
         ]),
+        'git rev-list --count '.SHIP_BASE.'..HEAD' => Process::result("3\n"),
     ]);
 
     $this->artisan('shipkit:ship')
         ->expectsOutputToContain('Someone pushed to main first')
-        ->expectsOutputToContain('Pushed 2 commits to main')
+        ->expectsOutputToContain('Pushed 3 commits to main')
         ->assertSuccessful();
 
     Process::assertRanTimes("git rebase --quiet 'origin/main'", 2);

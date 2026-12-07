@@ -73,6 +73,8 @@ class ShipCommand extends Command
                 if (! $this->push($trunk)) {
                     throw new RuntimeException("{$trunk} moved again while checking. Run shipkit:ship again.");
                 }
+
+                $count = (int) trim($this->git("rev-list --count {$base}..HEAD", 'counting the pushed commits'));
             }
 
             $end = trim($this->git('rev-parse HEAD', 'reading the pushed commit'));

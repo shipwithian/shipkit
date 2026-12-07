@@ -33,11 +33,6 @@ class DoctorCommand extends Command
     use ReadsGitHubRepository;
 
     /**
-     * The label of the issues `shipkit:ship` opens for review findings.
-     */
-    public const string REVIEW_LABEL = 'review';
-
-    /**
      * What is wrong, each with the change that would fix it when the command can make it.
      *
      * @var list<array{message: string, fix: ?string, run: ?Closure(): ?string, onGitHub: bool}>
@@ -225,7 +220,7 @@ class DoctorCommand extends Command
 
         $defaultBranch = Process::run("gh api repos/{$repository} --jq .default_branch");
         $trunkBranch = Process::run("gh api repos/{$repository}/branches/{$trunk} --jq .name");
-        $reviewLabel = Process::run("gh api repos/{$repository}/labels/".self::REVIEW_LABEL.' --jq .name');
+        $reviewLabel = Process::run("gh api repos/{$repository}/labels/".ReviewCommand::ISSUE_LABEL.' --jq .name');
         $staging = $trunk === 'staging' ? null : Process::run("gh api repos/{$repository}/branches/staging --jq .name");
 
         $unreachable = $defaultBranch->failed();
@@ -256,9 +251,9 @@ class DoctorCommand extends Command
 
         if ($reviewLabel->failed()) {
             $this->problem(
-                'The `'.self::REVIEW_LABEL.'` label is missing, so `shipkit:ship` cannot file review findings under it.',
-                'Create the `'.self::REVIEW_LABEL.'` label',
-                fn (): ?string => $this->change("gh api repos/{$repository}/labels -f name=".self::REVIEW_LABEL.' -f color=d93f0b -f '.escapeshellarg('description=Findings from shipkit:review, fixed in the next increment').' --silent'),
+                'The `'.ReviewCommand::ISSUE_LABEL.'` label is missing, so `shipkit:ship` cannot file review findings under it.',
+                'Create the `'.ReviewCommand::ISSUE_LABEL.'` label',
+                fn (): ?string => $this->change("gh api repos/{$repository}/labels -f name=".ReviewCommand::ISSUE_LABEL.' -f color=d93f0b -f '.escapeshellarg('description=Findings from shipkit:review, fixed in the next increment').' --silent'),
             );
         }
 
@@ -267,7 +262,7 @@ class DoctorCommand extends Command
         }
 
         if (count($this->problems) === $problems) {
-            $this->passed[] = "{$repository} works on the trunk `{$trunk}`, its default branch, and has the `".self::REVIEW_LABEL.'` label.';
+            $this->passed[] = "{$repository} works on the trunk `{$trunk}`, its default branch, and has the `".ReviewCommand::ISSUE_LABEL.'` label.';
         }
     }
 

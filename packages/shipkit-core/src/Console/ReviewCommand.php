@@ -31,6 +31,11 @@ class ReviewCommand extends Command
     public const string ISSUE_MARKER = '<!-- shipkit:review -->';
 
     /**
+     * The label of the issues the findings are filed in; `shipkit:doctor --fix` creates it.
+     */
+    public const string ISSUE_LABEL = 'review';
+
+    /**
      * How much a finding matters. `fix-first` is a weakened or removed check, test, or guidance,
      * or a broken invariant: the next increment fixes or reverts it before anything else.
      */
@@ -262,7 +267,8 @@ class ReviewCommand extends Command
     }
 
     /**
-     * Set the commit status, and file the findings as one review issue when there are any.
+     * File the findings as one review issue when there are any, and set the commit status. The
+     * status is set even when GitHub refuses the issue, so the commit still records its review.
      *
      * @param  array{findings: list<array{severity: string, summary: string}>, report: string}  $review
      * @return string|null the issue's URL, or null when there was nothing to file
@@ -272,6 +278,7 @@ class ReviewCommand extends Command
         $toChange = array_values(array_filter($review['findings'], fn (array $finding): bool => $finding['severity'] !== 'note'));
         $fixFirst = array_filter($toChange, fn (array $finding): bool => $finding['severity'] === 'fix-first') !== [];
         $issueUrl = null;
+        $issueRefused = null;
 
         if ($toChange !== []) {
             $short = substr($end, 0, 7);
@@ -287,7 +294,9 @@ class ReviewCommand extends Command
             file_put_contents((string) $file, $body);
 
             try {
-                $issueUrl = trim($this->gh('gh issue create --repo '.escapeshellarg($repository).' --label review --title '.escapeshellarg("Review findings for {$short}").' --body-file '.escapeshellarg((string) $file), 'filing the review issue'));
+                $issueUrl = trim($this->gh('gh issue create --repo '.escapeshellarg($repository).' --label '.self::ISSUE_LABEL.' --title '.escapeshellarg("Review findings for {$short}").' --body-file '.escapeshellarg((string) $file), 'filing the review issue'));
+            } catch (RuntimeException $exception) {
+                $issueRefused = $exception;
             } finally {
                 @unlink((string) $file);
             }
@@ -297,6 +306,10 @@ class ReviewCommand extends Command
         $description = $this->summary($review['findings']);
 
         $this->gh("gh api repos/{$repository}/statuses/{$end} -f state={$state} -f context=".self::STATUS_CONTEXT.' -f '.escapeshellarg("description=Reviewed: {$description}").($issueUrl === null ? '' : ' -f '.escapeshellarg("target_url={$issueUrl}")), 'setting the '.self::STATUS_CONTEXT.' status');
+
+        if ($issueRefused !== null) {
+            throw $issueRefused;
+        }
 
         return $issueUrl;
     }
