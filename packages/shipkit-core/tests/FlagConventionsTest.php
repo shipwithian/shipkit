@@ -98,6 +98,7 @@ it('requires Actions and Queries to check flags for the acting user', function (
 })->with([
     'the default scope' => ['Feature::active(NewCheckout::class)', 1],
     'the acting user' => ['Feature::for($actor)->active(NewCheckout::class)', 0],
+    'a comment that mentions the default scope and auth()' => ['/* Feature::active() and auth() read the signed-in user, so take $actor instead. */ Feature::for($actor)->active(NewCheckout::class)', 0],
 ]);
 
 it('refuses a flag that does not extend Flag', function () {

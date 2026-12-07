@@ -38,7 +38,7 @@ class ShipKitServiceProvider extends ServiceProvider
 
         $this->app->make(Flags::class)->discover();
 
-        EnsureFeaturesAreActive::whenInactive(fn () => abort(404));
+        EnsureFeaturesAreActive::whenInactive(fn (): never => abort(404));
 
         if ($this->app->runningInConsole()) {
             $this->commands([AgentsCommand::class, ChecksCommand::class, DoctorCommand::class, FlagCommand::class, MakeFeatureCommand::class, ReviewCommand::class, ShipCommand::class, UpgradeCommand::class, VerifyCommand::class]);

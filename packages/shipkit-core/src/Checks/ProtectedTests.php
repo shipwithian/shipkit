@@ -64,6 +64,8 @@ class ProtectedTests
             return "{$path} was deleted";
         }
 
+        $before = self::withoutComments($before);
+        $after = self::withoutComments($after);
         $testsBefore = self::countTests($before);
         $testsAfter = self::countTests($after);
 
@@ -80,8 +82,22 @@ class ProtectedTests
         return null;
     }
 
+    /**
+     * Pest's it(), test(), and arch() calls, and PHPUnit's test methods.
+     */
     private static function countTests(string $source): int
     {
-        return (int) preg_match_all('/(?<![\w>:$])(?:it|test|arch)\(/', $source);
+        return (int) preg_match_all('/(?<![\w>:$])(?:it|test|arch)\(|\bfunction\s+test\w*\(/', $source);
+    }
+
+    /**
+     * The source without comments, so a commented-out test counts as removed.
+     */
+    private static function withoutComments(string $source): string
+    {
+        return implode('', array_map(
+            fn (mixed $token): string => is_array($token) ? (in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true) ? '' : $token[1]) : $token,
+            token_get_all($source),
+        ));
     }
 }

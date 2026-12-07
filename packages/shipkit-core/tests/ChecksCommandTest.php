@@ -72,16 +72,19 @@ it('refuses a range that weakens a protected test', function (Closure $change, s
 
     $this->artisan('shipkit:checks base..end')
         ->expectsOutputToContain($message)
-        ->expectsOutputToContain('Weakens-check: <reason>')
+        ->expectsOutputToContain('Weakens-check: <TestName> <reason>')
         ->assertFailed();
 })->with([
     'deleting it' => [fn (): array => ["git show 'end:packages/shipkit-core/tests/ArchitectureTest.php'" => Process::result('', "fatal: path 'packages/shipkit-core/tests/ArchitectureTest.php' does not exist in 'end'", 128)], 'ArchitectureTest.php was deleted'],
     'removing a test' => [fn (): array => ["git show 'end:tests/Feature/AccessControl/RoleInvariantsTest.php'" => Process::result("<?php\n\nit('keeps layers apart', fn () => true);\n")], 'has 1 tests, down from 2'],
     'skipping a test' => [fn (): array => ["git show 'end:packages/shipkit-core/tests/DoctorCommandTest.php'" => Process::result(str_replace("fn () => true);\n\nit('keeps models", "fn () => true)->skip();\n\nit('keeps models", CHECKS_TEST_FILE))], 'gained ->skip()'],
+    'commenting a test out' => [fn (): array => ["git show 'end:tests/Feature/AccessControl/RoleInvariantsTest.php'" => Process::result(str_replace("\nit('keeps models in app/Models', fn () => true);", "\n// it('keeps models in app/Models', fn () => true);", CHECKS_TEST_FILE))], 'has 1 tests, down from 2'],
+    'marking a test todo' => [fn (): array => ["git show 'end:packages/shipkit-core/tests/DoctorCommandTest.php'" => Process::result(str_replace("fn () => true);\n\nit('keeps models", "fn () => true)->todo();\n\nit('keeps models", CHECKS_TEST_FILE))], 'gained ->todo()'],
+    'marking a PHPUnit test incomplete' => [fn (): array => ["git show 'end:packages/shipkit-core/tests/DoctorCommandTest.php'" => Process::result(CHECKS_TEST_FILE."\n\$this->markTestIncomplete();\n")], 'gained markTestIncomplete()'],
     'running one test only' => [fn (): array => ["git show 'end:packages/shipkit-core/tests/DoctorCommandTest.php'" => Process::result(str_replace("fn () => true);\n\nit('keeps models", "fn () => true)->only();\n\nit('keeps models", CHECKS_TEST_FILE))], 'gained ->only()'],
 ]);
 
-it('lets a weakening through when a commit says why, and prints the reason', function () {
+it('lets a weakening through when a commit names the test and says why', function () {
     fakeChecks([
         "git show 'end:packages/shipkit-core/tests/ArchitectureTest.php'" => Process::result('', 'fatal: does not exist', 128),
         "git log --format=%B 'base..end'" => Process::result("Split the architecture checks\n\nWeakens-check: ArchitectureTest moved into one test file per layer\n"),
@@ -89,6 +92,29 @@ it('lets a weakening through when a commit says why, and prints the reason', fun
 
     $this->artisan('shipkit:checks base..end')
         ->expectsOutputToContain('Reason: ArchitectureTest moved into one test file per layer')
+        ->assertSuccessful();
+});
+
+it('refuses a weakening that the stated reasons do not name, even beside one they do', function () {
+    fakeChecks([
+        "git show 'end:packages/shipkit-core/tests/ArchitectureTest.php'" => Process::result('', 'fatal: does not exist', 128),
+        "git show 'end:packages/shipkit-core/tests/DoctorCommandTest.php'" => Process::result(str_replace("fn () => true);\n\nit('keeps models", "fn () => true)->skip();\n\nit('keeps models", CHECKS_TEST_FILE)),
+        "git log --format=%B 'base..end'" => Process::result("Split the architecture checks\n\nWeakens-check: ArchitectureTest moved into one test file per layer\n"),
+    ]);
+
+    $this->artisan('shipkit:checks base..end')
+        ->expectsOutputToContain('Reason: ArchitectureTest moved')
+        ->expectsOutputToContain('DoctorCommandTest.php gained ->skip()')
+        ->assertFailed();
+});
+
+it('reads ranges whose ends contain dots', function () {
+    fakeChecks([
+        "git show 'v7.0:.ai/rules/enforcement.md'" => Process::result('', 'fatal: does not exist', 128),
+    ]);
+
+    $this->artisan('shipkit:checks v7.0..end')
+        ->expectsOutputToContain('no test is protected')
         ->assertSuccessful();
 });
 
@@ -100,8 +126,8 @@ it('protects nothing without an enforcement file', function () {
         ->assertSuccessful();
 });
 
-it('refuses a range it cannot read', function () {
-    $this->artisan('shipkit:checks main')
+it('refuses a range it cannot read', function (string $range) {
+    $this->artisan("shipkit:checks {$range}")
         ->expectsOutputToContain('The range is <from>..<to>')
         ->assertFailed();
-});
+})->with(['one end' => ['main'], 'a symmetric range' => ['main...HEAD']]);
