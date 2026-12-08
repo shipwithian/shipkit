@@ -81,6 +81,25 @@ it('checks, pushes, then reviews what it pushed', function () {
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.SHIP_END.' -f state=success '));
 });
 
+it('runs the checks without the variables the app loaded from .env, as a terminal would', function () {
+    $environment = sys_get_temp_dir().'/shipkit-ship-env-'.uniqid();
+    mkdir($environment);
+    file_put_contents("{$environment}/.env", "APP_ENV=local\nSESSION_DRIVER=database\n");
+    app()->useEnvironmentPath($environment);
+    fakeShip();
+
+    try {
+        $this->artisan('shipkit:ship')->assertSuccessful();
+    } finally {
+        unlink("{$environment}/.env");
+        rmdir($environment);
+    }
+
+    Process::assertRan(fn ($process) => $process->command === 'composer ci:check'
+        && ($process->environment['APP_ENV'] ?? null) === false
+        && ($process->environment['SESSION_DRIVER'] ?? null) === false);
+});
+
 it('refuses a detached HEAD or uncommitted changes', function (Closure $overrides, string $message) {
     fakeShip($overrides());
 

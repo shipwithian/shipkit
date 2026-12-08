@@ -2,6 +2,7 @@
 
 namespace ShipKit\Core\Console;
 
+use Dotenv\Dotenv;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -248,13 +249,32 @@ class ShipCommand extends Command
     }
 
     /**
+     * Unset, for a child process, every variable the application loaded from its `.env`. A child
+     * process inherits them, and `phpunit.xml` does not override a variable that is already set,
+     * so without this `composer ci:check` would run the tests as `APP_ENV=local` and fail where
+     * the same command passes in a terminal.
+     *
+     * @return array<string, false>
+     */
+    private function withoutLoadedEnvironment(): array
+    {
+        $file = app()->environmentFilePath();
+
+        if (! is_file($file)) {
+            return [];
+        }
+
+        return array_fill_keys(array_keys(Dotenv::parse((string) file_get_contents($file))), false);
+    }
+
+    /**
      * @throws RuntimeException when a check fails
      */
     private function check(string $trunk): void
     {
         $this->components->info('Running every check (composer ci:check).');
 
-        $result = Process::timeout(self::CHECK_TIMEOUT)->run('composer ci:check');
+        $result = Process::timeout(self::CHECK_TIMEOUT)->env($this->withoutLoadedEnvironment())->run('composer ci:check');
 
         if ($result->failed()) {
             $this->line($this->tail($result));

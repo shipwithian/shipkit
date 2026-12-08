@@ -15,6 +15,7 @@ A major release, because it tightens guards: each new check keeps one example of
 - **Dates leave as ISO strings:** `ArchitectureTest` fails on `diffForHumans()`, `isoFormat()`, `toFormattedDateString()`, or `toDayDateTimeString()` in `app/Http/Props`. The `responses` rule says pages format dates themselves.
 - **The review reads the ticket:** `shipkit:review` takes its spec from "Refs", "Implements", or "Closes #N" first, and from "Fixes" or "Resolves #N" only when there is nothing else, so a commit that fixes a review issue and refers to its ticket is reviewed against the ticket.
 - **A backwards range is refused:** `shipkit:review <from>..<to>` fails when `<from>` is not an ancestor of `<to>`, whose diff would show `<to>`'s own work as removed, and names the merge base to review from instead.
+- **`shipkit:ship` checks as a terminal would:** it runs `composer ci:check` without the variables the application loaded from `.env`. Before, the tests inherited `APP_ENV=local`, which `phpunit.xml` does not override, and failed with 419s where the same command passed in a terminal.
 - **Stale review issues:** `shipkit:doctor` warns, without failing, about an open `review` issue older than `shipkit.ship.review_issue_days` (default 2; 0 turns it off).
 - **Queries only read:** `ArchitectureTest` fails on a Query that writes a model, dispatches a job or event, notifies, or writes the cache.
 
