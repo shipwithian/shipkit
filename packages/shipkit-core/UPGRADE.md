@@ -50,6 +50,10 @@ Add one with `php artisan make:factory {Model}Factory --model={Model}` and `use 
 
 `ArchitectureTest` reports each `public static function` in `app/Exceptions`. Give each broken rule its own class extending `DomainException`, named for the rule, with its message in the constructor and its own `field()`, as `RoleIsInUse` does; throw it with `new`, and update the `@throws` lines and the tests that expect the old class. ShipKit's own `ProtectedRecordCannotBeChanged` became six classes this way.
 
+### A prop formats a date
+
+`ArchitectureTest` reports `diffForHumans()` and other display formats in `app/Http/Props`. Send the date with `toIso8601String()` under the attribute's own name, run `composer types:generate`, and format it on the page: copy `resources/js/lib/relative-time.ts` from the template for relative dates.
+
 ### A Query writes
 
 `ArchitectureTest` reports a write, `dispatch(`, or `Cache::put(` in `app/Queries`. Move it into an Action; a read that caches its result belongs in an Action or a service, not a Query.

@@ -10,6 +10,7 @@ Requires `shipwithian/shipkit-core` 7.1, whose new architecture checks this temp
 - **Roles and permissions paginate:** both pages list 25 at a time with `ListPagination`, and the `list_roles` MCP tool takes a `page` and returns `pagination`. The users page's role filter reads every role from the new `AssignableRoleListQuery`.
 - **Factories:** `Role` and `Permission` have factories, with the `web` guard.
 - **Protected records:** `ProtectedRecordCannotBeChanged` is split into one class per rule: `ProtectedRoleCannotBeRenamed`, `ProtectedRoleCannotBeDeleted`, `ProtectedPermissionCannotBeRenamed`, `ProtectedPermissionCannotBeDeleted`, `ProtectedPermissionCannotBeRemoved`, and `ProtectionMarkerCannotBeChanged`. Messages and fields are unchanged.
+- **Dates on the settings pages:** the passkey, personal access token, and connected app props send `created_at`, `last_used_at`, `expires_at`, and `approved_at` as ISO 8601 strings instead of the `*_diff` fields, and the pages format them with the new `relativeTime()` in `resources/js/lib/relative-time.ts`.
 - **Auth API:** sending the email verification link and the password reset link moved from the API controllers into `SendApiEmailVerificationAction` and `SendApiPasswordResetLinkAction`.
 
 ## Unreleased: 7.0

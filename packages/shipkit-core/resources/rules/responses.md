@@ -25,6 +25,10 @@ Abilities are `#[TypeScript]` classes of booleans named for the policy abilities
 
 Resources and prop mapping do not query the database or trigger lazy loading. The controller, Action, or Query object loads what the response needs first.
 
+## Send dates as ISO 8601 strings
+
+API resources and Inertia props send every date with `toIso8601String()`, under the attribute's own name (`created_at`), and the page formats it for the reader: `relativeTime()` from `@/lib/relative-time` for "3 days ago". A date formatted on the server takes the server's locale and time zone and freezes at render time; `ArchitectureTest` fails on `diffForHumans()` and the other display formats in `app/Http/Props`.
+
 ## Version API resources
 
 JSON API endpoints return a Resource under `app/Http/Resources/Api/V{n}`, or a purpose-built `JsonResponse` when no model is returned.

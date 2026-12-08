@@ -12,6 +12,7 @@ A minor release that tightens guards: each new check keeps one example of a patt
 - **Index pages paginate:** `ArchitectureTest` fails on a controller `index()` that renders a page from Queries none of which returns a paginator. A deliberate exception goes in `shipkit.architecture.unpaginated_index_pages`.
 - **Every model has a factory:** `ArchitectureTest` fails on a model in `app/Models`, other than a pivot, without `HasFactory` and `database/factories/{Model}Factory.php`. A model a package creates goes in `shipkit.architecture.models_without_factories`.
 - **One exception class per broken rule:** `ArchitectureTest` fails on a `public static function` in `app/Exceptions`, so a test, a log, or an AI client can tell which rule failed from the class alone.
+- **Dates leave as ISO strings:** `ArchitectureTest` fails on `diffForHumans()`, `isoFormat()`, `toFormattedDateString()`, or `toDayDateTimeString()` in `app/Http/Props`. The `responses` rule says pages format dates themselves.
 - **Queries only read:** `ArchitectureTest` fails on a Query that writes a model, dispatches a job or event, notifies, or writes the cache.
 
 ## Unreleased: 7.0

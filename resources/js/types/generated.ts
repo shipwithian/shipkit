@@ -31,8 +31,8 @@ export type AuthUser = {
 export type ConnectedAppListItem = {
     readonly id: string;
     readonly name: string;
-    readonly approved_at_diff: string | null;
-    readonly last_used_at_diff: string | null;
+    readonly approved_at: string | null;
+    readonly last_used_at: string | null;
 };
 export type ForgotPasswordProps = {
     readonly status: string | null;
@@ -74,8 +74,8 @@ export type PasskeyListItem = {
     readonly id: number;
     readonly name: string;
     readonly authenticator: string | null;
-    readonly created_at_diff: string | null;
-    readonly last_used_at_diff: string | null;
+    readonly created_at: string | null;
+    readonly last_used_at: string | null;
 };
 export type PermissionAbilities = {
     readonly update: boolean;
@@ -101,9 +101,9 @@ export type PermissionListItem = {
 export type PersonalAccessTokenListItem = {
     readonly id: string;
     readonly name: string | null;
-    readonly created_at_diff: string | null;
-    readonly last_used_at_diff: string | null;
-    readonly expires_at_diff: string | null;
+    readonly created_at: string | null;
+    readonly last_used_at: string | null;
+    readonly expires_at: string | null;
 };
 export type ProfileEditProps = {
     readonly mustVerifyEmail: boolean;

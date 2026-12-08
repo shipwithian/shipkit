@@ -129,3 +129,11 @@ it('refuses an exception that names several broken rules', function (string $bod
     'one rule' => ["    public function __construct()\n    {\n        parent::__construct('A shipped order cannot be changed.');\n    }", 0],
     'named constructors' => ["    public static function shipped(): self { return new self('shipped'); }\n    public static function refunded(): self { return new self('refunded'); }", 2],
 ]);
+
+it('refuses a prop that formats a date on the server', function (string $value, int $violations) {
+    expect(conventionsLayout(['app/Http/Props/Orders/OrderListItem.php' => "<?php\n\nnamespace App\\Http\\Props\\Orders;\n\nfinal readonly class OrderListItem\n{\n    public static function from(\$order): array\n    {\n        return ['placed_at' => {$value}];\n    }\n}\n"])->propDateViolations())
+        ->toHaveCount($violations);
+})->with([
+    'an ISO string' => ['$order->placed_at?->toIso8601String()', 0],
+    'a relative date' => ['$order->placed_at?->diffForHumans()', 1],
+]);

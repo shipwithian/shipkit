@@ -169,6 +169,12 @@ it('gives each broken rule its own exception class', function () {
     expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
 });
 
+it('sends dates in Inertia props as ISO 8601 strings', function () {
+    $violations = ProjectLayout::current()->propDateViolations();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
 it('never lists secrets in resources or Inertia props', function () {
     $layout = ProjectLayout::current();
     $violations = [];

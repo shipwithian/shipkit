@@ -1,6 +1,7 @@
 import { Plug } from 'lucide-react';
 import ConnectedAppController from '@/actions/App/Http/Controllers/Settings/ConnectedAppController';
 import Heading from '@/components/heading';
+import { relativeTime } from '@/lib/relative-time';
 import { RevokeRow } from '@/pages/settings/partials/revoke-row';
 import type { ConnectedAppListItem } from '@/types';
 
@@ -21,9 +22,10 @@ export function ConnectedApps({ apps }: { apps: ConnectedAppListItem[] }) {
                             icon={Plug}
                             title={app.name}
                             details={[
-                                `Approved ${app.approved_at_diff}`,
-                                app.last_used_at_diff &&
-                                    `Last used ${app.last_used_at_diff}`,
+                                app.approved_at &&
+                                    `Approved ${relativeTime(app.approved_at)}`,
+                                app.last_used_at &&
+                                    `Last used ${relativeTime(app.last_used_at)}`,
                             ]}
                             confirmTitle={`Disconnect ${app.name}?`}
                             confirmDescription="It will lose access to your account immediately. Your other apps keep working."

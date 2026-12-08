@@ -519,6 +519,28 @@ class ProjectLayout
     }
 
     /**
+     * Inertia props that format a date for display on the server. Props send dates as ISO 8601
+     * strings, as API resources do, and the page formats them in the reader's locale and time
+     * zone, so a date has one shape everywhere it leaves the application.
+     *
+     * @return list<string>
+     */
+    public function propDateViolations(): array
+    {
+        $violations = [];
+
+        foreach ($this->phpFiles('app/Http/Props') as $path) {
+            if (preg_match_all('/->\s*(diffForHumans|isoFormat|toFormattedDateString|toDayDateTimeString)\s*\(/', $this->withoutComments((string) file_get_contents($path)), $calls)) {
+                foreach (array_unique($calls[1]) as $call) {
+                    $violations[] = "{$this->relativePath($path)}: {$call}() (send the date with toIso8601String() and format it on the page)";
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
      * A project file's path relative to the project root.
      */
     private function relativePath(string $path): string
