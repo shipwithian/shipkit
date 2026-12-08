@@ -148,11 +148,19 @@ class ReviewCommand extends Command
     }
 
     /**
-     * The issue the commits implement, from "Refs #41", "Implements #41" or "Closes #41".
+     * The issue the commits implement, from "Refs #41", "Implements #41" or "Closes #41". "Fixes"
+     * and "Resolves" count only when nothing else does, because an increment that fixes a review
+     * issue usually refers to its ticket as well, and the ticket is the spec.
      */
     private function specIssue(string $messages): ?string
     {
-        return preg_match('/\b(?:refs|implements|closes|fixes|resolves)(?:\s+(?:spec|issue))?\s+#(\d+)/i', $messages, $match) ? $match[1] : null;
+        foreach (['refs|implements|closes', 'fixes|resolves'] as $keywords) {
+            if (preg_match("/\\b(?:{$keywords})(?:\\s+(?:spec|issue))?\\s+#(\\d+)/i", $messages, $match)) {
+                return $match[1];
+            }
+        }
+
+        return null;
     }
 
     /**

@@ -136,6 +136,17 @@ it('reviews the range it is given without fetching', function () {
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git fetch'));
 });
 
+it('reviews against the ticket a commit refers to, not the review issue another fixes', function () {
+    fakeReview(overrides: [
+        'git log --format=%B '.REVIEW_BASE.'..'.REVIEW_END => Process::result("Name the order total\n\nFixes #90\n\nAdd the order total\n\nRefs #41\n"),
+    ]);
+
+    $this->artisan('shipkit:review')->assertSuccessful();
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, "gh issue view '41'"));
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, "gh issue view '90'"));
+});
+
 it('reviews against the issue it is given', function () {
     fakeReview(overrides: ["gh issue view '7' --comments" => Process::result("title: another spec\n")]);
 

@@ -13,6 +13,8 @@ A minor release that tightens guards: each new check keeps one example of a patt
 - **Every model has a factory:** `ArchitectureTest` fails on a model in `app/Models`, other than a pivot, without `HasFactory` and `database/factories/{Model}Factory.php`. A model a package creates goes in `shipkit.architecture.models_without_factories`.
 - **One exception class per broken rule:** `ArchitectureTest` fails on a `public static function` in `app/Exceptions`, so a test, a log, or an AI client can tell which rule failed from the class alone.
 - **Dates leave as ISO strings:** `ArchitectureTest` fails on `diffForHumans()`, `isoFormat()`, `toFormattedDateString()`, or `toDayDateTimeString()` in `app/Http/Props`. The `responses` rule says pages format dates themselves.
+- **The review reads the ticket:** `shipkit:review` takes its spec from "Refs", "Implements", or "Closes #N" first, and from "Fixes" or "Resolves #N" only when there is nothing else, so a commit that fixes a review issue and refers to its ticket is reviewed against the ticket.
+- **Stale review issues:** `shipkit:doctor` warns, without failing, about an open `review` issue older than `shipkit.ship.review_issue_days` (default 2; 0 turns it off).
 - **Queries only read:** `ArchitectureTest` fails on a Query that writes a model, dispatches a job or event, notifies, or writes the cache.
 
 ## Unreleased: 7.0

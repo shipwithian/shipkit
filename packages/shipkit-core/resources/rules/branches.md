@@ -23,7 +23,7 @@ When CI goes red on the trunk or production misbehaves, fixing it comes before a
 
 ## Review findings come first
 
-`shipkit:ship` files the review's findings as one GitHub issue labelled `review`. Before starting new work, fix the open `review` issues in the next increment, `fix-first` findings before any other, and close each issue from the commit that fixes it ("Fixes #90").
+`shipkit:ship` files the review's findings as one GitHub issue labelled `review`. Before starting new work, fix the open `review` issues in the next increment, `fix-first` findings before any other, and close each issue from the commit that fixes it ("Fixes #90"), keeping the ticket's "Refs #41" beside it so `shipkit:review` reviews the fix against the ticket. `shipkit:doctor` warns about a `review` issue open longer than `shipkit.ship.review_issue_days`.
 
 ## Releases
 

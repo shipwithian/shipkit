@@ -79,7 +79,8 @@ return [
     | warns that the batch is too big to integrate safely. max_age_hours: when the oldest commit
     | being shipped is older than this, it warns that the work was held back too long. review: `now`
     | reviews right after the push, `later` leaves it to `php artisan shipkit:review`. The review
-    | never blocks the push.
+    | never blocks the push. review_issue_days: `shipkit:doctor` warns about an open `review` issue
+    | older than this, because review findings are fixed in the next increment; 0 turns it off.
     |
     */
 
@@ -87,6 +88,7 @@ return [
         'batch_lines' => 400,
         'max_age_hours' => 24,
         'review' => 'now',
+        'review_issue_days' => 2,
     ],
 
     /*

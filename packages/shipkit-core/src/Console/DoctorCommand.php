@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Process;
 use InvalidArgumentException;
 use Laravel\Pennant\Feature;
@@ -295,6 +296,41 @@ class DoctorCommand extends Command
 
         if (count($this->problems) === $problems) {
             $this->passed[] = "{$repository} works on the trunk `{$trunk}`, its default branch, and has the `".ReviewCommand::ISSUE_LABEL.'` label.';
+        }
+
+        $this->warnAboutStaleReviewIssues($repository);
+    }
+
+    /**
+     * Warn about open review issues older than shipkit.ship.review_issue_days: review findings are
+     * fixed in the next increment, before new work, so an old one means the loop stalled. A
+     * warning, never a failure; an unreadable list is ignored.
+     */
+    private function warnAboutStaleReviewIssues(string $repository): void
+    {
+        $limit = (int) config('shipkit.ship.review_issue_days', 2);
+
+        if ($limit <= 0) {
+            return;
+        }
+
+        $result = Process::run('gh issue list --repo '.escapeshellarg($repository).' --label '.escapeshellarg(ReviewCommand::ISSUE_LABEL).' --state open --json number,createdAt');
+        $issues = $result->successful() ? json_decode($result->output(), true) : null;
+
+        if (! is_array($issues)) {
+            return;
+        }
+
+        foreach ($issues as $issue) {
+            if (! is_array($issue) || ! isset($issue['number'], $issue['createdAt']) || ! is_string($issue['createdAt'])) {
+                continue;
+            }
+
+            $days = (int) Carbon::parse($issue['createdAt'])->diffInDays(now());
+
+            if ($days >= $limit) {
+                $this->components->warn("Review issue #{$issue['number']} has been open for {$days} days. Fix its findings in the next increment, before new work.");
+            }
         }
     }
 

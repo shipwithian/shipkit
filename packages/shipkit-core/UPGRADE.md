@@ -46,6 +46,10 @@ Return `->paginate(25)->withQueryString()` from the page's list Query, add a `Pa
 
 Add one with `php artisan make:factory {Model}Factory --model={Model}` and `use HasFactory;` on the model. A model a package creates and tests never build, such as Passport's OAuth models, goes in `shipkit.architecture.models_without_factories` with the reason.
 
+### `shipkit.ship.review_issue_days`
+
+If you keep your own `config/shipkit.php`, add `'review_issue_days' => 2` to the `ship` block; without it `shipkit:doctor` uses 2.
+
 ### An exception has static constructors
 
 `ArchitectureTest` reports each `public static function` in `app/Exceptions`. Give each broken rule its own class extending `DomainException`, named for the rule, with its message in the constructor and its own `field()`, as `RoleIsInUse` does; throw it with `new`, and update the `@throws` lines and the tests that expect the old class. ShipKit's own `ProtectedRecordCannotBeChanged` became six classes this way.

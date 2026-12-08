@@ -40,6 +40,7 @@ function fakeGitHub(array $overrides = []): void
         'gh api repos/acme/cafe/branches/main --jq .name' => Process::result("main\n"),
         'gh api repos/acme/cafe/labels/review --jq .name' => Process::result("review\n"),
         'gh api repos/acme/cafe/branches/staging --jq .name' => Process::result('', 'gh: Branch not found (HTTP 404)', 1),
+        'gh issue list *' => Process::result("[]\n"),
         ...$overrides,
     ]);
 }
@@ -324,4 +325,21 @@ it('warns about a flag added long ago, without failing', function (int $daysOld,
 })->with([
     'two months' => [60, true],
     'a week' => [7, false],
+]);
+
+it('warns about a review issue left open too long, without failing', function (int $daysOld, bool $warns) {
+    fakeGitHub(['gh issue list *' => Process::result((string) json_encode([
+        ['number' => 90, 'createdAt' => now()->subDays($daysOld)->toIso8601String()],
+    ]))]);
+
+    $command = $this->artisan('shipkit:doctor');
+    $warns
+        ? $command->expectsOutputToContain("Review issue #90 has been open for {$daysOld} days")
+        : $command->doesntExpectOutputToContain('Review issue #90');
+    $command->assertSuccessful()->run();
+
+    Process::assertRan("gh issue list --repo 'acme/cafe' --label 'review' --state open --json number,createdAt");
+})->with([
+    'five days' => [5, true],
+    'one day' => [1, false],
 ]);
