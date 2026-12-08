@@ -55,6 +55,39 @@ function fakeShip(array $overrides = []): void
     ]);
 }
 
+/**
+ * Ship from a project whose .env holds `$file`, with `$live` in the real process environment, as
+ * after Laravel loaded the file (it writes what it loads there too, but never overwrites what the
+ * shell set). Cleans both up afterwards.
+ *
+ * @param  array<string, string>  $file
+ * @param  array<string, string>  $live
+ */
+function shipWithEnvironment(array $file, array $live): void
+{
+    $environment = sys_get_temp_dir().'/shipkit-ship-env-'.uniqid();
+    mkdir($environment);
+    file_put_contents("{$environment}/.env", implode("\n", array_map(fn (string $key, string $value): string => "{$key}={$value}", array_keys($file), $file))."\n");
+    app()->useEnvironmentPath($environment);
+
+    foreach ($live as $key => $value) {
+        putenv("{$key}={$value}");
+    }
+
+    fakeShip();
+
+    try {
+        test()->artisan('shipkit:ship')->assertSuccessful()->run();
+    } finally {
+        foreach (array_keys($live) as $key) {
+            putenv($key);
+        }
+
+        unlink("{$environment}/.env");
+        rmdir($environment);
+    }
+}
+
 beforeEach(function () {
     Process::preventStrayProcesses();
     config(['shipkit.workflow.trunk' => 'main', 'shipkit.ship.batch_lines' => 400, 'shipkit.ship.review' => 'now']);
@@ -82,23 +115,10 @@ it('checks, pushes, then reviews what it pushed', function () {
 });
 
 it('runs the checks without the variables the app loaded from .env, as a terminal would', function () {
-    $environment = sys_get_temp_dir().'/shipkit-ship-env-'.uniqid();
-    mkdir($environment);
-    file_put_contents("{$environment}/.env", "SHIPKIT_APP_STAGE=local\nSHIPKIT_SESSION_STORE=database\n");
-    app()->useEnvironmentPath($environment);
-    // Laravel writes what it loads from .env into the real environment too.
-    putenv('SHIPKIT_APP_STAGE=local');
-    putenv('SHIPKIT_SESSION_STORE=database');
-    fakeShip();
-
-    try {
-        $this->artisan('shipkit:ship')->assertSuccessful();
-    } finally {
-        putenv('SHIPKIT_APP_STAGE');
-        putenv('SHIPKIT_SESSION_STORE');
-        unlink("{$environment}/.env");
-        rmdir($environment);
-    }
+    shipWithEnvironment(
+        file: ['SHIPKIT_APP_STAGE' => 'local', 'SHIPKIT_SESSION_STORE' => 'database'],
+        live: ['SHIPKIT_APP_STAGE' => 'local', 'SHIPKIT_SESSION_STORE' => 'database'],
+    );
 
     Process::assertRan(fn ($process) => $process->command === 'composer ci:check'
         && ($process->environment['SHIPKIT_APP_STAGE'] ?? null) === false
@@ -106,20 +126,10 @@ it('runs the checks without the variables the app loaded from .env, as a termina
 });
 
 it('keeps a variable the shell set even when .env defines it too', function () {
-    $environment = sys_get_temp_dir().'/shipkit-ship-env-'.uniqid();
-    mkdir($environment);
-    file_put_contents("{$environment}/.env", "SHIPKIT_FROM_DOTENV=1\nSHIPKIT_FROM_SHELL=dotenv\n");
-    app()->useEnvironmentPath($environment);
-    putenv('SHIPKIT_FROM_SHELL=shell');
-    fakeShip();
-
-    try {
-        $this->artisan('shipkit:ship')->assertSuccessful();
-    } finally {
-        putenv('SHIPKIT_FROM_SHELL');
-        unlink("{$environment}/.env");
-        rmdir($environment);
-    }
+    shipWithEnvironment(
+        file: ['SHIPKIT_FROM_DOTENV' => '1', 'SHIPKIT_FROM_SHELL' => 'dotenv'],
+        live: ['SHIPKIT_FROM_DOTENV' => '1', 'SHIPKIT_FROM_SHELL' => 'shell'],
+    );
 
     Process::assertRan(fn ($process) => $process->command === 'composer ci:check'
         && ($process->environment['SHIPKIT_FROM_DOTENV'] ?? null) === false
