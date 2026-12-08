@@ -348,6 +348,31 @@ class ProjectLayout
     }
 
     /**
+     * Places where a Query object writes or causes a side effect: the writes and side effects a
+     * controller may not cause, plus dispatching a job and writing the cache. A Query only reads.
+     *
+     * @return list<string>
+     */
+    public function queryWriteViolations(): array
+    {
+        $violations = [];
+
+        foreach ($this->features() as $feature) {
+            foreach ($this->phpFiles("app/Queries/{$feature}") as $path) {
+                $source = $this->withoutComments((string) file_get_contents($path));
+                preg_match_all(self::SIDE_EFFECT_PATTERN, $source, $writes);
+                preg_match_all('/(?<![\w>:$])dispatch\(|::dispatch\w*\(|\bCache::(?:put|add|forever|forget|flush|increment|decrement|remember\w*)\(/', $source, $dispatches);
+
+                foreach (array_unique([...$writes[0], ...$dispatches[0]]) as $match) {
+                    $violations[] = "{$this->relativePath($path)}: {$match} (a Query only reads; move the write into an Action)";
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
      * A project file's path relative to the project root.
      */
     private function relativePath(string $path): string

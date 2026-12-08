@@ -139,6 +139,12 @@ it('writes and causes side effects only through Actions, never in controllers or
     expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
 });
 
+it('keeps Query objects read-only', function () {
+    $violations = ProjectLayout::current()->queryWriteViolations();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
 it('never lists secrets in resources or Inertia props', function () {
     $layout = ProjectLayout::current();
     $violations = [];

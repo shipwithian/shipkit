@@ -30,6 +30,10 @@ Add the section in the commit that makes the change, not afterwards. A major rel
 
 `ArchitectureTest` reports `->update(`, `->notify(`, `Mail::`, `Password::broker`, `event(` and the like in `app/Http/Controllers` or `app/Mcp/Tools`. Move the call into an Action in `app/Actions/{Feature}` and call that. A controller that must keep it, such as a health check dispatching its own event, goes in `shipkit.architecture.delivery_side_effects` with the reason.
 
+### A Query writes
+
+`ArchitectureTest` reports a write, `dispatch(`, or `Cache::put(` in `app/Queries`. Move it into an Action; a read that caches its result belongs in an Action or a service, not a Query.
+
 ## Upgrading to 7.0
 
 7.0 changes the workflow, not the code checks: ShipKit moves from pull requests to trunk-based development. Nothing in your application code needs to change.

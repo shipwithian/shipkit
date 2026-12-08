@@ -65,3 +65,13 @@ it('skips a controller listed with its reason', function () {
 
     expect($layout->deliverySideEffectViolations())->toBeEmpty();
 });
+
+it('refuses a Query that writes', function (string $body, int $violations) {
+    expect(conventionsLayout(['app/Queries/Orders/OrderListQuery.php' => classWithBody('App\\Queries\\Orders', 'OrderListQuery', $body)])->queryWriteViolations())
+        ->toHaveCount($violations);
+})->with([
+    'an update' => ['Order::query()->where(\'seen\', false)->update([\'seen\' => true]);', 1],
+    'a job' => ['RefreshTotals::dispatch();', 1],
+    'the cache' => ['Cache::put(\'orders\', $orders);', 1],
+    'a read' => ['return Order::query()->with(\'items\')->latest()->paginate(25);', 0],
+]);

@@ -23,4 +23,4 @@ A Query behind a list page takes its search and filters as nullable typed parame
 
 ## Never write
 
-Query objects do not create, update, or delete records and do not dispatch side effects.
+Query objects do not create, update, or delete records and do not dispatch side effects. That includes jobs, events, notifications, and cache writes; `ArchitectureTest` refuses them in `app/Queries`.
