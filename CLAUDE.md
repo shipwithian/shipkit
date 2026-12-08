@@ -316,6 +316,10 @@ Agents push through `php artisan shipkit:ship` alone, on the handoff evidence in
 
 `shipkit:ship` reviews each push with `review-diff` in a fresh session that did not write the code. The review is feedback, not a gate: the tests prove correctness, and the review never holds up integration. It keeps the code consistent with the rules and vocabulary, checks that the change does what its ticket says, flags a weakened or removed check, test, or guidance as `fix-first`, and passes on what the next person to touch the code should know. Its findings arrive as one GitHub issue labelled `review`, fixed in the next increment.
 
+### When a decision needs a person
+
+Some choices are already made, so they need no one's approval: Laravel's standard folders under `app/` for services, events, listeners, jobs, notifications, and console commands, created when first needed and shadcn/ui primitives added with `npx shadcn@latest add {name}`. Any other decision that is the user's, such as a new dependency, an unclear ticket, or approving a ticket breakdown, is asked of the user when one is present. In an unattended run, write the question as a comment on the ticket, relabel it `ready-for-human`, and move on to the next `ready-for-agent` ticket.
+
 === shipwithian/shipkit-core/subagents rules ===
 
 # Models and effort: sub-agents and the session
