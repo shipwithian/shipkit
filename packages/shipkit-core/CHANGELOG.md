@@ -27,6 +27,7 @@ A major release: ShipKit moves from pull requests to trunk-based development. Ev
     - The template overrides Boost's Pest and Pint guidelines: agents run `composer ci:check` themselves instead of asking the user to run the suite, and format with `composer fix` instead of Pint alone. `implement` uses `composer fix` too.
     - The template's issue tracker lists the `review` label and lets agents close the `review` issues they fix.
     - The architecture guideline's "When a decision needs a person" lists the folders and primitives that need no approval, and gives an unattended run a default for every other question: comment it on the ticket, label it `ready-for-human`, move on. `to-tickets` and `review-diff` follow it.
+    - The template's `AgentToolingTest` fails on guidance that still describes pull requests, merge requests, or CODEOWNERS.
 
 ## 6.0.1 (2026-11-24)
 

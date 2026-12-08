@@ -40,9 +40,9 @@ Before going further, confirm both ends resolve (`git rev-parse <from> <to>`) an
 
 Look for the originating spec, in this order:
 
-1. Issue references in the commit messages (`#123`, `Closes #45`, GitLab `!67`, etc.), fetched via the workflow in the tracker doc.
+1. Issue references in the commit messages (`Refs #123`, `Closes #45`), fetched via the workflow in the tracker doc.
 2. A path the user passed as an argument.
-3. A spec file under `docs/` matching the branch name or feature.
+3. A spec file under `docs/` matching the feature.
 4. If nothing is found, ask the user where the spec is. If they say there isn't one, or no user is present (as when `shipkit:ship` runs the review), the **Spec** sub-agent will skip and report "no spec available".
 
 ### 3. Identify the standards sources
