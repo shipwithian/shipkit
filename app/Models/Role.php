@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Exceptions\LastSuperAdminCannotBeRemoved;
 use App\Exceptions\ProtectedRecordCannotBeChanged;
 use App\Exceptions\RoleIsInUse;
+use Database\Factories\RoleFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use ShipKit\Core\AccessControl\SystemRole;
@@ -19,7 +21,8 @@ use Spatie\Permission\Models\Role as SpatieRole;
  */
 class Role extends SpatieRole
 {
-    use GuardsInvariants;
+    /** @use HasFactory<RoleFactory> */
+    use GuardsInvariants, HasFactory;
 
     /**
      * Get the attributes that should be cast.

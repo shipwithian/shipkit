@@ -27,9 +27,7 @@ it('lists the roles a page at a time', function () {
     $user = userWithPermissions([SystemPermission::ManageRolesResource->value]);
     $total = Role::query()->count() + 30;
 
-    foreach (range(1, 30) as $number) {
-        Role::create(['name' => sprintf('role %02d', $number), 'guard_name' => 'web']);
-    }
+    Role::factory()->count(30)->create();
 
     AppServer::actingAs($user)->tool(ListRolesTool::class, ['page' => 2])
         ->assertOk()

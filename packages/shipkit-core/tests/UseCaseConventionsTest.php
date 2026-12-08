@@ -109,3 +109,15 @@ it('refuses an index page whose list loads every row', function (string $returns
     'every row' => ['Collection', 1, []],
     'every row, listed with its reason' => ['Collection', 0, ['unpaginated_index_pages' => ['app/Http/Controllers/Orders/OrderController.php' => 'a fixed enum bounds the list']]],
 ]);
+
+it('refuses a model without a factory', function (array $files, int $violations, array $architecture) {
+    expect(conventionsLayout($files, $architecture)->modelsWithoutFactories())->toHaveCount($violations);
+})->with([
+    'a model with HasFactory and its factory' => [[
+        'app/Models/Order.php' => "<?php\n\nnamespace App\\Models;\n\nclass Order extends Model\n{\n    use HasFactory;\n}\n",
+        'database/factories/OrderFactory.php' => "<?php\n",
+    ], 0, []],
+    'a model with neither' => [['app/Models/Order.php' => "<?php\n\nnamespace App\\Models;\n\nclass Order extends Model {}\n"], 2, []],
+    'a pivot' => [['app/Models/OrderItem.php' => "<?php\n\nnamespace App\\Models;\n\nclass OrderItem extends Pivot {}\n"], 0, []],
+    'a model listed with its reason' => [['app/Models/Order.php' => "<?php\n\nnamespace App\\Models;\n\nclass Order extends Model {}\n"], 0, ['models_without_factories' => ['app/Models/Order.php' => 'a package creates it']]],
+]);

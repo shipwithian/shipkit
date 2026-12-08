@@ -157,6 +157,12 @@ it('paginates the main list of every index page', function () {
     expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
 });
 
+it('gives every model a factory', function () {
+    $violations = ProjectLayout::current()->modelsWithoutFactories();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
 it('never lists secrets in resources or Inertia props', function () {
     $layout = ProjectLayout::current();
     $violations = [];

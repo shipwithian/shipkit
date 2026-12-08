@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Exceptions\PermissionIsInUse;
 use App\Exceptions\ProtectedRecordCannotBeChanged;
+use Database\Factories\PermissionFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use ShipKit\Core\Eloquent\GuardsInvariants;
@@ -17,7 +19,8 @@ use Spatie\Permission\Models\Permission as SpatiePermission;
  */
 class Permission extends SpatiePermission
 {
-    use GuardsInvariants;
+    /** @use HasFactory<PermissionFactory> */
+    use GuardsInvariants, HasFactory;
 
     /**
      * Get the attributes that should be cast.

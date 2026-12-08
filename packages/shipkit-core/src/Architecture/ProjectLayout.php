@@ -460,6 +460,43 @@ class ProjectLayout
     }
 
     /**
+     * Models in `app/Models` without a factory: each one, other than a pivot, uses `HasFactory`
+     * and has `database/factories/{Model}Factory.php`, so tests build it the same way. Models in
+     * `shipkit.architecture.models_without_factories` are skipped.
+     *
+     * @return list<string>
+     */
+    public function modelsWithoutFactories(): array
+    {
+        /** @var array<string, string> $exceptions */
+        $exceptions = (array) $this->config('architecture.models_without_factories', []);
+        $violations = [];
+
+        foreach ($this->phpFiles('app/Models') as $path) {
+            $relative = $this->relativePath($path);
+            $source = $this->withoutComments((string) file_get_contents($path));
+            $model = pathinfo($path, PATHINFO_FILENAME);
+
+            if (array_key_exists($relative, $exceptions)
+                || ! preg_match('/^\s*(?:final\s+|abstract\s+)*class\s+'.$model.'\b/m', $source)
+                || preg_match('/^\s*abstract\s+class\b/m', $source)
+                || $this->extendsAnyOf($source, ['Pivot', 'MorphPivot'])) {
+                continue;
+            }
+
+            if (! preg_match('/\buse\s+[^;]*\bHasFactory\b/', $source)) {
+                $violations[] = "{$relative}: uses no HasFactory (add `use HasFactory;` and database/factories/{$model}Factory.php)";
+            }
+
+            if (! is_file($this->path("database/factories/{$model}Factory.php"))) {
+                $violations[] = "{$relative}: has no database/factories/{$model}Factory.php (create it with php artisan make:factory {$model}Factory --model={$model})";
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
      * A project file's path relative to the project root.
      */
     private function relativePath(string $path): string

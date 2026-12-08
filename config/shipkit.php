@@ -130,6 +130,10 @@ return [
         'audience_words' => [],
         'audience_exceptions' => [],
         'raw_element_exceptions' => [],
+        'models_without_factories' => [
+            'app/Models/OAuthClient.php' => 'Passport creates OAuth clients; tests use its ClientRepository',
+            'app/Models/OAuthToken.php' => 'Passport issues tokens; tests create them through createToken() or the OAuth flow',
+        ],
         'unpaginated_index_pages' => [],
         'delivery_side_effects' => [
             'app/Http/Controllers/Api/HealthCheckController.php' => 'dispatches DiagnosingHealth so the health check reports listeners, and changes no data',
