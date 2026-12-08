@@ -1,0 +1,67 @@
+<?php
+
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Str;
+use ShipKit\Core\Architecture\ProjectLayout;
+
+/**
+ * A scratch project with the given files and `shipkit.architecture` settings, read through its
+ * own layout.
+ *
+ * @param  array<string, string>  $files
+ * @param  array<string, mixed>  $architecture
+ */
+function conventionsLayout(array $files, array $architecture = []): ProjectLayout
+{
+    $basePath = sys_get_temp_dir().'/shipkit-conventions-'.Str::uuid();
+    $filesystem = new Filesystem;
+    $files['composer.json'] = (string) json_encode(['autoload' => ['psr-4' => ['App\\' => 'app/']]]);
+    $files['config/shipkit.php'] = '<?php return '.var_export(['architecture' => $architecture], true).';';
+
+    foreach ($files as $path => $contents) {
+        $filesystem->ensureDirectoryExists(dirname("{$basePath}/{$path}"));
+        $filesystem->put("{$basePath}/{$path}", $contents);
+    }
+
+    return new ProjectLayout($basePath);
+}
+
+/**
+ * A PHP class file with one method body.
+ */
+function classWithBody(string $namespace, string $class, string $body, string $signature = 'public function handle(): void'): string
+{
+    return "<?php\n\nnamespace {$namespace};\n\nclass {$class}\n{\n    {$signature}\n    {\n        {$body}\n    }\n}\n";
+}
+
+afterEach(function () {
+    foreach (glob(sys_get_temp_dir().'/shipkit-conventions-*', GLOB_ONLYDIR) ?: [] as $path) {
+        (new Filesystem)->deleteDirectory($path);
+    }
+});
+
+it('refuses a controller or tool that writes or causes a side effect itself', function (string $path, string $body, int $violations) {
+    $namespace = str_starts_with($path, 'app/Mcp') ? 'App\\Mcp\\Tools\\Orders' : 'App\\Http\\Controllers\\Orders';
+
+    expect(conventionsLayout([$path => classWithBody($namespace, pathinfo($path, PATHINFO_FILENAME), $body)])->deliverySideEffectViolations())
+        ->toHaveCount($violations);
+})->with([
+    'a model update' => ['app/Http/Controllers/Orders/OrderController.php', '$order->update($data);', 1],
+    'a relation create' => ['app/Http/Controllers/Orders/OrderController.php', '$request->user()->orders()->create($data);', 1],
+    'a notification' => ['app/Http/Controllers/Orders/OrderController.php', '$user->notify(new OrderShipped);', 1],
+    'mail' => ['app/Http/Controllers/Orders/OrderController.php', 'Mail::to($user)->send(new OrderShipped);', 1],
+    'a password reset link' => ['app/Http/Controllers/Orders/OrderController.php', 'Password::broker()->sendResetLink($credentials);', 1],
+    'an event' => ['app/Http/Controllers/Orders/OrderController.php', 'event(new OrderShipped);', 1],
+    'a tool deleting' => ['app/Mcp/Tools/Orders/CancelOrderTool.php', '$order->delete();', 1],
+    'an Action' => ['app/Http/Controllers/Orders/OrderController.php', '$updateOrder->handle($request->user(), $order, $data);', 0],
+    'a comment that mentions a write' => ['app/Http/Controllers/Orders/OrderController.php', '/* never $order->update() here */ $updateOrder->handle($order);', 0],
+]);
+
+it('skips a controller listed with its reason', function () {
+    $layout = conventionsLayout(
+        ['app/Http/Controllers/HealthCheckController.php' => classWithBody('App\\Http\\Controllers', 'HealthCheckController', 'Event::dispatch(new DiagnosingHealth);')],
+        ['delivery_side_effects' => ['app/Http/Controllers/HealthCheckController.php' => 'dispatches the diagnosis event']],
+    );
+
+    expect($layout->deliverySideEffectViolations())->toBeEmpty();
+});

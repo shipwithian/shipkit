@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Auth\ResetApiPasswordAction;
+use App\Actions\Auth\SendApiPasswordResetLinkAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\ForgotPasswordRequest;
 use App\Http\Requests\Api\V1\ResetPasswordRequest;
@@ -12,11 +13,11 @@ use Laravel\Fortify\Fortify;
 
 class PasswordResetController extends Controller
 {
-    public function send(ForgotPasswordRequest $request): JsonResponse
+    public function send(ForgotPasswordRequest $request, SendApiPasswordResetLinkAction $sendApiPasswordResetLink): JsonResponse
     {
-        $status = Password::broker(config('fortify.passwords'))->sendResetLink(
-            $request->only(Fortify::email()),
-        );
+        /** @var array<string, string> $credentials */
+        $credentials = $request->only(Fortify::email());
+        $status = $sendApiPasswordResetLink->handle($credentials);
 
         if ($status === Password::RESET_THROTTLED) {
             return response()->json([

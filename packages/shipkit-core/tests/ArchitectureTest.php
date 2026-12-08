@@ -133,6 +133,12 @@ it('receives the acting user instead of reading ambient request state', function
     expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
 });
 
+it('writes and causes side effects only through Actions, never in controllers or tools', function () {
+    $violations = ProjectLayout::current()->deliverySideEffectViolations();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
 it('never lists secrets in resources or Inertia props', function () {
     $layout = ProjectLayout::current();
     $violations = [];

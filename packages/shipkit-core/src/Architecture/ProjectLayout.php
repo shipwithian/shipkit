@@ -313,6 +313,49 @@ class ProjectLayout
     }
 
     /**
+     * A write or a side effect: saving, changing, or deleting a model or its relations, sending a
+     * notification or mail, a password reset link, or dispatching an event.
+     */
+    private const string SIDE_EFFECT_PATTERN = '/->(?:save|update|delete|create|forceDelete|forceFill|attach|sync|detach|notify)\(|\b(?:Mail|Notification)::\w+|\bPassword::broker\b|\bEvent::dispatch\b|(?<![\w>:$])event\(/';
+
+    /**
+     * Places where controllers and MCP tools write or cause a side effect themselves instead of
+     * calling one Action. Files in `shipkit.architecture.delivery_side_effects` are skipped.
+     *
+     * @return list<string>
+     */
+    public function deliverySideEffectViolations(): array
+    {
+        /** @var array<string, string> $exceptions */
+        $exceptions = (array) $this->config('architecture.delivery_side_effects', []);
+        $violations = [];
+
+        foreach ([...$this->phpFiles('app/Http/Controllers'), ...$this->phpFiles('app/Mcp/Tools')] as $path) {
+            $relative = $this->relativePath($path);
+
+            if (array_key_exists($relative, $exceptions)) {
+                continue;
+            }
+
+            if (preg_match_all(self::SIDE_EFFECT_PATTERN, $this->withoutComments((string) file_get_contents($path)), $matches)) {
+                foreach (array_unique($matches[0]) as $match) {
+                    $violations[] = "{$relative}: {$match} (a controller or tool writes and causes side effects through one Action; move it into app/Actions/{Feature})";
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * A project file's path relative to the project root.
+     */
+    private function relativePath(string $path): string
+    {
+        return ltrim(substr($path, strlen($this->path())), '/');
+    }
+
+    /**
      * Places where Actions, Queries, models, policies, and exceptions read the request's user or
      * state instead of taking the acting user as a parameter: `auth()`, `Auth::user()`,
      * `request()`, `session()`, and a Pennant check against the default scope, which is the

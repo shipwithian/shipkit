@@ -2,7 +2,13 @@
 
 `shipkit-core` follows [semantic versioning](https://semver.org). A release that tightens a guard is a major version, and its entry in [UPGRADE.md](UPGRADE.md) names the failing check and the fix.
 
-## Unreleased
+## Unreleased: 7.1
+
+A minor release that tightens guards: each new check keeps one example of a pattern canonical, so an agent copying the codebase copies a correct one. A project that breaks one goes red; [UPGRADE.md](UPGRADE.md#upgrading-to-71) names each failure and its fix.
+
+- **Side effects go through Actions:** `ArchitectureTest` fails on a controller or MCP tool that saves, updates, deletes, syncs, or notifies, sends mail or a password reset link, or dispatches an event itself. A deliberate exception goes in `shipkit.architecture.delivery_side_effects` with its reason. The `controllers` rule says a small model method is called from an Action too.
+
+## Unreleased: 7.0
 
 A major release: ShipKit moves from pull requests to trunk-based development. Every change is pushed to `main` in small increments, each checked before the push and reviewed after it, and CI decides the deploy. The commands, skills, rules, and config that served pull requests change with it. [UPGRADE.md](UPGRADE.md#upgrading-to-70) has the steps.
 

@@ -2,7 +2,13 @@
 
 ShipKit follows [semantic versioning](https://semver.org). A project created from ShipKit is a one-time copy and starts its own version sequence; the enforcement that must keep improving after creation lives in [`shipwithian/shipkit-core`](packages/shipkit-core/CHANGELOG.md), which projects update with Composer.
 
-## Unreleased
+## Unreleased: 7.1
+
+Requires `shipwithian/shipkit-core` 7.1, whose new architecture checks this template passes.
+
+- **Auth API:** sending the email verification link and the password reset link moved from the API controllers into `SendApiEmailVerificationAction` and `SendApiPasswordResetLinkAction`.
+
+## Unreleased: 7.0
 
 Requires `shipwithian/shipkit-core` 7.0, which moves ShipKit to trunk-based development: one branch, `main`, no pull requests. [UPGRADE.md](packages/shipkit-core/UPGRADE.md#upgrading-to-70) has the steps.
 
