@@ -315,9 +315,10 @@ class ProjectLayout
 
     /**
      * A write or a side effect: saving, changing, or deleting a model or its relations, sending a
-     * notification or mail, a password reset link, or dispatching an event.
+     * notification or mail, a password reset link, or dispatching an event or a job (`Job::dispatch()`,
+     * `dispatchSync()`, `dispatch()`, `dispatch_sync()`).
      */
-    private const string SIDE_EFFECT_PATTERN = '/->(?:save|update|delete|create|forceDelete|forceFill|attach|sync|detach|notify)\(|\b(?:Mail|Notification)::\w+|\bPassword::broker\b|\b\w+::dispatch(?:Sync|AfterResponse|If|Unless)?\(|(?<![\w>:$])(?:event|dispatch|dispatch_sync)\(/';
+    private const string SIDE_EFFECT_PATTERN = '/->(?:save|update|delete|create|forceDelete|forceFill|attach|sync|detach|notify)\(|\b(?:Mail|Notification)::\w+|\bPassword::broker\b|\b\w+::dispatch\w*\(|(?<![\w>:$])(?:event|dispatch|dispatch_sync)\(/';
 
     /**
      * Places where controllers and MCP tools write or cause a side effect themselves instead of
@@ -362,9 +363,9 @@ class ProjectLayout
             foreach ($this->phpFiles("app/Queries/{$feature}") as $path) {
                 $source = $this->withoutComments((string) file_get_contents($path));
                 preg_match_all(self::SIDE_EFFECT_PATTERN, $source, $writes);
-                preg_match_all('/\bCache::(?:put|add|forever|forget|flush|increment|decrement|remember\w*)\(/', $source, $dispatches);
+                preg_match_all('/\bCache::(?:put|add|forever|forget|flush|increment|decrement|remember\w*)\(/', $source, $cacheWrites);
 
-                foreach (array_unique([...$writes[0], ...$dispatches[0]]) as $match) {
+                foreach (array_unique([...$writes[0], ...$cacheWrites[0]]) as $match) {
                     $violations[] = "{$this->relativePath($path)}: {$match} (a Query only reads; move the write into an Action)";
                 }
             }

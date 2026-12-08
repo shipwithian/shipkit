@@ -80,7 +80,7 @@ it('refuses bulk updates and upserts that would skip the invariant guards', func
     expect($permission->fresh()->name)->toBe($name);
 });
 
-it('refuses to delete a protected permission saved directly on the model', function () {
+it('refuses to delete a protected permission directly on the model', function () {
     $permission = protectedPermission();
 
     expect(fn () => $permission->delete())->toThrow(ProtectedPermissionCannotBeDeleted::class);
