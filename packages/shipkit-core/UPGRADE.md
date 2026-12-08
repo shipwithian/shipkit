@@ -32,6 +32,7 @@ Add the section in the commit that makes the change, not afterwards. A major rel
 4. **Gate the deploy on CI:** turn off push to deploy on the host, and store its deploy hook as the `LARAVEL_CLOUD_DEPLOY_HOOK` secret.
 5. **Set up GitHub:** `php artisan shipkit:doctor --fix` makes `main` the default branch and creates the `review` label.
 6. **Set up flags:** core now requires Laravel Pennant. Run `php artisan vendor:publish --provider="Laravel\Pennant\PennantServiceProvider"` and `php artisan migrate` for its `features` table, and add `PENNANT_STORE=array` to `phpunit.xml`. To give pages the `flags` prop, add `public array $flags` to `SharedProps`, inject `ShipKit\Core\Flags\Flags` into `HandleInertiaRequests`'s constructor, and pass `$this->flags->activeFor($request->user())`. Then add the `beforeEach` hook in `tests/Pest.php` that switches every flag on when `SHIPKIT_FLAGS=on`, and the `flags-on` job in `tests.yml`. `shipkit:upgrade` brings in the template's versions of these files.
+7. **Take the agent guidance overrides:** copy the template's `.ai/guidelines/pest/core.md` and `.ai/guidelines/pint/core.md`, then run `php artisan boost:update`. They replace Boost's advice to ask the user to run the suite and to format with Pint alone: agents run `composer ci:check` themselves and format with `composer fix`. Copy the template's `.ai/issue-tracker.md` too, which lets agents close the `review` issues they fix.
 
 From then on, ship each change with `php artisan shipkit:ship`.
 

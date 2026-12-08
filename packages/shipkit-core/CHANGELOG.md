@@ -24,6 +24,8 @@ A major release: ShipKit moves from pull requests to trunk-based development. Ev
     - `implement` works in increments, builds unfinished work behind a flag, and ends with `shipkit:ship`.
     - `to-tickets`, `diagnosing-bugs`, and `upgrade` follow.
     - The `general` rule settles when an agent commits: running `implement` on a ticket is the request to ship, so each increment is committed and shipped; outside it, changes stay uncommitted unless the user asks. It no longer mentions release branches.
+    - The template overrides Boost's Pest and Pint guidelines: agents run `composer ci:check` themselves instead of asking the user to run the suite, and format with `composer fix` instead of Pint alone. `implement` uses `composer fix` too.
+    - The template's issue tracker lists the `review` label and lets agents close the `review` issues they fix.
 
 ## 6.0.1 (2026-11-24)
 

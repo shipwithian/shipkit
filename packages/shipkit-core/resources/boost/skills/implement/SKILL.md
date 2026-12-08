@@ -17,7 +17,7 @@ Before writing code, open `.ai/rules/index.md` and read every rule file whose gl
 
 Work on the trunk, in increments: the smallest working step, with its test, that can reach users or ship switched off (`vendor/shipwithian/shipkit-core/resources/rules/branches.md`). When the ticket names a flag, its first increment adds the flag class in `app/Flags`, off, and every later increment builds behind it and tests it on and off (`vendor/shipwithian/shipkit-core/resources/rules/flags.md`). For each increment, work test-first at the seams agreed in the spec: call the Skill tool with "testing-best-practices", write a failing Pest test, then make it pass. New business rules become `ensure...()` methods called from the model's `guardCreate()`/`guardUpdate()`/`guardDelete()` (with `GuardsInvariants`), each throwing a named exception from `app/Exceptions`, and get a row in the feature rule file.
 
-Run `composer types:check` and the single test files you touch regularly (`php artisan test --compact <path>`). Before committing, run `vendor/bin/pint --format agent`. Fix every failure; never weaken an architecture check to get green.
+Run `composer types:check` and the single test files you touch regularly (`php artisan test --compact <path>`). Before committing, run `composer fix`. Fix every failure; never weaken an architecture check to get green.
 
 Running this skill is the request to ship: commit and ship every finished increment, as `vendor/shipwithian/shipkit-core/resources/rules/general.md` describes.
 
