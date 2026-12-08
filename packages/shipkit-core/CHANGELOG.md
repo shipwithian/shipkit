@@ -14,6 +14,7 @@ A major release, because it tightens guards: each new check keeps one example of
 - **One exception class per broken rule:** `ArchitectureTest` fails on a `public static function` in `app/Exceptions`, so a test, a log, or an AI client can tell which rule failed from the class alone.
 - **Dates leave as ISO strings:** `ArchitectureTest` fails on `diffForHumans()`, `isoFormat()`, `toFormattedDateString()`, or `toDayDateTimeString()` in `app/Http/Props`. The `responses` rule says pages format dates themselves.
 - **The review reads the ticket:** `shipkit:review` takes its spec from "Refs", "Implements", or "Closes #N" first, and from "Fixes" or "Resolves #N" only when there is nothing else, so a commit that fixes a review issue and refers to its ticket is reviewed against the ticket.
+- **A backwards range is refused:** `shipkit:review <from>..<to>` fails when `<from>` is not an ancestor of `<to>`, whose diff would show `<to>`'s own work as removed, and names the merge base to review from instead.
 - **Stale review issues:** `shipkit:doctor` warns, without failing, about an open `review` issue older than `shipkit.ship.review_issue_days` (default 2; 0 turns it off).
 - **Queries only read:** `ArchitectureTest` fails on a Query that writes a model, dispatches a job or event, notifies, or writes the cache.
 

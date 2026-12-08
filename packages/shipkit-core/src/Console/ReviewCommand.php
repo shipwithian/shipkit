@@ -119,7 +119,7 @@ class ReviewCommand extends Command
      *
      * @return array{0: string, 1: string}
      *
-     * @throws RuntimeException when the range names no commits
+     * @throws RuntimeException when the range names no commits, or its start is not an ancestor of its end
      */
     private function range(): array
     {
@@ -139,6 +139,12 @@ class ReviewCommand extends Command
 
         $base = trim($this->git('rev-parse --verify '.escapeshellarg($ends[0].'^{commit}'), "finding {$ends[0]}"));
         $end = trim($this->git('rev-parse --verify '.escapeshellarg(($ends[1] === '' ? 'HEAD' : $ends[1]).'^{commit}'), 'finding '.($ends[1] === '' ? 'HEAD' : $ends[1])));
+
+        if (Process::run("git merge-base --is-ancestor {$base} {$end}")->failed()) {
+            $to = $ends[1] === '' ? 'HEAD' : $ends[1];
+
+            throw new RuntimeException("{$ends[0]} is not an ancestor of {$to}, so the diff would run backwards and show {$to}'s own work as removed. Rebase onto {$ends[0]} first, or review from their merge base: git merge-base {$ends[0]} {$to}.");
+        }
 
         if ((int) trim($this->git("rev-list --count {$base}..{$end}", 'counting the commits')) === 0) {
             throw new RuntimeException("There are no commits to review in {$range}.");

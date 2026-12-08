@@ -42,6 +42,7 @@ function fakeShip(array $overrides = []): void
         "git rev-parse --verify '".SHIP_BASE."^{commit}'" => Process::result(SHIP_BASE."\n"),
         "git rev-parse --verify '".SHIP_END."^{commit}'" => Process::result(SHIP_END."\n"),
         "git rev-list --count {$range}" => Process::result("2\n"),
+        'git merge-base --is-ancestor '.SHIP_BASE.' '.SHIP_END => Process::result(),
         "git log --format=%B {$range}" => Process::result("Add the order total\n"),
         'git diff '.SHIP_BASE.' '.SHIP_END => Process::result("diff --git a/app/Models/Order.php b/app/Models/Order.php\n"),
         "git log --format='%h %s%n%n%b' {$range}" => Process::result("4a3821c Add the order total\n"),

@@ -63,6 +63,7 @@ function fakeReview(array $findings = [], array $overrides = []): void
         "git rev-parse --verify 'origin/main^{commit}'" => Process::result(REVIEW_BASE."\n"),
         "git rev-parse --verify 'HEAD^{commit}'" => Process::result(REVIEW_END."\n"),
         "git rev-list --count {$range}" => Process::result("2\n"),
+        'git merge-base --is-ancestor '.REVIEW_BASE.' '.REVIEW_END => Process::result(),
         "git log --format=%B {$range}" => Process::result("Add the order total\n\nRefs #41\n"),
         'git diff '.REVIEW_BASE.' '.REVIEW_END => Process::result("diff --git a/app/Models/Order.php b/app/Models/Order.php\n+// a change\n"),
         "git log --format='%h %s%n%n%b' {$range}" => Process::result("4a3821c Add the order total\n\nRefs #41\n"),
@@ -145,6 +146,20 @@ it('reviews against the ticket a commit refers to, not the review issue another 
 
     Process::assertRan(fn ($process) => str_starts_with($process->command, "gh issue view '41'"));
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, "gh issue view '90'"));
+});
+
+it('refuses a range whose start is not an ancestor of its end, whose diff would run backwards', function () {
+    fakeReview(overrides: [
+        "git rev-parse --verify 'abc1234^{commit}'" => Process::result(REVIEW_BASE."\n"),
+        "git rev-parse --verify 'def5678^{commit}'" => Process::result(REVIEW_END."\n"),
+        'git merge-base --is-ancestor '.REVIEW_BASE.' '.REVIEW_END => Process::result('', '', 1),
+    ]);
+
+    $this->artisan('shipkit:review abc1234..def5678 --publish')
+        ->expectsOutputToContain('abc1234 is not an ancestor of def5678')
+        ->assertFailed();
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p ') || str_starts_with($process->command, 'gh issue create') || str_contains($process->command, '/statuses/'));
 });
 
 it('reviews against the issue it is given', function () {
