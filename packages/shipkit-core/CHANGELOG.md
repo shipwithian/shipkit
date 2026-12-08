@@ -8,6 +8,7 @@ A minor release that tightens guards: each new check keeps one example of a patt
 
 - **Side effects go through Actions:** `ArchitectureTest` fails on a controller or MCP tool that saves, updates, deletes, syncs, or notifies, sends mail or a password reset link, or dispatches an event itself. A deliberate exception goes in `shipkit.architecture.delivery_side_effects` with its reason. The `controllers` rule says a small model method is called from an Action too.
 - **One public method, and `$actor`:** `ArchitectureTest` fails on an Action or Query with a public method besides `handle()` and the constructor, and on a `handle()` whose first user parameter isn't named `$actor`.
+- **No ambient state anywhere in the domain:** the `auth()`, `request()`, and `session()` ban, and the Pennant default-scope ban, now also cover `app/Services`, `app/Jobs`, `app/Listeners`, `app/Notifications`, `app/Console`, and `app/Mcp/Support`.
 - **Queries only read:** `ArchitectureTest` fails on a Query that writes a model, dispatches a job or event, notifies, or writes the cache.
 
 ## Unreleased: 7.0

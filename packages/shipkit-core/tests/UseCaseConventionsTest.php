@@ -87,3 +87,11 @@ it('keeps an Action or Query to one public handle method that names the acting u
     'a second public method' => ["<?php\n\nnamespace App\\Actions\\Orders;\n\nclass PlaceOrderAction\n{\n    public function handle(User \$actor): void {}\n\n    public static function cacheKey(string \$id): string { return \$id; }\n}\n", 1],
     'a subject user after the actor' => [classWithBody('App\\Actions\\Orders', 'PlaceOrderAction', 'return;', 'public function handle(User $actor, User $user): void'), 0],
 ]);
+
+it('refuses ambient request state in services, jobs, listeners, notifications, commands, and MCP support', function (string $folder) {
+    $class = Str::studly(basename($folder)).'Probe';
+    $namespace = 'App\\'.str_replace('/', '\\', Str::after($folder, 'app/'));
+
+    expect(conventionsLayout(["{$folder}/{$class}.php" => classWithBody($namespace, $class, 'return auth()->user();')])->ambientStateViolations())
+        ->toHaveCount(1);
+})->with(['app/Services', 'app/Jobs', 'app/Listeners', 'app/Notifications', 'app/Console/Commands', 'app/Mcp/Support']);

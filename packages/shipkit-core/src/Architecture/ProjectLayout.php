@@ -415,7 +415,8 @@ class ProjectLayout
     }
 
     /**
-     * Places where Actions, Queries, models, policies, and exceptions read the request's user or
+     * Places where Actions, Queries, models, policies, exceptions, services, jobs, listeners,
+     * notifications, console commands, and MCP support classes read the request's user or
      * state instead of taking the acting user as a parameter: `auth()`, `Auth::user()`,
      * `request()`, `session()`, and a Pennant check against the default scope, which is the
      * signed-in user, instead of `Feature::for($actor)`.
@@ -431,6 +432,12 @@ class ProjectLayout
             'app/Models',
             'app/Policies',
             'app/Exceptions',
+            'app/Services',
+            'app/Jobs',
+            'app/Listeners',
+            'app/Notifications',
+            'app/Console',
+            'app/Mcp/Support',
         ];
 
         foreach ($folders as $folder) {

@@ -34,6 +34,10 @@ Add the section in the commit that makes the change, not afterwards. A major rel
 
 Move a helper other classes call onto the model (a scope or a small static) or into a service in `app/Services`. Rename the acting user in `handle()` to `$actor`; a second user, the subject, keeps its own name after it.
 
+### `auth()` or `request()` in a service, job, listener, notification, or command
+
+The ambient-state check now scans these folders too. Pass the acting user in: as a parameter, or as a job's or event's property set where the request is still in hand.
+
 ### A Query writes
 
 `ArchitectureTest` reports a write, `dispatch(`, or `Cache::put(` in `app/Queries`. Move it into an Action; a read that caches its result belongs in an Action or a service, not a Query.

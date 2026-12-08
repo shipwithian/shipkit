@@ -11,7 +11,7 @@ Each Action is one workflow named `{Verb}{Model}Action` in `app/Actions/{Feature
 
 ## Receive the acting user as a parameter
 
-An Action or Query that needs to know who is acting takes the user as an explicit first parameter named `$actor`, and the controller passes `$request->user()`. Domain code never reads `auth()`, `Auth::user()`, `request()`, or `session()`, so a console command, job, or test supplies the actor the same way a controller does.
+An Action or Query that needs to know who is acting takes the user as an explicit first parameter named `$actor`, and the controller passes `$request->user()`. Domain code never reads `auth()`, `Auth::user()`, `request()`, or `session()`, so a console command, job, or test supplies the actor the same way a controller does. The same holds for services, jobs, listeners, notifications, console commands, and MCP support classes: `ArchitectureTest` scans them all, and a job or listener receives the actor as a constructor or event property.
 
 ## Stay independent of HTTP
 
