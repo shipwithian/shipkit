@@ -209,19 +209,24 @@ class ShipCommand extends Command
      */
     private function warnAboutDestructiveMigrations(string $trunk): void
     {
-        $changed = Process::run('git diff --name-only --diff-filter=AM '.escapeshellarg("origin/{$trunk}..HEAD").' -- database/migrations');
+        $changed = $this->gitOrNull('diff --name-only --diff-filter=AM '.escapeshellarg("origin/{$trunk}..HEAD").' -- database/migrations');
 
-        if ($changed->failed()) {
+        if ($changed === null) {
             return;
         }
 
         $destructive = [];
 
-        foreach (array_filter(explode("\n", trim($changed->output()))) as $path) {
-            $source = Process::run('git show '.escapeshellarg("HEAD:{$path}"));
-            $up = Str::of($source->output())->after('function up(')->before('function down(')->toString();
+        foreach (array_filter(explode("\n", trim($changed))) as $path) {
+            $source = $this->gitOrNull('show '.escapeshellarg("HEAD:{$path}"));
 
-            if ($source->successful() && str_contains($source->output(), 'function up(') && preg_match(self::DESTRUCTIVE_SCHEMA_CHANGE, $up) === 1) {
+            if ($source === null || ! str_contains($source, 'function up(')) {
+                continue;
+            }
+
+            $up = Str::of($source)->after('function up(')->before('function down(')->toString();
+
+            if (preg_match(self::DESTRUCTIVE_SCHEMA_CHANGE, $up) === 1) {
                 $destructive[] = $path;
             }
         }

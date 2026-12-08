@@ -24,6 +24,17 @@ trait RunsGit
     }
 
     /**
+     * The output of a git command, or null when it fails. For warnings and other advice, where a
+     * failure only skips the advice.
+     */
+    private function gitOrNull(string $arguments): ?string
+    {
+        $result = Process::run("git {$arguments}");
+
+        return $result->failed() ? null : $result->output();
+    }
+
+    /**
      * The earliest Unix timestamp a `git log --format=%at ...` command prints, or null when it
      * prints none or fails. Used for warnings, so a failure only skips the warning.
      */
