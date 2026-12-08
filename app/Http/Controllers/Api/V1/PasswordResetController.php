@@ -15,9 +15,7 @@ class PasswordResetController extends Controller
 {
     public function send(ForgotPasswordRequest $request, SendApiPasswordResetLinkAction $sendApiPasswordResetLink): JsonResponse
     {
-        /** @var array<string, string> $credentials */
-        $credentials = $request->only(Fortify::email());
-        $status = $sendApiPasswordResetLink->handle($credentials);
+        $status = $sendApiPasswordResetLink->handle($request->string(Fortify::email())->value());
 
         if ($status === Password::RESET_THROTTLED) {
             return response()->json([

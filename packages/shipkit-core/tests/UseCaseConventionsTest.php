@@ -52,6 +52,8 @@ it('refuses a controller or tool that writes or causes a side effect itself', fu
     'mail' => ['app/Http/Controllers/Orders/OrderController.php', 'Mail::to($user)->send(new OrderShipped);', 1],
     'a password reset link' => ['app/Http/Controllers/Orders/OrderController.php', 'Password::broker()->sendResetLink($credentials);', 1],
     'an event' => ['app/Http/Controllers/Orders/OrderController.php', 'event(new OrderShipped);', 1],
+    'a job' => ['app/Http/Controllers/Orders/OrderController.php', 'ShipOrder::dispatch($order);', 1],
+    'a dispatch helper' => ['app/Http/Controllers/Orders/OrderController.php', 'dispatch(new ShipOrder($order));', 1],
     'a tool deleting' => ['app/Mcp/Tools/Orders/CancelOrderTool.php', '$order->delete();', 1],
     'an Action' => ['app/Http/Controllers/Orders/OrderController.php', '$updateOrder->handle($request->user(), $order, $data);', 0],
     'a comment that mentions a write' => ['app/Http/Controllers/Orders/OrderController.php', '/* never $order->update() here */ $updateOrder->handle($order);', 0],
@@ -85,6 +87,7 @@ it('keeps an Action or Query to one public handle method that names the acting u
     'no user at all' => [classWithBody('App\\Actions\\Orders', 'PlaceOrderAction', 'return;', 'public function handle(string $orderId): void'), 0],
     'the acting user as $user' => [classWithBody('App\\Actions\\Orders', 'PlaceOrderAction', 'return;', 'public function handle(User $user, Order $order): void'), 1],
     'a second public method' => ["<?php\n\nnamespace App\\Actions\\Orders;\n\nclass PlaceOrderAction\n{\n    public function handle(User \$actor): void {}\n\n    public static function cacheKey(string \$id): string { return \$id; }\n}\n", 1],
+    'the acting user as $user, without a return type' => [classWithBody('App\\Actions\\Orders', 'PlaceOrderAction', 'return;', 'public function handle(Order $order = new Order(), User $user)'), 1],
     'a subject user after the actor' => [classWithBody('App\\Actions\\Orders', 'PlaceOrderAction', 'return;', 'public function handle(User $actor, User $user): void'), 0],
 ]);
 

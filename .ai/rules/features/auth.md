@@ -56,3 +56,5 @@ These rules mirror Fortify's web behaviour and report failures with Laravel's va
 - Queries: `ApiTokenListQuery`, `ApiTokenQuery`, `ConnectedAppListQuery`, `ConnectedAppQuery`, `OAuthClientNameQuery`.
 
 Actions used only by other Auth Actions: `AuthenticateApiUserAction`, `CreateApiTwoFactorChallengeAction`.
+
+Shared helpers, kept off the Actions and Queries so each has one public `handle()`: `App\Services\Auth\ApiTwoFactorChallengeCache` (the two-factor challenge's cache key), `OAuthClient::personalAccessIds()`, and the `OAuthClient::connectedTo()` scope.

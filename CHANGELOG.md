@@ -2,9 +2,9 @@
 
 ShipKit follows [semantic versioning](https://semver.org). A project created from ShipKit is a one-time copy and starts its own version sequence; the enforcement that must keep improving after creation lives in [`shipwithian/shipkit-core`](packages/shipkit-core/CHANGELOG.md), which projects update with Composer.
 
-## Unreleased: 7.1
+## Unreleased: 8.0
 
-Requires `shipwithian/shipkit-core` 7.1, whose new architecture checks this template passes.
+Requires `shipwithian/shipkit-core` 8.0, whose new architecture checks this template passes.
 
 - **`$actor` everywhere:** the Settings and Auth Actions and Queries that named the acting user `$user` now name it `$actor`. The personal access client ids moved to `OAuthClient::personalAccessIds()`, connected apps to the `OAuthClient::connectedTo()` scope, and the API two-factor cache key to `App\Services\Auth\ApiTwoFactorChallengeCache`.
 - **Roles and permissions paginate:** both pages list 25 at a time with `ListPagination`, and the `list_roles` MCP tool takes a `page` and returns `pagination`. The users page's role filter reads every role from the new `AssignableRoleListQuery`.

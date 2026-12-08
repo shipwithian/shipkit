@@ -22,13 +22,13 @@ Add the section in the commit that makes the change, not afterwards. A major rel
 - **Why:** A write through the base builder skipped every guard on the model.
 ```
 
-## Upgrading to 7.1
+## Upgrading to 8.0
 
-7.1 adds architecture checks that keep the examples agents copy correct. After `composer update`, run `composer ci:check`; each check that fails names the file and the fix.
+8.0 adds architecture checks that keep the examples agents copy correct. After `composer update`, run `composer ci:check`; each check that fails names the file and the fix.
 
 ### A controller or tool writes or causes a side effect
 
-`ArchitectureTest` reports `->update(`, `->notify(`, `Mail::`, `Password::broker`, `event(` and the like in `app/Http/Controllers` or `app/Mcp/Tools`. Move the call into an Action in `app/Actions/{Feature}` and call that. A controller that must keep it, such as a health check dispatching its own event, goes in `shipkit.architecture.delivery_side_effects` with the reason.
+`ArchitectureTest` reports `->update(`, `->notify(`, `Mail::`, `Password::broker`, `event(`, `dispatch(`, `Job::dispatch(` and the like in `app/Http/Controllers` or `app/Mcp/Tools`. Move the call into an Action in `app/Actions/{Feature}` and call that. A controller that must keep it, such as a health check dispatching its own event, goes in `shipkit.architecture.delivery_side_effects` with the reason.
 
 ### An Action or Query has a second public method, or a `$user` parameter
 

@@ -343,3 +343,12 @@ it('warns about a review issue left open too long, without failing', function (i
     'five days' => [5, true],
     'one day' => [1, false],
 ]);
+
+it('never looks for stale review issues when review_issue_days is 0', function () {
+    fakeGitHub();
+    config(['shipkit.ship.review_issue_days' => 0]);
+
+    $this->artisan('shipkit:doctor')->assertSuccessful();
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue list'));
+});

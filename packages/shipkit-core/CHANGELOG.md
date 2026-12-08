@@ -2,11 +2,11 @@
 
 `shipkit-core` follows [semantic versioning](https://semver.org). A release that tightens a guard is a major version, and its entry in [UPGRADE.md](UPGRADE.md) names the failing check and the fix.
 
-## Unreleased: 7.1
+## Unreleased: 8.0
 
-A minor release that tightens guards: each new check keeps one example of a pattern canonical, so an agent copying the codebase copies a correct one. A project that breaks one goes red; [UPGRADE.md](UPGRADE.md#upgrading-to-71) names each failure and its fix.
+A major release, because it tightens guards: each new check keeps one example of a pattern canonical, so an agent copying the codebase copies a correct one. A project that breaks one goes red; [UPGRADE.md](UPGRADE.md#upgrading-to-80) names each failure and its fix.
 
-- **Side effects go through Actions:** `ArchitectureTest` fails on a controller or MCP tool that saves, updates, deletes, syncs, or notifies, sends mail or a password reset link, or dispatches an event itself. A deliberate exception goes in `shipkit.architecture.delivery_side_effects` with its reason. The `controllers` rule says a small model method is called from an Action too.
+- **Side effects go through Actions:** `ArchitectureTest` fails on a controller or MCP tool that saves, updates, deletes, syncs, or notifies, sends mail or a password reset link, or dispatches an event or a job itself. A deliberate exception goes in `shipkit.architecture.delivery_side_effects` with its reason. The `controllers` rule says a small model method is called from an Action too.
 - **One public method, and `$actor`:** `ArchitectureTest` fails on an Action or Query with a public method besides `handle()` and the constructor, and on a `handle()` whose first user parameter isn't named `$actor`.
 - **No ambient state anywhere in the domain:** the `auth()`, `request()`, and `session()` ban, and the Pennant default-scope ban, now also cover `app/Services`, `app/Jobs`, `app/Listeners`, `app/Notifications`, `app/Console`, and `app/Mcp/Support`.
 - **Index pages paginate:** `ArchitectureTest` fails on a controller `index()` that renders a page from Queries none of which returns a paginator. A deliberate exception goes in `shipkit.architecture.unpaginated_index_pages`.

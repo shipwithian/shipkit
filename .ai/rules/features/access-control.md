@@ -58,6 +58,6 @@ Use the fixed `web` guard for all roles and permissions.
 
 - Actions: `CreateRoleAction`, `UpdateRoleAction`, `DeleteRoleAction`, `CreatePermissionAction`, `UpdatePermissionAction`, `DeletePermissionAction`, `SyncRolePermissionsAction`, `SyncUserRolesAction`.
 - Queries: `RoleListQuery`, `PermissionListQuery`, `AssignableRoleListQuery`, `AssignablePermissionListQuery`, `UserRoleListQuery`.
-- MCP tools: `ListRolesTool` (`list_roles`, read-only, authorized by `RolePolicy::viewAny`).
+- MCP tools: `ListRolesTool` (`list_roles`, read-only, authorized by `RolePolicy::viewAny`; takes an optional `page` and returns 25 roles with `pagination`: `current_page`, `last_page`, `total`).
 - Exceptions: `ProtectedRoleCannotBeRenamed`, `ProtectedRoleCannotBeDeleted`, `ProtectedPermissionCannotBeRenamed`, `ProtectedPermissionCannotBeDeleted`, `ProtectedPermissionCannotBeRemoved`, `ProtectionMarkerCannotBeChanged`, `RoleIsInUse`, `PermissionIsInUse`, `LastSuperAdminCannotBeRemoved`, `RoleExceedsActorPermissions`.
 - From `shipkit-core`, not this app: `BootstrapAccessControlAction`, `SystemRecordIsNotProtected`, `SystemPermission`, and `SystemRole` (`ShipKit\Core\AccessControl`). A change to them is a `shipkit-core` change, and a rename or retirement of an existing system record ships as a versioned data migration in `shipkit-core`.

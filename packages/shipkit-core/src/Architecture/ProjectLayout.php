@@ -317,7 +317,7 @@ class ProjectLayout
      * A write or a side effect: saving, changing, or deleting a model or its relations, sending a
      * notification or mail, a password reset link, or dispatching an event.
      */
-    private const string SIDE_EFFECT_PATTERN = '/->(?:save|update|delete|create|forceDelete|forceFill|attach|sync|detach|notify)\(|\b(?:Mail|Notification)::\w+|\bPassword::broker\b|\bEvent::dispatch\b|(?<![\w>:$])event\(/';
+    private const string SIDE_EFFECT_PATTERN = '/->(?:save|update|delete|create|forceDelete|forceFill|attach|sync|detach|notify)\(|\b(?:Mail|Notification)::\w+|\bPassword::broker\b|\b\w+::dispatch(?:Sync|AfterResponse|If|Unless)?\(|(?<![\w>:$])(?:event|dispatch|dispatch_sync)\(/';
 
     /**
      * Places where controllers and MCP tools write or cause a side effect themselves instead of
@@ -362,7 +362,7 @@ class ProjectLayout
             foreach ($this->phpFiles("app/Queries/{$feature}") as $path) {
                 $source = $this->withoutComments((string) file_get_contents($path));
                 preg_match_all(self::SIDE_EFFECT_PATTERN, $source, $writes);
-                preg_match_all('/(?<![\w>:$])dispatch\(|::dispatch\w*\(|\bCache::(?:put|add|forever|forget|flush|increment|decrement|remember\w*)\(/', $source, $dispatches);
+                preg_match_all('/\bCache::(?:put|add|forever|forget|flush|increment|decrement|remember\w*)\(/', $source, $dispatches);
 
                 foreach (array_unique([...$writes[0], ...$dispatches[0]]) as $match) {
                     $violations[] = "{$this->relativePath($path)}: {$match} (a Query only reads; move the write into an Action)";
@@ -396,7 +396,7 @@ class ProjectLayout
                     $violations[] = "{$relative}: public {$method}() (an Action or Query has one public method, handle(); move a shared helper to a model scope or a service in app/Services)";
                 }
 
-                if (preg_match('/function\s+handle\s*\((.*?)\)\s*:/s', $source, $handle)
+                if (preg_match('/function\s+handle\s*(\((?:[^()]++|(?1))*\))/', $source, $handle)
                     && preg_match('/(?:^|[,(|?\s])\\\\?(?:[\w\\\\]*\\\\)?User\s+\$(\w+)/', $handle[1], $user)
                     && $user[1] !== 'actor') {
                     $violations[] = "{$relative}: handle(User \${$user[1]}) (name the acting user \$actor, the controller's \$request->user())";

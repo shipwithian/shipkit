@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\PermissionIsInUse;
+use App\Exceptions\ProtectedPermissionCannotBeDeleted;
 use App\Exceptions\ProtectedPermissionCannotBeRenamed;
 use App\Exceptions\ProtectedRoleCannotBeDeleted;
 use App\Exceptions\ProtectedRoleCannotBeRenamed;
@@ -77,6 +78,14 @@ it('refuses bulk updates and upserts that would skip the invariant guards', func
         ->toThrow(BulkWriteBypassesInvariants::class);
 
     expect($permission->fresh()->name)->toBe($name);
+});
+
+it('refuses to delete a protected permission saved directly on the model', function () {
+    $permission = protectedPermission();
+
+    expect(fn () => $permission->delete())->toThrow(ProtectedPermissionCannotBeDeleted::class);
+
+    $this->assertModelExists($permission);
 });
 
 it('refuses to rename a protected role even with model events silenced', function () {
