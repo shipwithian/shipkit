@@ -14,22 +14,22 @@ class UpdateProfileAction
      *
      * @param  array{name: string, email: string}  $attributes
      */
-    public function handle(User $user, array $attributes, Channel $channel): User
+    public function handle(User $actor, array $attributes, Channel $channel): User
     {
-        $user->fill($attributes);
+        $actor->fill($attributes);
 
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
+        if ($actor->isDirty('email')) {
+            $actor->email_verified_at = null;
         }
 
-        $user->save();
+        $actor->save();
 
         Log::info("Profile updated via {$channel->label()}.", [
-            'user_id' => $user->id,
+            'user_id' => $actor->id,
             'channel' => $channel->toContext(),
-            'changed' => array_keys(Arr::except($user->getChanges(), ['updated_at'])),
+            'changed' => array_keys(Arr::except($actor->getChanges(), ['updated_at'])),
         ]);
 
-        return $user;
+        return $actor;
     }
 }

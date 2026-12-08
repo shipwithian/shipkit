@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Laravel\Passport\Client;
 
@@ -33,5 +35,40 @@ class OAuthClient extends Client
 
             return array_values(array_intersect($grants, self::SUPPORTED_GRANTS));
         });
+    }
+
+    /**
+     * The ids of the clients that issue personal access tokens, as opposed to connected apps.
+     *
+     * @return list<string>
+     */
+    public static function personalAccessIds(): array
+    {
+        return array_values(self::query()
+            ->get(['id', 'grant_types'])
+            ->filter(fn (OAuthClient $client): bool => $client->hasGrantType('personal_access'))
+            ->map(fn (OAuthClient $client): string => (string) $client->getKey())
+            ->all());
+    }
+
+    /**
+     * The apps this user has approved and not revoked: every client, other than the personal
+     * access client, for which the user holds a working token, with `approved_at`, when the user
+     * first approved it, and `last_used_at`.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function connectedTo(Builder $query, User $user): void
+    {
+        $connections = $user->tokens()->getQuery()
+            ->selectRaw('client_id, min(created_at) as approved_at, max(last_used_at) as last_used_at')
+            ->where('revoked', false)
+            ->whereNotIn('client_id', self::personalAccessIds())
+            ->groupBy('client_id');
+
+        $query
+            ->select(['oauth_clients.id', 'oauth_clients.name', 'connections.approved_at', 'connections.last_used_at'])
+            ->joinSub($connections, 'connections', 'connections.client_id', '=', 'oauth_clients.id');
     }
 }

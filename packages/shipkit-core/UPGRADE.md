@@ -30,6 +30,10 @@ Add the section in the commit that makes the change, not afterwards. A major rel
 
 `ArchitectureTest` reports `->update(`, `->notify(`, `Mail::`, `Password::broker`, `event(` and the like in `app/Http/Controllers` or `app/Mcp/Tools`. Move the call into an Action in `app/Actions/{Feature}` and call that. A controller that must keep it, such as a health check dispatching its own event, goes in `shipkit.architecture.delivery_side_effects` with the reason.
 
+### An Action or Query has a second public method, or a `$user` parameter
+
+Move a helper other classes call onto the model (a scope or a small static) or into a service in `app/Services`. Rename the acting user in `handle()` to `$actor`; a second user, the subject, keeps its own name after it.
+
 ### A Query writes
 
 `ArchitectureTest` reports a write, `dispatch(`, or `Cache::put(` in `app/Queries`. Move it into an Action; a read that caches its result belongs in an Action or a service, not a Query.

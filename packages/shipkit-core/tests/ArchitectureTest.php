@@ -145,6 +145,12 @@ it('keeps Query objects read-only', function () {
     expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
 });
 
+it('gives every Action and Query one public handle method that names the acting user actor', function () {
+    $violations = ProjectLayout::current()->useCaseShapeViolations();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
 it('never lists secrets in resources or Inertia props', function () {
     $layout = ProjectLayout::current();
     $violations = [];

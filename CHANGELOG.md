@@ -6,6 +6,7 @@ ShipKit follows [semantic versioning](https://semver.org). A project created fro
 
 Requires `shipwithian/shipkit-core` 7.1, whose new architecture checks this template passes.
 
+- **`$actor` everywhere:** the Settings and Auth Actions and Queries that named the acting user `$user` now name it `$actor`. The personal access client ids moved to `OAuthClient::personalAccessIds()`, connected apps to the `OAuthClient::connectedTo()` scope, and the API two-factor cache key to `App\Services\Auth\ApiTwoFactorChallengeCache`.
 - **Auth API:** sending the email verification link and the password reset link moved from the API controllers into `SendApiEmailVerificationAction` and `SendApiPasswordResetLinkAction`.
 
 ## Unreleased: 7.0

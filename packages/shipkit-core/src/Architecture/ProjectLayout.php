@@ -373,6 +373,40 @@ class ProjectLayout
     }
 
     /**
+     * Actions and Queries that break their shape: one public `handle()` (and a constructor), and,
+     * when `handle()` takes a user, the first one is the acting user, named `$actor`. Shared
+     * helpers belong on a model scope or a service, never as a second public method another
+     * class calls.
+     *
+     * @return list<string>
+     */
+    public function useCaseShapeViolations(): array
+    {
+        $violations = [];
+
+        foreach ($this->features() as $feature) {
+            foreach ([...$this->phpFiles("app/Actions/{$feature}"), ...$this->phpFiles("app/Queries/{$feature}")] as $path) {
+                $source = $this->withoutComments((string) file_get_contents($path));
+                $relative = $this->relativePath($path);
+
+                preg_match_all('/\bpublic\s+(?:static\s+)?function\s+(\w+)\s*\(/', $source, $methods);
+
+                foreach (array_diff($methods[1], ['handle', '__construct']) as $method) {
+                    $violations[] = "{$relative}: public {$method}() (an Action or Query has one public method, handle(); move a shared helper to a model scope or a service in app/Services)";
+                }
+
+                if (preg_match('/function\s+handle\s*\((.*?)\)\s*:/s', $source, $handle)
+                    && preg_match('/(?:^|[,(|?\s])\\\\?(?:[\w\\\\]*\\\\)?User\s+\$(\w+)/', $handle[1], $user)
+                    && $user[1] !== 'actor') {
+                    $violations[] = "{$relative}: handle(User \${$user[1]}) (name the acting user \$actor, the controller's \$request->user())";
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
      * A project file's path relative to the project root.
      */
     private function relativePath(string $path): string

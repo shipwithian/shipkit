@@ -75,3 +75,15 @@ it('refuses a Query that writes', function (string $body, int $violations) {
     'the cache' => ['Cache::put(\'orders\', $orders);', 1],
     'a read' => ['return Order::query()->with(\'items\')->latest()->paginate(25);', 0],
 ]);
+
+it('keeps an Action or Query to one public handle method that names the acting user actor', function (string $class, int $violations) {
+    expect(conventionsLayout(['app/Actions/Orders/PlaceOrderAction.php' => $class])->useCaseShapeViolations())
+        ->toHaveCount($violations);
+})->with([
+    'the acting user as $actor' => [classWithBody('App\\Actions\\Orders', 'PlaceOrderAction', 'return;', 'public function handle(User $actor, Order $order): void'), 0],
+    'a constructor and a private helper' => ["<?php\n\nnamespace App\\Actions\\Orders;\n\nclass PlaceOrderAction\n{\n    public function __construct(private Cart $cart) {}\n\n    public function handle(User \$actor): void {}\n\n    private function total(): int { return 0; }\n}\n", 0],
+    'no user at all' => [classWithBody('App\\Actions\\Orders', 'PlaceOrderAction', 'return;', 'public function handle(string $orderId): void'), 0],
+    'the acting user as $user' => [classWithBody('App\\Actions\\Orders', 'PlaceOrderAction', 'return;', 'public function handle(User $user, Order $order): void'), 1],
+    'a second public method' => ["<?php\n\nnamespace App\\Actions\\Orders;\n\nclass PlaceOrderAction\n{\n    public function handle(User \$actor): void {}\n\n    public static function cacheKey(string \$id): string { return \$id; }\n}\n", 1],
+    'a subject user after the actor' => [classWithBody('App\\Actions\\Orders', 'PlaceOrderAction', 'return;', 'public function handle(User $actor, User $user): void'), 0],
+]);

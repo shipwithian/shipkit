@@ -7,7 +7,7 @@ paths:
 
 ## Represent one named use case
 
-Each Action is one workflow named `{Verb}{Model}Action` in `app/Actions/{Feature}/`, with a single `handle()` method. Do not create catch-all classes with unrelated methods. `app/Actions/Fortify` holds Fortify's own actions, which keep Fortify's names and methods.
+Each Action is one workflow named `{Verb}{Model}Action` in `app/Actions/{Feature}/`, with a single public `handle()` method. Do not create catch-all classes with unrelated methods. A helper two Actions or Queries share goes on the model (a scope, or a small static such as `OAuthClient::personalAccessIds()`) or in a service in `app/Services`, never as a second public method another class calls. When `handle()` takes a user, the first one is the acting user and is named `$actor`. `ArchitectureTest` checks both. `app/Actions/Fortify` holds Fortify's own actions, which keep Fortify's names and methods.
 
 ## Receive the acting user as a parameter
 

@@ -14,8 +14,8 @@ class CreateApiTokenAction
      *
      * @return PersonalAccessTokenResult<mixed>
      */
-    public function handle(User $user, string $name): PersonalAccessTokenResult
+    public function handle(User $actor, string $name): PersonalAccessTokenResult
     {
-        return $user->createToken($name, [ApiScope::Api->value, ApiScope::McpUse->value]);
+        return $actor->createToken($name, [ApiScope::Api->value, ApiScope::McpUse->value]);
     }
 }

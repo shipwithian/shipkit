@@ -6,8 +6,8 @@ use App\Models\User;
 
 class UpdatePasswordAction
 {
-    public function handle(User $user, string $password): void
+    public function handle(User $actor, string $password): void
     {
-        $user->update(['password' => $password]);
+        $actor->update(['password' => $password]);
     }
 }

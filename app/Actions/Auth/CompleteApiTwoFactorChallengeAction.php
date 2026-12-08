@@ -3,6 +3,7 @@
 namespace App\Actions\Auth;
 
 use App\Models\User;
+use App\Services\Auth\ApiTwoFactorChallengeCache;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
@@ -15,7 +16,7 @@ class CompleteApiTwoFactorChallengeAction
 {
     public function __construct(
         private readonly CreateApiTokenAction $createApiToken,
-        private readonly CreateApiTwoFactorChallengeAction $createApiTwoFactorChallenge,
+        private readonly ApiTwoFactorChallengeCache $challengeCache,
     ) {}
 
     /**
@@ -26,10 +27,10 @@ class CompleteApiTwoFactorChallengeAction
         ?string $code,
         ?string $recoveryCode,
     ): PersonalAccessTokenResult {
-        return Cache::lock($this->createApiTwoFactorChallenge->cacheKey($challengeToken), 10)
+        return Cache::lock($this->challengeCache->key($challengeToken), 10)
             ->block(3, function () use ($challengeToken, $code, $recoveryCode): PersonalAccessTokenResult {
                 $challenge = Cache::get(
-                    $this->createApiTwoFactorChallenge->cacheKey($challengeToken),
+                    $this->challengeCache->key($challengeToken),
                 );
 
                 if (! is_array($challenge)) {
@@ -67,7 +68,7 @@ class CompleteApiTwoFactorChallengeAction
                     $user->replaceRecoveryCode($recoveryCode);
                 }
 
-                Cache::forget($this->createApiTwoFactorChallenge->cacheKey($challengeToken));
+                Cache::forget($this->challengeCache->key($challengeToken));
                 ValidTwoFactorAuthenticationCodeProvided::dispatch($user);
 
                 return $this->createApiToken->handle(
