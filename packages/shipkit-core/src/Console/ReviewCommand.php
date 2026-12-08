@@ -137,12 +137,12 @@ class ReviewCommand extends Command
             throw new RuntimeException("The range takes the form <from>..<to>, such as 1a2b3c4..5d6e7f8; got \"{$range}\".");
         }
 
+        $to = $ends[1] === '' ? 'HEAD' : $ends[1];
         $base = trim($this->git('rev-parse --verify '.escapeshellarg($ends[0].'^{commit}'), "finding {$ends[0]}"));
-        $end = trim($this->git('rev-parse --verify '.escapeshellarg(($ends[1] === '' ? 'HEAD' : $ends[1]).'^{commit}'), 'finding '.($ends[1] === '' ? 'HEAD' : $ends[1])));
+        $end = trim($this->git('rev-parse --verify '.escapeshellarg($to.'^{commit}'), "finding {$to}"));
 
+        // Run directly, not through git(): a failed exit is the answer here, not an error.
         if (Process::run("git merge-base --is-ancestor {$base} {$end}")->failed()) {
-            $to = $ends[1] === '' ? 'HEAD' : $ends[1];
-
             throw new RuntimeException("{$ends[0]} is not an ancestor of {$to}, so the diff would run backwards and show {$to}'s own work as removed. Rebase onto {$ends[0]} first, or review from their merge base: git merge-base {$ends[0]} {$to}.");
         }
 

@@ -84,20 +84,46 @@ it('checks, pushes, then reviews what it pushed', function () {
 it('runs the checks without the variables the app loaded from .env, as a terminal would', function () {
     $environment = sys_get_temp_dir().'/shipkit-ship-env-'.uniqid();
     mkdir($environment);
-    file_put_contents("{$environment}/.env", "APP_ENV=local\nSESSION_DRIVER=database\n");
+    file_put_contents("{$environment}/.env", "SHIPKIT_APP_STAGE=local\nSHIPKIT_SESSION_STORE=database\n");
     app()->useEnvironmentPath($environment);
+    // Laravel writes what it loads from .env into the real environment too.
+    putenv('SHIPKIT_APP_STAGE=local');
+    putenv('SHIPKIT_SESSION_STORE=database');
     fakeShip();
 
     try {
         $this->artisan('shipkit:ship')->assertSuccessful();
     } finally {
+        putenv('SHIPKIT_APP_STAGE');
+        putenv('SHIPKIT_SESSION_STORE');
         unlink("{$environment}/.env");
         rmdir($environment);
     }
 
     Process::assertRan(fn ($process) => $process->command === 'composer ci:check'
-        && ($process->environment['APP_ENV'] ?? null) === false
-        && ($process->environment['SESSION_DRIVER'] ?? null) === false);
+        && ($process->environment['SHIPKIT_APP_STAGE'] ?? null) === false
+        && ($process->environment['SHIPKIT_SESSION_STORE'] ?? null) === false);
+});
+
+it('keeps a variable the shell set even when .env defines it too', function () {
+    $environment = sys_get_temp_dir().'/shipkit-ship-env-'.uniqid();
+    mkdir($environment);
+    file_put_contents("{$environment}/.env", "SHIPKIT_FROM_DOTENV=1\nSHIPKIT_FROM_SHELL=dotenv\n");
+    app()->useEnvironmentPath($environment);
+    putenv('SHIPKIT_FROM_SHELL=shell');
+    fakeShip();
+
+    try {
+        $this->artisan('shipkit:ship')->assertSuccessful();
+    } finally {
+        putenv('SHIPKIT_FROM_SHELL');
+        unlink("{$environment}/.env");
+        rmdir($environment);
+    }
+
+    Process::assertRan(fn ($process) => $process->command === 'composer ci:check'
+        && ($process->environment['SHIPKIT_FROM_DOTENV'] ?? null) === false
+        && ! array_key_exists('SHIPKIT_FROM_SHELL', $process->environment));
 });
 
 it('refuses a detached HEAD or uncommitted changes', function (Closure $overrides, string $message) {
