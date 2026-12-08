@@ -91,6 +91,20 @@ describe('roles', function () {
                 ->where('roles', fn ($roles) => collect($roles)->pluck('name')->all() === ['barista'])
                 ->where('filters', ['search' => 'BARI']));
     });
+
+    it('lists the roles 25 to a page, keeping the search on the page links', function () {
+        foreach (range(1, 30) as $number) {
+            Role::create(['name' => sprintf('barista %02d', $number), 'guard_name' => 'web']);
+        }
+
+        $this->actingAs(userWithPermissions(['manage roles resource']))
+            ->get(route('roles.index', ['search' => 'barista', 'page' => 2]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('roles', 5)
+                ->where('pagination.current_page', 2)
+                ->where('pagination.total', 30)
+                ->where('pagination.previous_page_url', fn (string $url) => str_contains($url, 'search=barista')));
+    });
 });
 
 describe('permissions', function () {
@@ -103,5 +117,19 @@ describe('permissions', function () {
             ->assertInertia(fn (Assert $page) => $page
                 ->where('permissions', fn ($permissions) => collect($permissions)->pluck('name')->all() === ['edit menu'])
                 ->where('filters', ['search' => 'menu']));
+    });
+
+    it('lists the permissions 25 to a page, keeping the search on the page links', function () {
+        foreach (range(1, 30) as $number) {
+            Permission::create(['name' => sprintf('edit menu %02d', $number), 'guard_name' => 'web']);
+        }
+
+        $this->actingAs(userWithPermissions(['manage permissions resource']))
+            ->get(route('permissions.index', ['search' => 'edit menu', 'page' => 2]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('permissions', 5)
+                ->where('pagination.current_page', 2)
+                ->where('pagination.total', 30)
+                ->where('pagination.previous_page_url', fn (string $url) => str_contains($url, 'search=edit')));
     });
 });

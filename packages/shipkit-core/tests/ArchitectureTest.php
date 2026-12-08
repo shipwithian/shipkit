@@ -151,6 +151,12 @@ it('gives every Action and Query one public handle method that names the acting 
     expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
 });
 
+it('paginates the main list of every index page', function () {
+    $violations = ProjectLayout::current()->unpaginatedIndexViolations();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
 it('never lists secrets in resources or Inertia props', function () {
     $layout = ProjectLayout::current();
     $violations = [];

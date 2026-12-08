@@ -41,6 +41,9 @@ return [
     | audience_exceptions: route paths or page folders that are a resource rather than an audience,
     | keyed by path, with the reason, such as 'staff' in an HR app whose staff members are the records.
     |
+    | unpaginated_index_pages: controllers whose index() may list every row, keyed by path, with the
+    | reason, such as a list a fixed enum bounds.
+    |
     | delivery_side_effects: controllers and MCP tools allowed to write or cause a side effect without
     | an Action, keyed by path, with the reason, such as a health check that dispatches its own event.
     |
@@ -159,6 +162,7 @@ return [
         'audience_words' => [],
         'audience_exceptions' => [],
         'raw_element_exceptions' => [],
+        'unpaginated_index_pages' => [],
         'delivery_side_effects' => [],
     ],
 

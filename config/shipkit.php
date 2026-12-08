@@ -130,6 +130,7 @@ return [
         'audience_words' => [],
         'audience_exceptions' => [],
         'raw_element_exceptions' => [],
+        'unpaginated_index_pages' => [],
         'delivery_side_effects' => [
             'app/Http/Controllers/Api/HealthCheckController.php' => 'dispatches DiagnosingHealth so the health check reports listeners, and changes no data',
         ],

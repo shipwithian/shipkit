@@ -38,6 +38,10 @@ Move a helper other classes call onto the model (a scope or a small static) or i
 
 The ambient-state check now scans these folders too. Pass the acting user in: as a parameter, or as a job's or event's property set where the request is still in hand.
 
+### An index page loads every row
+
+Return `->paginate(25)->withQueryString()` from the page's list Query, add a `Pagination` prop beside the list, and render `ListPagination` under it, as `users/index` does. Options for a filter or a dropdown come from their own Query and may stay a collection. A list that is bounded by design goes in `shipkit.architecture.unpaginated_index_pages` with the reason.
+
 ### A Query writes
 
 `ArchitectureTest` reports a write, `dispatch(`, or `Cache::put(` in `app/Queries`. Move it into an Action; a read that caches its result belongs in an Action or a service, not a Query.

@@ -5,6 +5,7 @@ namespace ShipKit\Core\Architecture;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
@@ -400,6 +401,58 @@ class ProjectLayout
                     && $user[1] !== 'actor') {
                     $violations[] = "{$relative}: handle(User \${$user[1]}) (name the acting user \$actor, the controller's \$request->user())";
                 }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Controller `index()` actions that render an Inertia page from Query objects none of which
+     * returns a paginator, so the list loads every row. A page may use other Queries too, such as
+     * the options of a filter, as long as its main list paginates. Controllers in
+     * `shipkit.architecture.unpaginated_index_pages` are skipped.
+     *
+     * @return list<string>
+     */
+    public function unpaginatedIndexViolations(): array
+    {
+        /** @var array<string, string> $exceptions */
+        $exceptions = (array) $this->config('architecture.unpaginated_index_pages', []);
+        $violations = [];
+
+        foreach ($this->phpFiles('app/Http/Controllers') as $path) {
+            $relative = $this->relativePath($path);
+            $source = $this->withoutComments((string) file_get_contents($path));
+
+            if (array_key_exists($relative, $exceptions)
+                || ! preg_match('/function\s+index\s*\((.*?)\)\s*:[^{]*\{(.*?)(?=\n    (?:public|protected|private)\s+function|\n}\s*$)/s', $source, $index)
+                || ! str_contains($index[2], 'Inertia::render(')) {
+                continue;
+            }
+
+            preg_match_all('/\b(\w+Query)\s+\$\w+/', $index[1], $queries);
+
+            if ($queries[1] === []) {
+                continue;
+            }
+
+            preg_match_all('/^use\s+([\w\\\\]+)\s*;/m', $source, $imports);
+            $paginates = false;
+
+            foreach ($queries[1] as $query) {
+                $class = collect($imports[1])->first(fn (string $import): bool => class_basename($import) === $query);
+                $file = $class === null ? null : $this->path('app/'.str_replace('\\', '/', Str::after($class, $this->appNamespace())).'.php');
+
+                if ($file !== null && is_file($file)
+                    && preg_match('/function\s+handle\s*\([^)]*\)\s*:\s*\??([\w\\\\|]+)/', (string) file_get_contents($file), $returns)
+                    && preg_match('/\b(?:LengthAwarePaginator|Paginator|CursorPaginator)\b/', $returns[1])) {
+                    $paginates = true;
+                }
+            }
+
+            if (! $paginates) {
+                $violations[] = "{$relative}: index() lists ".implode(', ', $queries[1]).' without a paginator (return ->paginate(25)->withQueryString() from the list Query, as UserRoleListQuery does)';
             }
         }
 

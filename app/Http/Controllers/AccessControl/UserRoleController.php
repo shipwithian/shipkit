@@ -13,7 +13,7 @@ use App\Http\Requests\AccessControl\UpdateUserRolesRequest;
 use App\Http\Requests\AccessControl\UserListRequest;
 use App\Models\Role;
 use App\Models\User;
-use App\Queries\AccessControl\RoleListQuery;
+use App\Queries\AccessControl\AssignableRoleListQuery;
 use App\Queries\AccessControl\UserRoleListQuery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -22,7 +22,7 @@ use Inertia\Response;
 
 class UserRoleController extends Controller
 {
-    public function index(UserListRequest $request, UserRoleListQuery $userRoleList, RoleListQuery $roleList): Response
+    public function index(UserListRequest $request, UserRoleListQuery $userRoleList, AssignableRoleListQuery $assignableRoleList): Response
     {
         Gate::authorize('assignToUsers', Role::class);
 
@@ -31,7 +31,7 @@ class UserRoleController extends Controller
         return Inertia::render('users/index', new UserRoleIndexProps(
             users: array_values(array_map(UserRoleListItem::from(...), $users->items())),
             pagination: Pagination::from($users),
-            roles: array_values(array_map(AssignableRole::from(...), $roleList->handle()->all())),
+            roles: array_values(array_map(AssignableRole::from(...), $assignableRoleList->handle()->all())),
             filters: new UserListFilters(search: $request->search(), role: $request->roleId()),
         ));
     }

@@ -95,3 +95,17 @@ it('refuses ambient request state in services, jobs, listeners, notifications, c
     expect(conventionsLayout(["{$folder}/{$class}.php" => classWithBody($namespace, $class, 'return auth()->user();')])->ambientStateViolations())
         ->toHaveCount(1);
 })->with(['app/Services', 'app/Jobs', 'app/Listeners', 'app/Notifications', 'app/Console/Commands', 'app/Mcp/Support']);
+
+it('refuses an index page whose list loads every row', function (string $returns, int $violations, array $architecture) {
+    $controller = "<?php\n\nnamespace App\\Http\\Controllers\\Orders;\n\nuse App\\Queries\\Orders\\OrderListQuery;\nuse App\\Queries\\Orders\\OrderStatusListQuery;\n\nclass OrderController\n{\n    public function index(ListRequest \$request, OrderListQuery \$orderList, OrderStatusListQuery \$statusList): Response\n    {\n        return Inertia::render('orders/index', []);\n    }\n\n    public function store(): void {}\n}\n";
+
+    expect(conventionsLayout([
+        'app/Http/Controllers/Orders/OrderController.php' => $controller,
+        'app/Queries/Orders/OrderListQuery.php' => classWithBody('App\\Queries\\Orders', 'OrderListQuery', 'return Order::query()->get();', "public function handle(?string \$search = null): {$returns}"),
+        'app/Queries/Orders/OrderStatusListQuery.php' => classWithBody('App\\Queries\\Orders', 'OrderStatusListQuery', 'return Status::query()->get();', 'public function handle(): Collection'),
+    ], $architecture)->unpaginatedIndexViolations())->toHaveCount($violations);
+})->with([
+    'a paginated list beside a collection of filter options' => ['LengthAwarePaginator', 0, []],
+    'every row' => ['Collection', 1, []],
+    'every row, listed with its reason' => ['Collection', 0, ['unpaginated_index_pages' => ['app/Http/Controllers/Orders/OrderController.php' => 'a fixed enum bounds the list']]],
+]);

@@ -86,6 +86,7 @@ export type PermissionIndexAbilities = {
 };
 export type PermissionIndexProps = {
     readonly permissions: PermissionListItem[];
+    readonly pagination: Pagination;
     readonly can: PermissionIndexAbilities;
     readonly filters: SearchFilters;
 };
@@ -126,6 +127,7 @@ export type RoleIndexAbilities = {
 };
 export type RoleIndexProps = {
     readonly roles: RoleListItem[];
+    readonly pagination: Pagination;
     readonly can: RoleIndexAbilities;
     readonly filters: SearchFilters;
 };
