@@ -30,6 +30,7 @@ function fakeShip(array $overrides = []): void
         "git rev-list --count 'origin/main..HEAD'" => Process::result("2\n"),
         "git log --reverse --format=%at 'origin/main..HEAD'" => Process::result((now()->getTimestamp() - 2 * 3600)."\n".(now()->getTimestamp() - 600)."\n"),
         "git diff --numstat 'origin/main..HEAD'" => Process::result("12\t3\tapp/Models/Order.php\n40\t0\ttests/Feature/Orders/OrderTotalTest.php\n"),
+        "git diff --name-only --diff-filter=AM 'origin/main..HEAD' -- database/migrations" => Process::result(),
         'composer ci:check' => Process::result('All checks passed.'),
         "git show 'origin/main:.ai/rules/enforcement.md'" => Process::result("| Rule | Check |\n| --- | --- |\n| Layers stay apart | `ArchitectureTest` |\n"),
         "git ls-tree -r --name-only 'origin/main'" => Process::result("tests/ArchitectureTest.php\napp/Models/Order.php\n"),
@@ -192,6 +193,34 @@ it('warns about a big batch, but still ships it', function () {
 
     Process::assertRan("git push --quiet origin 'HEAD:main'");
 });
+
+it('warns about a migration that drops or renames, but still ships it', function (string $up, bool $warns) {
+    $migration = 'database/migrations/2026_12_08_000000_change_orders_table.php';
+    $source = "<?php\n\nreturn new class extends Migration\n{\n    public function up(): void\n    {\n        {$up}\n    }\n\n    public function down(): void\n    {\n        Schema::dropIfExists('orders');\n    }\n};\n";
+
+    fakeShip([
+        "git diff --name-only --diff-filter=AM 'origin/main..HEAD' -- database/migrations" => Process::result("{$migration}\n"),
+        "git show 'HEAD:{$migration}'" => Process::result($source),
+    ]);
+
+    $command = $this->artisan('shipkit:ship');
+
+    if ($warns) {
+        $command->expectsOutputToContain($migration);
+    } else {
+        $command->doesntExpectOutputToContain('expand, then contract');
+    }
+
+    $command->assertSuccessful()->run();
+
+    Process::assertRan("git push --quiet origin 'HEAD:main'");
+})->with([
+    'dropping a column' => ["Schema::table('orders', fn (Blueprint \$table) => \$table->dropColumn('total'));", true],
+    'renaming a column' => ["Schema::table('orders', fn (Blueprint \$table) => \$table->renameColumn('total', 'amount'));", true],
+    'changing a column' => ["Schema::table('orders', fn (Blueprint \$table) => \$table->string('note')->nullable()->change());", true],
+    'dropping a table' => ["Schema::drop('legacy_orders');", true],
+    'adding a column, with a drop only in down()' => ["Schema::table('orders', fn (Blueprint \$table) => \$table->string('note')->nullable());", false],
+]);
 
 it('leaves lock files and generated code out of the batch size', function () {
     fakeShip(["git diff --numstat 'origin/main..HEAD'" => Process::result("900\t300\tcomposer.lock\n500\t0\tresources/js/routes/orders/index.ts\n10\t2\tapp/Models/Order.php\n")]);

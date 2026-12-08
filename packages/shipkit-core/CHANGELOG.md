@@ -28,6 +28,7 @@ A major release: ShipKit moves from pull requests to trunk-based development. Ev
     - The template's issue tracker lists the `review` label and lets agents close the `review` issues they fix.
     - The architecture guideline's "When a decision needs a person" lists the folders and primitives that need no approval, and gives an unattended run a default for every other question: comment it on the ticket, label it `ready-for-human`, move on. `to-tickets` and `review-diff` follow it.
     - The template's `AgentToolingTest` fails on guidance that still describes pull requests, merge requests, or CODEOWNERS.
+    - The `migrations` rule adds "expand, then contract": a migration works with the code still running, and a column is dropped or renamed only after the code stopped using it. `shipkit:ship` warns when it ships a migration whose `up()` drops, renames, or changes a column or table.
 
 ## 6.0.1 (2026-11-24)
 

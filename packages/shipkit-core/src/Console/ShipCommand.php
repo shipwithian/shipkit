@@ -7,6 +7,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Str;
 use RuntimeException;
 use ShipKit\Core\Console\Concerns\ReadsStringOptions;
 use ShipKit\Core\Console\Concerns\RunsGit;
@@ -43,6 +44,8 @@ class ShipCommand extends Command
      */
     public const int CHECK_TIMEOUT = 3600;
 
+    private const string DESTRUCTIVE_SCHEMA_CHANGE = '/->(?:dropColumn|renameColumn|dropSoftDeletes\\w*|dropTimestamps\\w*|dropMorphs|change)\\(|Schema::(?:drop|dropIfExists|rename)\\(/';
+
     public function handle(): int
     {
         $trunk = (string) config('shipkit.workflow.trunk', 'main');
@@ -66,6 +69,7 @@ class ShipCommand extends Command
 
             $this->warnAboutBatchSize($trunk);
             $this->warnAboutAge($trunk);
+            $this->warnAboutDestructiveMigrations($trunk);
             $this->check($trunk);
 
             $base = trim($this->git('rev-parse '.escapeshellarg("origin/{$trunk}"), "reading origin/{$trunk}"));
@@ -194,6 +198,36 @@ class ShipCommand extends Command
 
         if ($limit > 0 && $lines > $limit) {
             $this->components->warn("This batch changes {$lines} lines, more than shipkit.ship.batch_lines ({$limit}). Big batches are where integration goes wrong: next time, ship each working step on its own.");
+        }
+    }
+
+    /**
+     * Warn about a migration whose up() drops, renames, or changes a column or table. Every push
+     * deploys, so the code still running must keep working against the new schema: expand first,
+     * contract in a later increment. A warning only, since that later contraction is legitimate,
+     * and a git failure skips it.
+     */
+    private function warnAboutDestructiveMigrations(string $trunk): void
+    {
+        $changed = Process::run('git diff --name-only --diff-filter=AM '.escapeshellarg("origin/{$trunk}..HEAD").' -- database/migrations');
+
+        if ($changed->failed()) {
+            return;
+        }
+
+        $destructive = [];
+
+        foreach (array_filter(explode("\n", trim($changed->output()))) as $path) {
+            $source = Process::run('git show '.escapeshellarg("HEAD:{$path}"));
+            $up = Str::of($source->output())->after('function up(')->before('function down(')->toString();
+
+            if ($source->successful() && str_contains($source->output(), 'function up(') && preg_match(self::DESTRUCTIVE_SCHEMA_CHANGE, $up) === 1) {
+                $destructive[] = $path;
+            }
+        }
+
+        if ($destructive !== []) {
+            $this->components->warn('These migrations drop, rename, or change a column or table: '.implode(', ', $destructive).'. Every push deploys, so expand, then contract: the code still running must work with the new schema, and a column is dropped only in an increment after the code stopped using it (the migrations rule).');
         }
     }
 

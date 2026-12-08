@@ -15,7 +15,7 @@ Reference the ticket in the commit message ("Refs #41", or "Closes #41" on its l
 
 ## Keep the trunk deployable
 
-Every push can deploy, so an increment is complete in itself: its migrations, code, tests, and frontend together. Work that is not ready for users ships switched off, behind a flag in `app/Flags` (`vendor/shipwithian/shipkit-core/resources/rules/flags.md`), rather than waiting on a branch. Never force-push the trunk or rewrite its history. A test that `.ai/rules/enforcement.md` pairs with a rule is never deleted, thinned, or skipped quietly: `php artisan shipkit:checks` refuses that, before the push and again in CI, unless a commit carries a `Weakens-check: <TestName> <reason>` trailer naming that test. It counts tests and skip markers, so an emptied test body still relies on the review.
+Every push can deploy, so an increment is complete in itself: its migrations, code, tests, and frontend together. Its migrations expand before they contract, so the code still running keeps working against the new schema (the `migrations` rule). Work that is not ready for users ships switched off, behind a flag in `app/Flags` (`vendor/shipwithian/shipkit-core/resources/rules/flags.md`), rather than waiting on a branch. Never force-push the trunk or rewrite its history. A test that `.ai/rules/enforcement.md` pairs with a rule is never deleted, thinned, or skipped quietly: `php artisan shipkit:checks` refuses that, before the push and again in CI, unless a commit carries a `Weakens-check: <TestName> <reason>` trailer naming that test. It counts tests and skip markers, so an emptied test body still relies on the review.
 
 ## When the trunk breaks
 
