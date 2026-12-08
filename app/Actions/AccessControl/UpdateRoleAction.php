@@ -2,13 +2,13 @@
 
 namespace App\Actions\AccessControl;
 
-use App\Exceptions\ProtectedRecordCannotBeChanged;
+use App\Exceptions\ProtectedRoleCannotBeRenamed;
 use App\Models\Role;
 
 class UpdateRoleAction
 {
     /**
-     * @throws ProtectedRecordCannotBeChanged
+     * @throws ProtectedRoleCannotBeRenamed
      */
     public function handle(Role $role, string $name): Role
     {

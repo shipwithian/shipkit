@@ -13,7 +13,7 @@ Writes are Actions in `app/Actions/{Feature}`, reads are Queries in `app/Queries
 
 ## Raise broken business rules as named domain exceptions
 
-Every invariant failure throws a named exception extending `ShipKit\Core\Exceptions\DomainException` that returns the `field()` it is reported against. `bootstrap/app.php` renders it as a validation error. Do not throw `ValidationException` from an Action, Query, or model.
+Every invariant failure throws a named exception extending `ShipKit\Core\Exceptions\DomainException` that returns the `field()` it is reported against. `bootstrap/app.php` renders it as a validation error. Each broken rule is its own class, named for the rule (`ProtectedRoleCannotBeRenamed`, `RoleIsInUse`), with no static constructors that share one class across rules; `ArchitectureTest` enforces it. Do not throw `ValidationException` from an Action, Query, or model.
 
 ## Guard a model's own state on the model
 

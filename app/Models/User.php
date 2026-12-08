@@ -4,7 +4,7 @@ namespace App\Models;
 
 use App\Exceptions\LastSuperAdminCannotBeRemoved;
 use App\Exceptions\ProtectedAccountCannotBeDeleted;
-use App\Exceptions\ProtectedRecordCannotBeChanged;
+use App\Exceptions\ProtectionMarkerCannotBeChanged;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -110,12 +110,12 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable,
     }
 
     /**
-     * @throws ProtectedRecordCannotBeChanged
+     * @throws ProtectionMarkerCannotBeChanged
      */
     public function ensureProtectionIsUnchanged(): void
     {
         if ($this->isDirty('is_protected')) {
-            throw ProtectedRecordCannotBeChanged::protectionMarker();
+            throw new ProtectionMarkerCannotBeChanged;
         }
     }
 

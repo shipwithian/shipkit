@@ -121,3 +121,11 @@ it('refuses a model without a factory', function (array $files, int $violations,
     'a pivot' => [['app/Models/OrderItem.php' => "<?php\n\nnamespace App\\Models;\n\nclass OrderItem extends Pivot {}\n"], 0, []],
     'a model listed with its reason' => [['app/Models/Order.php' => "<?php\n\nnamespace App\\Models;\n\nclass Order extends Model {}\n"], 0, ['models_without_factories' => ['app/Models/Order.php' => 'a package creates it']]],
 ]);
+
+it('refuses an exception that names several broken rules', function (string $body, int $violations) {
+    expect(conventionsLayout(['app/Exceptions/OrderCannotBeChanged.php' => "<?php\n\nnamespace App\\Exceptions;\n\nclass OrderCannotBeChanged extends DomainException\n{\n{$body}\n}\n"])->exceptionShapeViolations())
+        ->toHaveCount($violations);
+})->with([
+    'one rule' => ["    public function __construct()\n    {\n        parent::__construct('A shipped order cannot be changed.');\n    }", 0],
+    'named constructors' => ["    public static function shipped(): self { return new self('shipped'); }\n    public static function refunded(): self { return new self('refunded'); }", 2],
+]);

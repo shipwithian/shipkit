@@ -497,6 +497,28 @@ class ProjectLayout
     }
 
     /**
+     * Exceptions that name more than one broken rule through static constructors. Each broken
+     * rule is its own class in `app/Exceptions`, named for the rule, so a test, a log, or an AI
+     * client can tell which rule failed.
+     *
+     * @return list<string>
+     */
+    public function exceptionShapeViolations(): array
+    {
+        $violations = [];
+
+        foreach ($this->phpFiles('app/Exceptions') as $path) {
+            if (preg_match_all('/\bpublic\s+static\s+function\s+(\w+)\s*\(/', $this->withoutComments((string) file_get_contents($path)), $methods)) {
+                foreach ($methods[1] as $method) {
+                    $violations[] = "{$this->relativePath($path)}: static {$method}() (give each broken rule its own exception class, named for the rule)";
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
      * A project file's path relative to the project root.
      */
     private function relativePath(string $path): string

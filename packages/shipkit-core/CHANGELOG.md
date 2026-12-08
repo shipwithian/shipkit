@@ -11,6 +11,7 @@ A minor release that tightens guards: each new check keeps one example of a patt
 - **No ambient state anywhere in the domain:** the `auth()`, `request()`, and `session()` ban, and the Pennant default-scope ban, now also cover `app/Services`, `app/Jobs`, `app/Listeners`, `app/Notifications`, `app/Console`, and `app/Mcp/Support`.
 - **Index pages paginate:** `ArchitectureTest` fails on a controller `index()` that renders a page from Queries none of which returns a paginator. A deliberate exception goes in `shipkit.architecture.unpaginated_index_pages`.
 - **Every model has a factory:** `ArchitectureTest` fails on a model in `app/Models`, other than a pivot, without `HasFactory` and `database/factories/{Model}Factory.php`. A model a package creates goes in `shipkit.architecture.models_without_factories`.
+- **One exception class per broken rule:** `ArchitectureTest` fails on a `public static function` in `app/Exceptions`, so a test, a log, or an AI client can tell which rule failed from the class alone.
 - **Queries only read:** `ArchitectureTest` fails on a Query that writes a model, dispatches a job or event, notifies, or writes the cache.
 
 ## Unreleased: 7.0

@@ -163,6 +163,12 @@ it('gives every model a factory', function () {
     expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
 });
 
+it('gives each broken rule its own exception class', function () {
+    $violations = ProjectLayout::current()->exceptionShapeViolations();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
 it('never lists secrets in resources or Inertia props', function () {
     $layout = ProjectLayout::current();
     $violations = [];

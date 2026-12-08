@@ -2,13 +2,13 @@
 
 namespace App\Actions\AccessControl;
 
-use App\Exceptions\ProtectedRecordCannotBeChanged;
+use App\Exceptions\ProtectedPermissionCannotBeRenamed;
 use App\Models\Permission;
 
 class UpdatePermissionAction
 {
     /**
-     * @throws ProtectedRecordCannotBeChanged
+     * @throws ProtectedPermissionCannotBeRenamed
      */
     public function handle(Permission $permission, string $name): Permission
     {
