@@ -176,10 +176,10 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 
 === pint/core rules ===
 
-# Laravel Pint Code Formatter
+# Formatting
 
-- If you have modified any PHP files, you must run `vendor/bin/pint --dirty --format agent` before finalizing changes to ensure your code matches the project's expected style.
-- Do not run `vendor/bin/pint --test --format agent`, simply run `vendor/bin/pint --format agent` to fix any formatting issues.
+- Format with `composer fix` after changing code. It runs Rector, Pint, and the frontend formatter and linter, the same tools `composer ci:check` checks, so a green `composer fix` leaves nothing for `ci:check` to reject on style.
+- Run it on the whole project rather than Pint alone: `ci:check` fails on Rector and frontend findings that Pint does not fix.
 
 === pest/core rules ===
 
@@ -195,7 +195,7 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 - Run the narrowest set of tests that covers the change. Pass a file path or `--filter=testName` to `php artisan test --compact`.
 - Rerun a test after each change to it.
 - Run `vendor/bin/pest` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
-- After the feature tests pass, ask the user to run the complete suite with `php artisan test --compact`.
+- Before handing work back, run `composer ci:check` yourself: it runs the complete suite with every other check. Never ask the user to run the suite.
 
 === inertia-react/core rules ===
 
@@ -297,30 +297,28 @@ Before handing work back, run `composer ci:check`, which runs every check includ
 ShipKit's path rules ship with `shipkit-core` in `vendor/shipwithian/shipkit-core/resources/rules/`, mapped by `.ai/rules/index.md` next to the project's own feature rules; when you search the rules for a keyword, search that folder as well as `.ai/rules`. Its workflow skills ship in `vendor/shipwithian/shipkit-core/resources/boost/skills/` and the project's own in `.ai/skills/`; `php artisan boost:update` syncs both to every agent. Never edit `shipkit-core`'s guidance in `vendor/`, where `composer update` overwrites it: propose the change to ShipKit, override a guideline at `.ai/guidelines/shipwithian/shipkit-core/{name}.md`, which Boost uses in its place, or add a project rule in `.ai/rules/`. Reach for the skills by situation:
 
 - **New area of the app with its own vocabulary:** `new-feature`, which runs `php artisan make:feature {Name}`.
-- **Feature work:** `to-spec` → `to-tickets` → `implement`, tracked in GitHub Issues as described in `.ai/issue-tracker.md`. `review-diff` reviews a branch against these rules and its own checklist.
+- **Feature work:** `to-spec` → `to-tickets` → `implement`, tracked in GitHub Issues as described in `.ai/issue-tracker.md`. `review-diff` reviews a range of commits against these rules and its own checklist; `shipkit:ship` runs it after every push.
 - **A bug or regression:** `diagnosing-bugs`.
 - **Proving behaviour in the running app:** `verify-app`.
 - **Shaping a feature's language:** `domain-modeling`, or `grilling`, which records terms and invariants through it as they settle.
 - **Moving to a newer ShipKit release:** `upgrade`, which runs `php artisan shipkit:upgrade`.
 - **After a session, or when the same correction repeats:** `retro` and `correct`. `.ai/rules/enforcement.md` pairs every rule with the check that enforces it; prefer adding a check over adding a rule.
 
-### Branches
+### The trunk
 
-Run `php artisan config:show shipkit.workflow.integration_branch` to find the integration branch, `staging` unless the project works on `main` alone. Start every branch from it and open every pull request against it. Never open a pull request into `main`, except the release from the integration branch or a `hotfix/*` branch the maintainer agreed to, and never merge either: merging into `main` deploys. Stacks, retargeting, the release, and hotfixes: `vendor/shipwithian/shipkit-core/resources/rules/branches.md`.
+Every change is pushed to the trunk, `main` unless `php artisan config:show shipkit.workflow.trunk` says otherwise. There are no pull requests. Commit small working increments on the trunk, or on a local branch that lives a few hours, each with its test, and ship each one with `php artisan shipkit:ship`: it rebases, runs `composer ci:check`, pushes only when every check is green, then reviews what it pushed. CI on the trunk deploys. Unfinished work ships switched off, a broken trunk is reverted before anything else, and open `review` issues are fixed before new work. Details: `vendor/shipwithian/shipkit-core/resources/rules/branches.md`.
 
-### What agents may merge
+### What agents may push
 
-Agents may merge project-owned feature code into the integration branch alone, on the handoff evidence and merge rule in the `implement` skill: a regression test shown failing without the change for every invariant change and bug fix, a green `composer ci:check`, and a `review-diff` verdict of "Agent may merge" from a session that did not write the code, which `php artisan shipkit:review` produces and records on the pull request as the `shipkit/review` status.
+Agents push through `php artisan shipkit:ship` alone, on the handoff evidence in the `implement` skill: a regression test shown failing without the change for every invariant change and bug fix, and a green `composer ci:check`, which `shipkit:ship` runs again before it pushes. Never weaken, skip, or work around a check to get a change pushed; a change to a check, a test listed in `.ai/rules/enforcement.md`, or agent guidance says why in its commit message. Deleting a listed test, removing or commenting out tests in it, or skipping them needs a `Weakens-check: <TestName> <reason>` trailer naming each test: `shipkit:checks` refuses it otherwise, both in `shipkit:ship` and in CI.
 
-A change to the checks themselves needs the maintainer. The repository's CODEOWNERS file lists those paths, and branch protection requires the maintainer's review on them. Without a CODEOWNERS file, these are maintainer-owned:
+### What the review is for
 
-- the `shipkit-core` version, and `config/shipkit.php`, where check exceptions are recorded;
-- agent guidance (`.ai/`, `boost.json`, and the `CLAUDE.md` and `AGENTS.md` compiled from them);
-- CI workflows, and the configuration of every check (PHPUnit, PHPStan, Rector, Pint, TypeScript, Vite, and the Composer and npm scripts);
-- the guarded models of protected records, and the tests that enforce a rule in `.ai/rules/enforcement.md`;
-- every pull request into `main` when the integration branch is another branch: the release and hotfixes.
+`shipkit:ship` reviews each push with `review-diff` in a fresh session that did not write the code. The review is feedback, not a gate: the tests prove correctness, and the review never holds up integration. It keeps the code consistent with the rules and vocabulary, checks that the change does what its ticket says, flags a weakened or removed check, test, or guidance as `fix-first`, and passes on what the next person to touch the code should know. Its findings arrive as one GitHub issue labelled `review`, fixed in the next increment.
 
-Never weaken, skip, or work around a check to get a change merged.
+### When a decision needs a person
+
+Some choices are already made, so they need no one's approval: Laravel's standard folders under `app/` for services, events, listeners, jobs, notifications, and console commands, created when first needed and shadcn/ui primitives added with `npx shadcn@latest add {name}`. Any other decision that is the user's, such as a new dependency, an unclear ticket, or approving a ticket breakdown, is asked of the user when one is present. In an unattended run, write the question as a comment on the ticket, relabel it `ready-for-human`, and move on to the next `ready-for-agent` ticket.
 
 === shipwithian/shipkit-core/subagents rules ===
 

@@ -298,7 +298,100 @@ class ProjectLayout
             return is_subclass_of($class, Model::class);
         }
 
-        return (bool) preg_match('/\bextends\s+\\\\?(?:[\w\\\\]*\\\\)?(?:Model|Pivot|MorphPivot|Authenticatable)\b/', (string) file_get_contents($path));
+        return $this->extendsAnyOf((string) file_get_contents($path), ['Model', 'Pivot', 'MorphPivot', 'Authenticatable']);
+    }
+
+    /**
+     * Whether PHP source declares a class extending one of these short class names, with or
+     * without a namespace before it.
+     *
+     * @param  list<string>  $classes
+     */
+    private function extendsAnyOf(string $source, array $classes): bool
+    {
+        return (bool) preg_match('/\bextends\s+\\\\?(?:[\w\\\\]*\\\\)?(?:'.implode('|', $classes).')\b/', $source);
+    }
+
+    /**
+     * Places where Actions, Queries, models, policies, and exceptions read the request's user or
+     * state instead of taking the acting user as a parameter: `auth()`, `Auth::user()`,
+     * `request()`, `session()`, and a Pennant check against the default scope, which is the
+     * signed-in user, instead of `Feature::for($actor)`.
+     *
+     * @return list<string>
+     */
+    public function ambientStateViolations(): array
+    {
+        $violations = [];
+        $folders = [
+            ...array_map(fn (string $feature): string => "app/Actions/{$feature}", $this->features()),
+            ...array_map(fn (string $feature): string => "app/Queries/{$feature}", $this->features()),
+            'app/Models',
+            'app/Policies',
+            'app/Exceptions',
+        ];
+
+        foreach ($folders as $folder) {
+            foreach ($this->phpFiles($folder) as $path) {
+                $source = $this->withoutComments((string) file_get_contents($path));
+
+                if (preg_match_all('/\bauth\(|\bAuth::(?:user|id|check|guest|hasUser)\b|\brequest\(|\bsession\(/', $source, $matches)) {
+                    foreach ($matches[0] as $match) {
+                        $violations[] = "{$path}: {$match} (take the acting user as a `User \$actor` parameter; the controller passes \$request->user())";
+                    }
+                }
+
+                if (preg_match_all('/\bFeature::(?!for\b|globally\b|name\b|define\b|discover\b|purge\b|flushCache\b)\w+/', $source, $matches)) {
+                    foreach ($matches[0] as $match) {
+                        $violations[] = "{$path}: {$match} (check flags for the acting user: Feature::for(\$actor)->active(...))";
+                    }
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Flags that break ShipKit's flag conventions: each class in `app/Flags` extends
+     * `ShipKit\Core\Flags\Flag`, so it starts off and switches with `shipkit:flag`; has a
+     * `#[Name]`, the key pages read it by; and is named in at least one test under `tests/`, so
+     * the work behind it is tested before it ships.
+     *
+     * @return list<string>
+     */
+    public function flagViolations(): array
+    {
+        $flags = $this->phpFiles('app/Flags');
+        $violations = array_map(
+            fn (string $path): string => substr($path, strlen($this->path()) + 1).' is a Pennant feature outside app/Flags. Move it to app/Flags as a class extending ShipKit\\Core\\Flags\\Flag',
+            $this->phpFiles('app/Features'),
+        );
+
+        if ($flags === []) {
+            return $violations;
+        }
+
+        $tests = implode("\n", array_map(fn (string $path): string => $this->withoutComments((string) file_get_contents($path)), $this->phpFiles('tests')));
+
+        foreach ($flags as $path) {
+            $relative = substr($path, strlen($this->path()) + 1);
+            $class = basename($path, '.php');
+
+            if (! $this->extendsAnyOf($this->withoutComments((string) file_get_contents($path)), ['Flag'])) {
+                $violations[] = "{$relative} must extend ShipKit\\Core\\Flags\\Flag, so it starts off and switches with php artisan shipkit:flag";
+            }
+
+            if (! preg_match('/#\[Name\(\s*[\'"][a-z0-9]+(?:-[a-z0-9]+)*[\'"]\s*\)\]/', (string) file_get_contents($path))) {
+                $violations[] = "{$relative} needs a kebab-case #[Name('...')] attribute (Laravel\\Pennant\\Attributes\\Name): pages read the flag by that name, as flags['name']";
+            }
+
+            if (! preg_match('/\b'.preg_quote($class, '/').'\b/', $tests)) {
+                $violations[] = "{$relative} is not named in any test under tests/. Test the work behind it with the flag on and off: Feature::for(\$user)->activate({$class}::class)";
+            }
+        }
+
+        return $violations;
     }
 
     /**

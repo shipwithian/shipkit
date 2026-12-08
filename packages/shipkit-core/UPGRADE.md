@@ -10,7 +10,7 @@ Every major release has a section below named for the version, and each entry in
 - **Fix:** what to change in your project.
 - **Why:** the hole the change closes, in one sentence.
 
-Add the section in the pull request that makes the change, not afterwards. A major release without one is not ready.
+Add the section in the commit that makes the change, not afterwards. A major release without one is not ready.
 
 ```md
 ## Upgrading to 2.0
@@ -21,6 +21,32 @@ Add the section in the pull request that makes the change, not afterwards. A maj
 - **Fix:** Load the model, change it, and call `save()` instead of writing through `toBase()`.
 - **Why:** A write through the base builder skipped every guard on the model.
 ```
+
+## Upgrading to 7.0
+
+7.0 changes the workflow, not the code checks: ShipKit moves from pull requests to trunk-based development. Nothing in your application code needs to change.
+
+1. **Update:** `composer require shipwithian/shipkit-core:^7.0`, then `php artisan shipkit:upgrade` to bring in the template's changes: the workflows, `config/shipkit.php`, `.env.example`, and the removal of `pr-base.yml`, `.github/CODEOWNERS`, and `tests/Feature/CodeOwnersTest.php`.
+2. **Rename the environment key:** replace `SHIPKIT_INTEGRATION_BRANCH` with `SHIPKIT_TRUNK=main` in `.env`, and in `config/shipkit.php` if you kept your own copy, rename `workflow.integration_branch` to `workflow.trunk` and add the `ship` block.
+3. **Fold `staging` into `main`:** merge or close open pull requests, merge `staging` into `main` one last time, then follow "Moving from the pull request workflow" in ShipKit's [`docs/branch-protection.md`](https://github.com/shipwithian/shipkit/blob/main/docs/branch-protection.md). It covers the rulesets, the variable, and the branch.
+4. **Gate the deploy on CI:** turn off push to deploy on the host, and store its deploy hook as the `LARAVEL_CLOUD_DEPLOY_HOOK` secret.
+5. **Set up GitHub:** `php artisan shipkit:doctor --fix` makes `main` the default branch and creates the `review` label.
+6. **Set up flags:** core now requires Laravel Pennant. Run `php artisan vendor:publish --provider="Laravel\Pennant\PennantServiceProvider"` and `php artisan migrate` for its `features` table, and add `PENNANT_STORE=array` to `phpunit.xml`. To give pages the `flags` prop, add `public array $flags` to `SharedProps`, inject `ShipKit\Core\Flags\Flags` into `HandleInertiaRequests`'s constructor, and pass `$this->flags->activeFor($request->user())`. Then add the `beforeEach` hook in `tests/Pest.php` that switches every flag on when `SHIPKIT_FLAGS=on`, and the `flags-on` job in `tests.yml`. `shipkit:upgrade` brings in the template's versions of these files.
+7. **Take the agent guidance overrides:** copy the template's `.ai/guidelines/pest/core.md` and `.ai/guidelines/pint/core.md`, then run `php artisan boost:update`. They replace Boost's advice to ask the user to run the suite and to format with Pint alone: agents run `composer ci:check` themselves and format with `composer fix`. Copy the template's `.ai/issue-tracker.md` too, which lets agents close the `review` issues they fix.
+
+From then on, ship each change with `php artisan shipkit:ship`.
+
+### `shipkit:review` reviews commits, not a pull request
+
+- **Fails:** `The "--pr" option does not exist.`, or `The "--dry-run" option does not exist.`
+- **Fix:** Run `php artisan shipkit:review` for the unpushed commits, or `php artisan shipkit:review <from>..<to>` for any range. Add `--publish` to record the status and file a `review` issue. Without `--publish` it publishes nothing, which is what `--dry-run` did.
+- **Why:** There are no pull requests to review. The review is feedback after each push, not a gate before a merge.
+
+### `shipkit.workflow.integration_branch` is gone
+
+- **Fails:** `php artisan config:show shipkit.workflow.integration_branch` reports no such key, and `shipkit:doctor` checks `main` instead of your integration branch.
+- **Fix:** Set `SHIPKIT_TRUNK` (or `shipkit.workflow.trunk`) to the branch you push to.
+- **Why:** One trunk replaces the integration branch and the release branch.
 
 ## Upgrading to 6.0
 

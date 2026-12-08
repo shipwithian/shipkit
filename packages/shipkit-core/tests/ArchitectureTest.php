@@ -87,6 +87,12 @@ it('keeps each kind of class in its standard folder', function () {
     expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
 });
 
+it('keeps every flag switchable and tested', function () {
+    $violations = ProjectLayout::current()->flagViolations();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
 it('follows the MCP tool conventions', function () {
     $violations = ProjectLayout::current()->toolConventionViolations();
 
@@ -122,25 +128,7 @@ it('lists every exposed field instead of serializing whole models', function () 
 });
 
 it('receives the acting user instead of reading ambient request state', function () {
-    $layout = ProjectLayout::current();
-    $violations = [];
-    $folders = [
-        ...array_map(fn (string $feature): string => "app/Actions/{$feature}", $layout->features()),
-        ...array_map(fn (string $feature): string => "app/Queries/{$feature}", $layout->features()),
-        'app/Models',
-        'app/Policies',
-        'app/Exceptions',
-    ];
-
-    foreach ($folders as $folder) {
-        foreach ($layout->phpFiles($folder) as $path) {
-            if (preg_match_all('/\bauth\(|\bAuth::(?:user|id|check|guest|hasUser)\b|\brequest\(|\bsession\(/', (string) file_get_contents($path), $matches)) {
-                foreach ($matches[0] as $match) {
-                    $violations[] = "{$path}: {$match} (take the acting user as a `User \$actor` parameter; the controller passes \$request->user())";
-                }
-            }
-        }
-    }
+    $violations = ProjectLayout::current()->ambientStateViolations();
 
     expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
 });

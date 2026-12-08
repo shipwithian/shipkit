@@ -7,7 +7,9 @@ use Symfony\Component\Process\ExecutableFinder;
 
 uses(TestCase::class);
 
-const REVIEWED_SHA = '4a3821c0d5e1f2a3b4c5d6e7f8091a2b3c4d5e6f';
+const REVIEW_BASE = '1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+const REVIEW_END = '4a3821c0d5e1f2a3b4c5d6e7f8091a2b3c4d5e6f';
 
 /**
  * Pretend the given programs are installed.
@@ -32,44 +34,43 @@ function programsInstalled(array $installed): void
 
 /**
  * What the reviewer session prints with --output-format json and a --json-schema.
+ *
+ * @param  list<array{severity: string, summary: string}>  $findings
  */
-function reviewerSays(string $verdict, string $report = "## Standards\n\nNo findings.\n\n## Handoff\n\nVerdict"): FakeProcessResult
+function reviewerFinds(array $findings, string $report = "## Standards\n\nThe review."): FakeProcessResult
 {
     return Process::result((string) json_encode([
         'type' => 'result',
         'is_error' => false,
         'result' => 'Done.',
-        'structured_output' => ['verdict' => $verdict, 'report' => $report],
+        'structured_output' => ['findings' => $findings, 'report' => $report],
     ]));
 }
 
 /**
- * Fake a branch with PR #12 on acme/cafe, reviewed by a session that says the given verdict.
+ * Fake two unpushed commits on the trunk `main`, whose messages refer to spec #41, reviewed by a
+ * session that finds the given findings.
  *
+ * @param  list<array{severity: string, summary: string}>  $findings
  * @param  array<string, FakeProcessResult>  $overrides
  */
-function fakeReview(string $verdict = 'needs-maintainer', array $overrides = [], string $existingComment = ''): void
+function fakeReview(array $findings = [], array $overrides = []): void
 {
+    $range = REVIEW_BASE.'..'.REVIEW_END;
+
     Process::fake([
-        'git status --porcelain --untracked-files=no' => Process::result(),
+        "git fetch --quiet origin 'main'" => Process::result(),
+        "git rev-parse --verify 'origin/main^{commit}'" => Process::result(REVIEW_BASE."\n"),
+        "git rev-parse --verify 'HEAD^{commit}'" => Process::result(REVIEW_END."\n"),
+        "git rev-list --count {$range}" => Process::result("2\n"),
+        "git log --format=%B {$range}" => Process::result("Add the order total\n\nRefs #41\n"),
+        'git diff '.REVIEW_BASE.' '.REVIEW_END => Process::result("diff --git a/app/Models/Order.php b/app/Models/Order.php\n+// a change\n"),
+        "git log --format='%h %s%n%n%b' {$range}" => Process::result("4a3821c Add the order total\n\nRefs #41\n"),
+        'git diff --name-only '.REVIEW_BASE.' '.REVIEW_END => Process::result("app/Models/Order.php\n"),
+        "gh issue view '41' --comments" => Process::result("title: the spec\n"),
+        'claude -p *' => reviewerFinds($findings),
         'git remote get-url origin' => Process::result("git@github.com:acme/cafe.git\n"),
-        'gh pr view --json number,baseRefName,headRefOid,body' => Process::result((string) json_encode([
-            'number' => 12, 'baseRefName' => 'staging', 'headRefOid' => REVIEWED_SHA, 'body' => "Implements #41.\n\nCloses #42",
-        ])),
-        'git rev-parse HEAD' => Process::result(REVIEWED_SHA."\n"),
-        "git fetch --quiet origin 'staging'" => Process::result(),
-        "git diff 'origin/staging...HEAD'" => Process::result("diff --git a/app/Models/User.php b/app/Models/User.php\n+// a change\n"),
-        "git diff --name-only 'origin/staging...HEAD'" => Process::result("app/Models/User.php\n"),
-        "git log --oneline 'origin/staging..HEAD'" => Process::result("abc1234 change the user\n"),
-        "git show 'origin/staging:.github/CODEOWNERS'" => Process::result(exitCode: 128),
-        "git show 'origin/staging:CODEOWNERS'" => Process::result(exitCode: 128),
-        "git show 'origin/staging:docs/CODEOWNERS'" => Process::result(exitCode: 128),
-        'gh pr checks 12' => Process::result("ci\tpass\n"),
-        'gh issue view * --comments' => Process::result("title: the spec\n"),
-        'claude -p *' => reviewerSays($verdict),
-        'gh api repos/acme/cafe/issues/12/comments --paginate --jq *' => Process::result($existingComment),
-        'gh api -X PATCH repos/acme/cafe/issues/comments/*' => Process::result(),
-        'gh api repos/acme/cafe/issues/12/comments -F *' => Process::result(),
+        'gh issue create *' => Process::result("https://github.com/acme/cafe/issues/90\n"),
         'gh api repos/acme/cafe/statuses/*' => Process::result(),
         ...$overrides,
     ]);
@@ -78,135 +79,144 @@ function fakeReview(string $verdict = 'needs-maintainer', array $overrides = [],
 beforeEach(function () {
     Process::preventStrayProcesses();
     programsInstalled(['gh', 'claude']);
+    config(['shipkit.workflow.trunk' => 'main']);
 });
 
-it('publishes the review on the pull request and passes its check when only the maintainer is needed', function () {
-    fakeReview('needs-maintainer');
+it('reviews the unpushed commits against their spec and prints the result without publishing it', function () {
+    fakeReview([['severity' => 'fix-next', 'summary' => 'app/Models/Order.php: the total is not a named method']]);
 
     $this->artisan('shipkit:review')
-        ->expectsOutputToContain('Needs the maintainer')
+        ->expectsOutputToContain('The review.')
+        ->expectsOutputToContain('1 fix-next')
         ->assertSuccessful();
 
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p ')
-        && str_contains($process->command, 'origin/staging')
+        && str_contains($process->command, REVIEW_BASE.'..'.REVIEW_END)
         && str_contains($process->command, '#41')
         && str_contains($process->command, '--permission-mode dontAsk')
-        && str_contains($process->command, '--json-schema')
-        && ! str_contains($process->command, 'Edit'));
-    Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/issues/12/comments -F '));
-    Process::assertRan(fn ($process) => $process->command === 'gh api repos/acme/cafe/statuses/'.REVIEWED_SHA." -f state=success -f context=shipkit/review -f 'description=Needs the maintainer'");
+        && str_contains($process->command, '--json-schema'));
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue create') || str_contains($process->command, '/statuses/'));
 });
 
-it('fails its check, and the command, when the work is not ready', function () {
-    fakeReview('not-ready');
+it('files the findings as one review issue and fails the status when a check was weakened', function () {
+    fakeReview([
+        ['severity' => 'fix-first', 'summary' => 'tests/Feature/OrderTest.php: the invariant test was deleted'],
+        ['severity' => 'note', 'summary' => 'app/Models/Order.php: a remark'],
+    ]);
 
-    $this->artisan('shipkit:review')
-        ->expectsOutputToContain('Not ready')
-        ->assertFailed();
-
-    Process::assertRan(fn ($process) => $process->command === 'gh api repos/acme/cafe/statuses/'.REVIEWED_SHA." -f state=failure -f context=shipkit/review -f 'description=Not ready'");
-});
-
-it('updates its earlier comment instead of adding another', function () {
-    fakeReview('agent-may-merge', existingComment: "9876\n");
-
-    $this->artisan('shipkit:review')->assertSuccessful();
-
-    Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api -X PATCH repos/acme/cafe/issues/comments/9876 -F '));
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/issues/12/comments -F '));
-});
-
-it('prints the review without publishing it on a dry run', function () {
-    fakeReview('agent-may-merge');
-
-    $this->artisan('shipkit:review --dry-run')
-        ->expectsOutputToContain('No findings.')
+    $this->artisan('shipkit:review --publish')
+        ->expectsOutputToContain('issues/90')
         ->assertSuccessful();
 
-    Process::assertNotRan(fn ($process) => str_contains($process->command, '/statuses/') || str_contains($process->command, '/comments'));
+    Process::assertRan(fn ($process) => str_starts_with($process->command, "gh issue create --repo 'acme/cafe' --label review "));
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END.' -f state=failure -f context=shipkit/review ')
+        && str_contains($process->command, 'target_url=https://github.com/acme/cafe/issues/90'));
+});
+
+it('files nothing, and passes the status, when there is nothing to change', function (array $findings) {
+    fakeReview($findings);
+
+    $this->artisan('shipkit:review --publish')->assertSuccessful();
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue create'));
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END.' -f state=success -f context=shipkit/review '));
+})->with([
+    'no findings' => [[]],
+    'only notes' => [[['severity' => 'note', 'summary' => 'a remark']]],
+]);
+
+it('reviews the range it is given without fetching', function () {
+    fakeReview(overrides: [
+        "git rev-parse --verify 'abc1234^{commit}'" => Process::result(REVIEW_BASE."\n"),
+        "git rev-parse --verify 'def5678^{commit}'" => Process::result(REVIEW_END."\n"),
+    ]);
+
+    $this->artisan('shipkit:review abc1234..def5678')->assertSuccessful();
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git fetch'));
 });
 
 it('reviews against the issue it is given', function () {
-    fakeReview();
+    fakeReview(overrides: ["gh issue view '7' --comments" => Process::result("title: another spec\n")]);
 
-    $this->artisan('shipkit:review --issue=99')->assertSuccessful();
+    $this->artisan('shipkit:review --issue=7')->assertSuccessful();
 
-    Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p ') && str_contains($process->command, '#99') && ! str_contains($process->command, '#41'));
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p ') && str_contains($process->command, '#7'));
 });
 
-it('refuses to review what would not be merged', function (array $overrides, string $message) {
-    fakeReview(overrides: $overrides);
+it('refuses a range with no commits, or one it cannot read', function (string $arguments, Closure $overrides, string $message) {
+    fakeReview(overrides: $overrides());
 
-    $this->artisan('shipkit:review')
+    $this->artisan("shipkit:review {$arguments}")
         ->expectsOutputToContain($message)
         ->assertFailed();
 
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
 })->with([
-    'uncommitted changes' => [fn () => ['git status --porcelain --untracked-files=no' => Process::result(" M app/Models/User.php\n")], 'uncommitted changes'],
-    'commits not pushed yet' => [fn () => ['git rev-parse HEAD' => Process::result("0000000000000000000000000000000000000000\n")], 'Push'],
-    'no pull request' => [fn () => ['gh pr view --json number,baseRefName,headRefOid,body' => Process::result('', 'no pull requests found for branch "feat/x"', 1)], 'pull request'],
+    'nothing unpushed' => ['', fn (): array => ['git rev-list --count '.REVIEW_BASE.'..'.REVIEW_END => Process::result("0\n")], 'no commits to review'],
+    'not a range' => ['abc1234', fn (): array => [], 'The range takes the form'],
+    'a three-dot range' => ['abc1234...def5678', fn (): array => [], 'The range takes the form'],
+    'an unknown commit' => ['zzz..HEAD', fn (): array => ["git rev-parse --verify 'zzz^{commit}'" => Process::result('', 'fatal: Needed a single revision', 128)], 'Needed a single revision'],
 ]);
 
-it('says what is missing when claude or gh is not installed', function (array $installed, string $message) {
+it('says what is missing when claude, or gh for publishing, is not installed', function (array $installed, string $arguments, string $message) {
     programsInstalled($installed);
     fakeReview();
 
-    $this->artisan('shipkit:review')
+    $this->artisan("shipkit:review {$arguments}")
         ->expectsOutputToContain($message)
         ->assertFailed();
 })->with([
-    'no claude' => [['gh'], 'claude'],
-    'no gh' => [['claude'], 'gh'],
+    'no claude' => [['gh'], '', 'claude is not installed'],
+    'no gh when publishing' => [['claude'], '--publish', 'gh is not installed'],
 ]);
 
-it('publishes nothing when the reviewer gives no verdict', function () {
-    fakeReview(overrides: ['claude -p *' => Process::result('{"type":"result","is_error":true,"result":"Rate limited."}')]);
+it('needs no gh to review without publishing', function () {
+    programsInstalled(['claude']);
+    fakeReview();
 
-    $this->artisan('shipkit:review')
-        ->expectsOutputToContain('Rate limited.')
-        ->assertFailed();
-
-    Process::assertNotRan(fn ($process) => str_contains($process->command, '/statuses/'));
+    $this->artisan('shipkit:review')->assertSuccessful();
 });
 
-it('fails, and says so, when GitHub refuses the status or the comment', function (string $refused, string $message) {
-    fakeReview(overrides: [$refused => Process::result('', 'HTTP 403: Resource not accessible by integration', 1)]);
+it('publishes nothing when the reviewer gives no result', function () {
+    fakeReview(overrides: ['claude -p *' => Process::result('', 'Error: usage limit reached', 1)]);
 
-    $this->artisan('shipkit:review')
-        ->expectsOutputToContain("Not published: GitHub refused {$message}")
+    $this->artisan('shipkit:review --publish')
+        ->expectsOutputToContain('The reviewer gave no result')
+        ->assertFailed();
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue create') || str_contains($process->command, '/statuses/'));
+});
+
+it('fails, and says so, when GitHub refuses the issue or the status', function (string $refused, string $message) {
+    fakeReview([['severity' => 'fix-next', 'summary' => 'a change']], [$refused => Process::result('', 'HTTP 403: Resource not accessible by integration', 1)]);
+
+    $this->artisan('shipkit:review --publish')
+        ->expectsOutputToContain($message)
         ->assertFailed();
 })->with([
-    'the status' => ['gh api repos/acme/cafe/statuses/*', 'setting the shipkit/review status'],
-    'the comment' => ['gh api repos/acme/cafe/issues/12/comments -F *', 'posting the report'],
+    'the issue' => ['gh issue create *', 'Not published: GitHub refused filing the review issue'],
+    'the status' => ['gh api repos/acme/cafe/statuses/*', 'Not published: GitHub refused setting the shipkit/review status'],
 ]);
 
-it('refuses a checkout whose git commands fail', function () {
-    fakeReview(overrides: ['git status --porcelain --untracked-files=no' => Process::result('', 'fatal: not a git repository', 128)]);
+it('still records the review on the commit when GitHub refuses the issue', function () {
+    fakeReview([['severity' => 'fix-next', 'summary' => 'a change']], ['gh issue create *' => Process::result('', 'could not add label: \'review\' not found', 1)]);
+
+    $this->artisan('shipkit:review --publish')
+        ->expectsOutputToContain('not found')
+        ->assertFailed();
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END.' -f state=success '));
+});
+
+it('reads the result from the result text when the session returns no structured output', function () {
+    fakeReview(overrides: ['claude -p *' => Process::result((string) json_encode([
+        'type' => 'result', 'is_error' => false, 'result' => (string) json_encode(['findings' => [], 'report' => 'Looks consistent.']),
+    ]))]);
 
     $this->artisan('shipkit:review')
-        ->expectsOutputToContain('git status failed')
-        ->assertFailed();
-});
-
-it('reviews the pull request it is given', function () {
-    fakeReview(overrides: ['gh pr view 12 --json number,baseRefName,headRefOid,body' => Process::result((string) json_encode([
-        'number' => 12, 'baseRefName' => 'staging', 'headRefOid' => REVIEWED_SHA, 'body' => 'Fixes #7',
-    ]))]);
-
-    $this->artisan('shipkit:review --pr=12')->assertSuccessful();
-
-    Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p ') && str_contains($process->command, '#7'));
-});
-
-it('reads the verdict from the result text when the session returns no structured output', function () {
-    fakeReview(overrides: ['claude -p *' => Process::result((string) json_encode([
-        'type' => 'result', 'is_error' => false, 'result' => (string) json_encode(['verdict' => 'not-ready', 'report' => 'Missing tests.']),
-    ]))]);
-
-    $this->artisan('shipkit:review --dry-run')
-        ->expectsOutputToContain('Missing tests.')
-        ->assertFailed();
+        ->expectsOutputToContain('Looks consistent.')
+        ->assertSuccessful();
 });
 
 it('lets the reviewer read but never write', function () {
@@ -223,7 +233,7 @@ it('lets the reviewer read but never write', function () {
     });
 });
 
-it('hands the reviewers the diff, commits, spec, and CI as files, so they need no shell, and clears them after', function () {
+it('hands the reviewers the diff, commits, and spec as files, so they need no shell, and clears them after', function () {
     fakeReview();
     $material = storage_path('framework/cache/shipkit-review');
 
@@ -231,54 +241,11 @@ it('hands the reviewers the diff, commits, spec, and CI as files, so they need n
 
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p ')
         && str_contains($process->command, 'storage/framework/cache/shipkit-review/diff.patch')
+        && str_contains($process->command, 'storage/framework/cache/shipkit-review/commits.txt')
         && str_contains($process->command, 'storage/framework/cache/shipkit-review/spec.md')
-        && str_contains($process->command, 'storage/framework/cache/shipkit-review/pull-request.md')
         && str_contains($process->command, 'shipkit-standards-reviewer')
         && str_contains($process->command, 'shipkit-spec-reviewer')
-        && str_contains($process->command, 'do not base the verdict on CI that is still running')
-        && str_contains($process->command, "--allowedTools 'Read Glob Grep Agent Skill'"));
+        && str_contains($process->command, 'never blocks a push'));
 
     expect(is_dir($material))->toBeFalse();
-});
-
-it('refuses a pull request with nothing to review', function () {
-    fakeReview(overrides: ["git diff 'origin/staging...HEAD'" => Process::result('')]);
-
-    $this->artisan('shipkit:review')
-        ->expectsOutputToContain('nothing to review')
-        ->assertFailed();
-
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
-});
-
-it('never lets an agent merge a change to a file the base branch\'s CODEOWNERS owns', function () {
-    fakeReview('agent-may-merge', ["git show 'origin/staging:.github/CODEOWNERS'" => Process::result("/app/Models/User.php @maintainer\n")]);
-
-    $this->artisan('shipkit:review')
-        ->expectsOutputToContain('Needs the maintainer')
-        ->assertSuccessful();
-
-    Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p ')
-        && str_contains($process->command, 'storage/framework/cache/shipkit-review/maintainer-owned.txt'));
-    Process::assertRan(fn ($process) => $process->command === 'gh api repos/acme/cafe/statuses/'.REVIEWED_SHA." -f state=success -f context=shipkit/review -f 'description=Needs the maintainer'");
-});
-
-it('lets an agent merge when CODEOWNERS owns none of the changed files', function () {
-    fakeReview('agent-may-merge', ["git show 'origin/staging:CODEOWNERS'" => Process::result("/.github/ @maintainer\n")]);
-
-    $this->artisan('shipkit:review')
-        ->expectsOutputToContain('Agent may merge')
-        ->assertSuccessful();
-
-    Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p ')
-        && str_contains($process->command, 'no maintainer-owned path is touched'));
-});
-
-it('falls back to the guideline\'s list when the base branch has no CODEOWNERS file', function () {
-    fakeReview('agent-may-merge');
-
-    $this->artisan('shipkit:review')->assertSuccessful();
-
-    Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p ')
-        && str_contains($process->command, 'has no CODEOWNERS file'));
 });

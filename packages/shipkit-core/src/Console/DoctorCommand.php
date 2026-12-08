@@ -8,19 +8,24 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Process;
 use InvalidArgumentException;
+use Laravel\Pennant\Feature;
 use ShipKit\Core\Agents\AgentDefinitions;
 use ShipKit\Core\Console\Concerns\ReadsGitHubRepository;
+use ShipKit\Core\Console\Concerns\RunsGit;
+use ShipKit\Core\Flags\Flags;
 use Symfony\Component\Process\ExecutableFinder;
 
 /**
  * Checks what ShipKit's workflow relies on outside the code: the GitHub settings behind the
- * `branches` rule, and the agent definitions installed in the gitignored `.claude/agents`. Neither
- * belongs in `shipkit:verify`, which runs offline in CI. A check that cannot run (no `gh`, not
- * signed in, not on GitHub, offline) is skipped with a warning, never failed.
+ * `branches` rule (the trunk, and the `review` label that `shipkit:ship` files findings under), and
+ * the agent definitions installed in the gitignored `.claude/agents`. Neither belongs in
+ * `shipkit:verify`, which runs offline in CI. A check that cannot run (no `gh`, not signed in, not
+ * on GitHub, offline) is skipped with a warning, never failed.
  *
  * `--fix` sets up what it can: it installs the agent definitions, and, after showing the changes
- * and asking, creates the integration branch, makes it GitHub's default branch, and turns on the
- * deletion of merged branches.
+ * and asking, makes the trunk GitHub's default branch and creates the `review` label. It never
+ * deletes a branch: a `staging` branch left from the pull request workflow is reported for the
+ * maintainer to fold into the trunk.
  */
 #[Signature('shipkit:doctor
     {--fix : Set up what is missing, after confirmation}
@@ -28,7 +33,7 @@ use Symfony\Component\Process\ExecutableFinder;
 #[Description('Check, and with --fix set up, the GitHub settings and agent definitions ShipKit\'s workflow relies on')]
 class DoctorCommand extends Command
 {
-    use ReadsGitHubRepository;
+    use ReadsGitHubRepository, RunsGit;
 
     /**
      * What is wrong, each with the change that would fix it when the command can make it.
@@ -44,10 +49,11 @@ class DoctorCommand extends Command
 
     private ?string $repository = null;
 
-    public function handle(ExecutableFinder $executables, AgentDefinitions $agents): int
+    public function handle(ExecutableFinder $executables, AgentDefinitions $agents, Flags $flags): int
     {
         $this->checkAgents($agents);
         $this->checkGitHub($executables);
+        $this->warnAboutStaleFlags($flags);
 
         foreach ($this->passed as $line) {
             $this->components->info($line);
@@ -151,19 +157,42 @@ class DoctorCommand extends Command
 
     private function nextSteps(): void
     {
-        $branch = $this->integrationBranch();
-
-        if ($branch === 'main') {
-            return;
-        }
+        $trunk = $this->trunk();
 
         $this->components->info('Next:');
         $this->components->bulletList([
-            "Where the app is hosted (Laravel Cloud: the environment's settings), set the production environment's branch to main, so only a release deploys.",
-            "Open every pull request against `{$branch}`. It is now the default branch, so `gh pr create` targets it.",
-            "Release with a pull request into main: gh pr create --base main --head {$branch} --title \"Release\"",
-            $branch === 'staging' ? 'The pull request base workflow already expects `staging`.' : "Tell the pull request base workflow: gh variable set SHIPKIT_INTEGRATION_BRANCH --body {$branch}",
+            "Where the app is hosted (Laravel Cloud: the environment's deployment settings), turn off push to deploy, so a push to `{$trunk}` deploys only after CI passes.",
+            "Copy the environment's deploy hook URL into the repository secret the tests workflow calls: gh secret set LARAVEL_CLOUD_DEPLOY_HOOK",
+            'Integrate every change with: php artisan shipkit:ship',
         ]);
+    }
+
+    /**
+     * Warn about flags added more than shipkit.flags.stale_days ago: a flag is for work in
+     * progress, so an old one is either finished and due for removal, or work held back too long.
+     * A warning, never a failure.
+     */
+    private function warnAboutStaleFlags(Flags $flags): void
+    {
+        $limit = (int) config('shipkit.flags.stale_days', 30);
+
+        if ($limit <= 0) {
+            return;
+        }
+
+        foreach ($flags->files() as $class => $path) {
+            $added = $this->oldestTimestamp('log --diff-filter=A --format=%at -- '.escapeshellarg($path));
+
+            if ($added === null) {
+                continue;
+            }
+
+            $days = intdiv(now()->getTimestamp() - $added, 86400);
+
+            if ($days >= $limit) {
+                $this->components->warn(Feature::name($class)." was added {$days} days ago. Once it is on for everyone, remove it and the code behind its off state, then run php artisan pennant:purge.");
+            }
+        }
     }
 
     private function checkAgents(AgentDefinitions $agents): void
@@ -200,11 +229,11 @@ class DoctorCommand extends Command
 
     private function checkGitHub(ExecutableFinder $executables): void
     {
-        $branch = $this->integrationBranch();
+        $trunk = $this->trunk();
         $repository = $this->repository = $this->gitHubRepository();
 
         if ($repository === null) {
-            $this->skip('the origin remote is not on GitHub, so its branch settings were not checked.');
+            $this->skip('the origin remote is not on GitHub, so its settings were not checked.');
 
             return;
         }
@@ -221,11 +250,18 @@ class DoctorCommand extends Command
             return;
         }
 
-        $deletesMergedBranches = Process::run("gh api repos/{$repository} --jq .delete_branch_on_merge");
-        $integrationBranch = Process::run("gh api repos/{$repository}/branches/{$branch} --jq .name");
-        $defaultBranch = $branch === 'main' ? null : Process::run("gh api repos/{$repository} --jq .default_branch");
+        $defaultBranch = Process::run("gh api repos/{$repository} --jq .default_branch");
+        $trunkBranch = Process::run("gh api repos/{$repository}/branches/{$trunk} --jq .name");
+        $reviewLabel = Process::run("gh api repos/{$repository}/labels/".ReviewCommand::ISSUE_LABEL.' --jq .name');
+        $staging = $trunk === 'staging' ? null : Process::run("gh api repos/{$repository}/branches/staging --jq .name");
 
-        if ($deletesMergedBranches->failed() || $defaultBranch?->failed() || ($integrationBranch->failed() && ! str_contains($integrationBranch->errorOutput(), '404'))) {
+        $unreachable = $defaultBranch->failed();
+
+        foreach ([$trunkBranch, $reviewLabel, $staging] as $lookup) {
+            $unreachable = $unreachable || ($lookup !== null && $lookup->failed() && ! str_contains($lookup->errorOutput(), '404'));
+        }
+
+        if ($unreachable) {
             $this->skip("could not reach GitHub for {$repository}, so its settings were not checked.");
 
             return;
@@ -233,38 +269,32 @@ class DoctorCommand extends Command
 
         $problems = count($this->problems);
 
-        if ($integrationBranch->failed()) {
-            $this->problem(
-                "The integration branch `{$branch}` does not exist on {$repository}. Push it, or set SHIPKIT_INTEGRATION_BRANCH (shipkit.workflow.integration_branch) to the branch pull requests target.",
-                "Create the `{$branch}` branch from `main`",
-                function () use ($repository, $branch): ?string {
-                    $main = Process::run("gh api repos/{$repository}/git/ref/heads/main --jq .object.sha");
+        if ($trunkBranch->failed()) {
+            $this->problem("The trunk `{$trunk}` does not exist on {$repository}. Push it, or set SHIPKIT_TRUNK (shipkit.workflow.trunk) to the branch every change is pushed to.");
+        }
 
-                    return $main->failed()
-                        ? $this->firstLine($main->errorOutput(), 'the `main` branch was not found.')
-                        : $this->change("gh api repos/{$repository}/git/refs -f ref=refs/heads/{$branch} -f sha=".trim($main->output()).' --silent');
-                },
+        if (trim($defaultBranch->output()) !== $trunk) {
+            $this->problem(
+                "GitHub's default branch is `".trim($defaultBranch->output())."`, not the trunk `{$trunk}`. Make `{$trunk}` the default branch in the repository settings.",
+                "Make `{$trunk}` the default branch",
+                fn (): ?string => $this->change("gh api -X PATCH repos/{$repository} -f default_branch={$trunk} --silent"),
             );
         }
 
-        if ($defaultBranch !== null && trim($defaultBranch->output()) !== $branch) {
+        if ($reviewLabel->failed()) {
             $this->problem(
-                "GitHub's default branch is `".trim($defaultBranch->output())."`, so new pull requests and Dependabot target it instead of `{$branch}`. Make `{$branch}` the default branch in the repository settings.",
-                "Make `{$branch}` the default branch",
-                fn (): ?string => $this->change("gh api -X PATCH repos/{$repository} -f default_branch={$branch} --silent"),
+                'The `'.ReviewCommand::ISSUE_LABEL.'` label is missing, so `shipkit:ship` cannot file review findings under it.',
+                'Create the `'.ReviewCommand::ISSUE_LABEL.'` label',
+                fn (): ?string => $this->change("gh api repos/{$repository}/labels -f name=".ReviewCommand::ISSUE_LABEL.' -f color=d93f0b -f '.escapeshellarg('description=Findings from shipkit:review, fixed in the next increment').' --silent'),
             );
         }
 
-        if (trim($deletesMergedBranches->output()) !== 'true') {
-            $this->problem(
-                "GitHub keeps merged branches, so a pull request stacked on one is never retargeted. Turn on \"Automatically delete head branches\" in the repository settings, or run: gh api -X PATCH repos/{$repository} -F delete_branch_on_merge=true",
-                'Delete branches automatically after they merge',
-                fn (): ?string => $this->change("gh api -X PATCH repos/{$repository} -F delete_branch_on_merge=true --silent"),
-            );
+        if ($staging !== null && $staging->successful()) {
+            $this->problem("A `staging` branch remains from the pull request workflow. Merge what is left on it into `{$trunk}`, then delete it: changes are pushed to `{$trunk}` now.");
         }
 
         if (count($this->problems) === $problems) {
-            $this->passed[] = "{$repository} deletes merged branches, and pull requests target `{$branch}`".($branch === 'main' ? '.' : ', its default branch.');
+            $this->passed[] = "{$repository} works on the trunk `{$trunk}`, its default branch, and has the `".ReviewCommand::ISSUE_LABEL.'` label.';
         }
     }
 
@@ -293,9 +323,9 @@ class DoctorCommand extends Command
         $this->problems[] = ['message' => $message, 'fix' => $fix, 'run' => $run, 'onGitHub' => $onGitHub];
     }
 
-    private function integrationBranch(): string
+    private function trunk(): string
     {
-        return (string) config('shipkit.workflow.integration_branch', 'main');
+        return (string) config('shipkit.workflow.trunk', 'main');
     }
 
     private function skip(string $reason): void

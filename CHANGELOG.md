@@ -2,6 +2,24 @@
 
 ShipKit follows [semantic versioning](https://semver.org). A project created from ShipKit is a one-time copy and starts its own version sequence; the enforcement that must keep improving after creation lives in [`shipwithian/shipkit-core`](packages/shipkit-core/CHANGELOG.md), which projects update with Composer.
 
+## Unreleased
+
+Requires `shipwithian/shipkit-core` 7.0, which moves ShipKit to trunk-based development: one branch, `main`, no pull requests. [UPGRADE.md](packages/shipkit-core/UPGRADE.md#upgrading-to-70) has the steps.
+
+- **Workflow:** every change is pushed to `main` with `php artisan shipkit:ship`, and `SHIPKIT_TRUNK` (`main`) replaces `SHIPKIT_INTEGRATION_BRANCH`.
+- **Deploys:** the `tests` workflow's new `deploy` job calls the host's deploy hook (`LARAVEL_CLOUD_DEPLOY_HOOK`) with the tested commit, once `ci`, `flags-on`, and both `concurrency` jobs pass, so push to deploy can be turned off.
+- **Weakened checks:** the `ci` job runs `shipkit:checks` on every push, with the full history checked out.
+- **Flags:** Laravel Pennant is installed, with its `features` table. The shared `flags` prop tells pages which flags are on, and a `flags-on` CI job, which `deploy` waits for, runs the suite with every flag on.
+- **Removed:**
+    - the `pull request base` workflow;
+    - `.github/CODEOWNERS` and `CodeOwnersTest`;
+    - `staging` from the CI triggers.
+- **Dependabot:** targets `main`. Its pull requests are the only ones left.
+- **Docs:**
+    - The README's "Trunk and deploys" replaces "Branches and deploys".
+    - `docs/branch-protection.md` is one small ruleset plus the move from the pull request workflow.
+    - `docs/releasing.md` drops the release pull request.
+
 ## 6.0.1 (2026-11-24)
 
 Requires `shipwithian/shipkit-core` 6.0.1. Nothing to upgrade by hand: `composer update shipwithian/shipkit-core` runs `boost:update`, which recompiles `CLAUDE.md` and `AGENTS.md`.

@@ -70,16 +70,14 @@ return [
     | Workflow
     |--------------------------------------------------------------------------
     |
-    | integration_branch: the branch every pull request targets, read by the `branches` rule, the
-    | skills that open and merge pull requests, and `shipkit:doctor`. A project created from ShipKit
-    | 6.0 or later sets it to `staging`, in its own config/shipkit.php from SHIPKIT_INTEGRATION_BRANCH:
-    | work collects there, and one pull request into `main` is a release. This default stays `main`,
-    | so a project that never set the key keeps working on one branch.
+    | trunk: the one branch every change is pushed to, with `php artisan shipkit:ship`, read by the
+    | `branches` rule, the skills, `shipkit:ship`, `shipkit:review` and `shipkit:doctor`. A project
+    | sets it in its own config/shipkit.php from SHIPKIT_TRUNK.
     |
     */
 
     'workflow' => [
-        'integration_branch' => 'main',
+        'trunk' => 'main',
     ],
 
     /*
@@ -101,10 +99,10 @@ return [
     | Review
     |--------------------------------------------------------------------------
     |
-    | `php artisan shipkit:review` runs review-diff on the current pull request in a fresh
-    | read-only Claude Code session on this machine, on the user's own Claude plan, and publishes
-    | the report and a shipkit/review commit status. The session coordinates; the two reviewers it
-    | spawns keep the model and effort their agent definitions pin.
+    | `php artisan shipkit:review` runs review-diff on a range of commits in a fresh read-only
+    | Claude Code session on this machine, on the user's own Claude plan. With --publish it sets a
+    | shipkit/review commit status and files findings as a `review` issue. The session coordinates;
+    | the two reviewers it spawns keep the model and effort their agent definitions pin.
     |
     */
 
@@ -112,6 +110,42 @@ return [
         'model' => 'sonnet',
         'effort' => 'low',
         'timeout' => 1800,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Ship
+    |--------------------------------------------------------------------------
+    |
+    | `php artisan shipkit:ship` integrates the commits on the trunk, or on a short-lived local
+    | branch, into the trunk: it rebases, runs `composer ci:check`, pushes, and then reviews what it
+    | pushed. batch_lines: above this many changed lines (lock files and generated files aside) it
+    | warns that the batch is too big to integrate safely. max_age_hours: when the oldest commit
+    | being shipped is older than this, it warns that the work was held back too long. review: `now`
+    | reviews right after the push, `later` leaves it to `php artisan shipkit:review`. The review
+    | never blocks the push.
+    |
+    */
+
+    'ship' => [
+        'batch_lines' => 400,
+        'max_age_hours' => 24,
+        'review' => 'now',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Flags
+    |--------------------------------------------------------------------------
+    |
+    | Flags in app/Flags switch merged but unfinished work on and off (`php artisan shipkit:flag`).
+    | stale_days: `shipkit:doctor` warns about a flag added longer ago than this, because a flag is
+    | for work in progress: remove it once it is on for everyone. 0 turns the warning off.
+    |
+    */
+
+    'flags' => [
+        'stale_days' => 30,
     ],
 
     'architecture' => [
