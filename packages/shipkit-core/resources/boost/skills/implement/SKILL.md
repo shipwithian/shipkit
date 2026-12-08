@@ -19,7 +19,7 @@ Work on the trunk, in increments: the smallest working step, with its test, that
 
 Run `composer types:check` and the single test files you touch regularly (`php artisan test --compact <path>`). Before committing, run `vendor/bin/pint --format agent`. Fix every failure; never weaken an architecture check to get green.
 
-Leave the work uncommitted for the user to review unless they asked you to commit or ship it, as `vendor/shipwithian/shipkit-core/resources/rules/general.md` requires.
+Running this skill is the request to ship: commit and ship every finished increment, as `vendor/shipwithian/shipkit-core/resources/rules/general.md` describes.
 
 ## Handoff evidence
 
@@ -30,6 +30,6 @@ Work ships on evidence, not on your summary. Collect both items for every increm
 
 ## Ship
 
-When the user asked you to ship, commit the increment with a message that says what changed and why, references the ticket ("Refs #41", or "Closes #41" on the ticket's last increment), and carries the regression evidence. Then run `php artisan shipkit:ship`. It rebases onto the trunk, runs every check, pushes, and reviews what it pushed in a fresh session that did not write the code.
+Commit each increment with a message that says what changed and why, references the ticket ("Refs #41", or "Closes #41" on the ticket's last increment), and carries the regression evidence. Then run `php artisan shipkit:ship`. It rebases onto the trunk, runs every check, pushes, and reviews what it pushed in a fresh session that did not write the code.
 
 Read the review it prints. When it files a `review` issue, fix it in the next increment, before the next piece of new work. Never weaken, skip, or move a check to get a change pushed; a change to a check, a test listed in `.ai/rules/enforcement.md`, or agent guidance says why in its commit message.
