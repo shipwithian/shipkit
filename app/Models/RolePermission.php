@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Exceptions\ProtectedRecordCannotBeChanged;
+use App\Exceptions\ProtectedPermissionCannotBeRemoved;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use ShipKit\Core\Eloquent\GuardsPivotInvariants;
 use Spatie\Permission\PermissionRegistrar;
@@ -23,7 +23,7 @@ class RolePermission extends Pivot
     }
 
     /**
-     * @throws ProtectedRecordCannotBeChanged
+     * @throws ProtectedPermissionCannotBeRemoved
      */
     public function ensureCanBeDeleted(): void
     {
@@ -32,7 +32,7 @@ class RolePermission extends Pivot
         $permission = Permission::query()->whereKey($this->getAttribute($registrar->pivotPermission))->first();
 
         if ($role?->is_protected && $permission?->is_protected) {
-            throw ProtectedRecordCannotBeChanged::protectedPermissionRemoval();
+            throw new ProtectedPermissionCannotBeRemoved;
         }
     }
 

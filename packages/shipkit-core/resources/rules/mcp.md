@@ -29,7 +29,7 @@ A tool is `app/Mcp/Tools/{Feature}/{Name}Tool.php`, named after what it does (`S
 
 ## Authorize first, then read or write through the domain
 
-In `handle()`, the first thing a tool does is `Gate::forUser($user)->authorize(...)` against the same policy the web app uses, with `$user = $request->user()` as the only statement before it. Naming the user explicitly keeps the check from depending on which guard is the default. `Gate::inspect()` never throws, so it does not count. Then validate the arguments with the same rules the matching Form Request uses (share them through a trait such as `App\Concerns\ProfileValidationRules`), with messages an AI client can act on: say what to send, with an example. Then call one Query object to read or one Action to write. A tool never uses `DB` or queries a model, and never takes the acting user from its arguments.
+In `handle()`, the first thing a tool does is `Gate::forUser($user)->authorize(...)` against the same policy the web app uses, with `$user = $request->user()` as the only statement before it. Naming the user explicitly keeps the check from depending on which guard is the default. `Gate::inspect()` never throws, so it does not count. Then validate the arguments with the same rules the matching Form Request uses (share them through a trait such as `App\Concerns\ProfileValidationRules`), with messages an AI client can act on: say what to send, with an example. Then call one Query object to read or one Action to write or cause a side effect. A tool never uses `DB`, queries a model, or saves, deletes, or notifies itself, and never takes the acting user from its arguments.
 
 ## Describe the tool and its result
 

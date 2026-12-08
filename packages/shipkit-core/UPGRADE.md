@@ -10,7 +10,7 @@ Every major release has a section below named for the version, and each entry in
 - **Fix:** what to change in your project.
 - **Why:** the hole the change closes, in one sentence.
 
-Add the section in the pull request that makes the change, not afterwards. A major release without one is not ready.
+Add the section in the commit that makes the change, not afterwards. A major release without one is not ready.
 
 ```md
 ## Upgrading to 2.0
@@ -21,6 +21,72 @@ Add the section in the pull request that makes the change, not afterwards. A maj
 - **Fix:** Load the model, change it, and call `save()` instead of writing through `toBase()`.
 - **Why:** A write through the base builder skipped every guard on the model.
 ```
+
+## Upgrading to 8.0
+
+8.0 adds architecture checks that keep the examples agents copy correct. After `composer update`, run `composer ci:check`; each check that fails names the file and the fix.
+
+### A controller or tool writes or causes a side effect
+
+`ArchitectureTest` reports `->update(`, `->notify(`, `Mail::`, `Password::broker`, `event(`, `dispatch(`, `Job::dispatch(` and the like in `app/Http/Controllers` or `app/Mcp/Tools`. Move the call into an Action in `app/Actions/{Feature}` and call that. A controller that must keep it, such as a health check dispatching its own event, goes in `shipkit.architecture.delivery_side_effects` with the reason.
+
+### An Action or Query has a second public method, or a `$user` parameter
+
+Move a helper other classes call onto the model (a scope or a small static) or into a service in `app/Services`. Rename the acting user in `handle()` to `$actor`; a second user, the subject, keeps its own name after it.
+
+### `auth()` or `request()` in a service, job, listener, notification, or command
+
+The ambient-state check now scans these folders too. Pass the acting user in: as a parameter, or as a job's or event's property set where the request is still in hand.
+
+### An index page loads every row
+
+Return `->paginate(25)->withQueryString()` from the page's list Query, add a `Pagination` prop beside the list, and render `ListPagination` under it, as `users/index` does. Options for a filter or a dropdown come from their own Query and may stay a collection. A list that is bounded by design goes in `shipkit.architecture.unpaginated_index_pages` with the reason.
+
+### A model has no factory
+
+Add one with `php artisan make:factory {Model}Factory --model={Model}` and `use HasFactory;` on the model. A model a package creates and tests never build, such as Passport's OAuth models, goes in `shipkit.architecture.models_without_factories` with the reason.
+
+### `shipkit.ship.review_issue_days`
+
+If you keep your own `config/shipkit.php`, add `'review_issue_days' => 2` to the `ship` block; without it `shipkit:doctor` uses 2.
+
+### An exception has static constructors
+
+`ArchitectureTest` reports each `public static function` in `app/Exceptions`. Give each broken rule its own class extending `DomainException`, named for the rule, with its message in the constructor and its own `field()`, as `RoleIsInUse` does; throw it with `new`, and update the `@throws` lines and the tests that expect the old class. ShipKit's own `ProtectedRecordCannotBeChanged` became six classes this way.
+
+### A prop formats a date
+
+`ArchitectureTest` reports `diffForHumans()` and other display formats in `app/Http/Props`. Send the date with `toIso8601String()` under the attribute's own name, run `composer types:generate`, and format it on the page: copy `resources/js/lib/relative-time.ts` from the template for relative dates.
+
+### A Query writes
+
+`ArchitectureTest` reports a write, `dispatch(`, or `Cache::put(` in `app/Queries`. Move it into an Action; a read that caches its result belongs in an Action or a service, not a Query.
+
+## Upgrading to 7.0
+
+7.0 changes the workflow, not the code checks: ShipKit moves from pull requests to trunk-based development. Nothing in your application code needs to change.
+
+1. **Update:** `composer require shipwithian/shipkit-core:^7.0`, then `php artisan shipkit:upgrade` to bring in the template's changes: the workflows, `config/shipkit.php`, `.env.example`, and the removal of `pr-base.yml`, `.github/CODEOWNERS`, and `tests/Feature/CodeOwnersTest.php`.
+2. **Rename the environment key:** replace `SHIPKIT_INTEGRATION_BRANCH` with `SHIPKIT_TRUNK=main` in `.env`, and in `config/shipkit.php` if you kept your own copy, rename `workflow.integration_branch` to `workflow.trunk` and add the `ship` block.
+3. **Fold `staging` into `main`:** merge or close open pull requests, merge `staging` into `main` one last time, then follow "Moving from the pull request workflow" in ShipKit's [`docs/branch-protection.md`](https://github.com/shipwithian/shipkit/blob/main/docs/branch-protection.md). It covers the rulesets, the variable, and the branch.
+4. **Gate the deploy on CI:** turn off push to deploy on the host, and store its deploy hook as the `LARAVEL_CLOUD_DEPLOY_HOOK` secret.
+5. **Set up GitHub:** `php artisan shipkit:doctor --fix` makes `main` the default branch and creates the `review` label.
+6. **Set up flags:** core now requires Laravel Pennant. Run `php artisan vendor:publish --provider="Laravel\Pennant\PennantServiceProvider"` and `php artisan migrate` for its `features` table, and add `PENNANT_STORE=array` to `phpunit.xml`. To give pages the `flags` prop, add `public array $flags` to `SharedProps`, inject `ShipKit\Core\Flags\Flags` into `HandleInertiaRequests`'s constructor, and pass `$this->flags->activeFor($request->user())`. Then add the `beforeEach` hook in `tests/Pest.php` that switches every flag on when `SHIPKIT_FLAGS=on`, and the `flags-on` job in `tests.yml`. `shipkit:upgrade` brings in the template's versions of these files.
+7. **Take the agent guidance overrides:** copy the template's `.ai/guidelines/pest/core.md` and `.ai/guidelines/pint/core.md`, then run `php artisan boost:update`. They replace Boost's advice to ask the user to run the suite and to format with Pint alone: agents run `composer ci:check` themselves and format with `composer fix`. Copy the template's `.ai/issue-tracker.md` too, which lets agents close the `review` issues they fix.
+
+From then on, ship each change with `php artisan shipkit:ship`.
+
+### `shipkit:review` reviews commits, not a pull request
+
+- **Fails:** `The "--pr" option does not exist.`, or `The "--dry-run" option does not exist.`
+- **Fix:** Run `php artisan shipkit:review` for the unpushed commits, or `php artisan shipkit:review <from>..<to>` for any range. Add `--publish` to record the status and file a `review` issue. Without `--publish` it publishes nothing, which is what `--dry-run` did.
+- **Why:** There are no pull requests to review. The review is feedback after each push, not a gate before a merge.
+
+### `shipkit.workflow.integration_branch` is gone
+
+- **Fails:** `php artisan config:show shipkit.workflow.integration_branch` reports no such key, and `shipkit:doctor` checks `main` instead of your integration branch.
+- **Fix:** Set `SHIPKIT_TRUNK` (or `shipkit.workflow.trunk`) to the branch you push to.
+- **Why:** One trunk replaces the integration branch and the release branch.
 
 ## Upgrading to 6.0
 

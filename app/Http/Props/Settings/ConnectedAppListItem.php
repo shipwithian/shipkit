@@ -12,8 +12,8 @@ final readonly class ConnectedAppListItem
     public function __construct(
         public string $id,
         public string $name,
-        public ?string $approved_at_diff,
-        public ?string $last_used_at_diff,
+        public ?string $approved_at,
+        public ?string $last_used_at,
     ) {}
 
     /**
@@ -27,8 +27,8 @@ final readonly class ConnectedAppListItem
         return new self(
             id: (string) $client->getKey(),
             name: $client->name,
-            approved_at_diff: is_string($approvedAt) ? Carbon::parse($approvedAt)->diffForHumans() : null,
-            last_used_at_diff: is_string($lastUsedAt) ? Carbon::parse($lastUsedAt)->diffForHumans() : null,
+            approved_at: is_string($approvedAt) ? Carbon::parse($approvedAt)->toIso8601String() : null,
+            last_used_at: is_string($lastUsedAt) ? Carbon::parse($lastUsedAt)->toIso8601String() : null,
         );
     }
 }

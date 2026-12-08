@@ -1,5 +1,6 @@
 import { Head } from '@inertiajs/react';
 import Heading from '@/components/heading';
+import { ListPagination } from '@/components/list-pagination';
 import { ListToolbar } from '@/components/list-toolbar';
 import { useListFilters } from '@/hooks/use-list-filters';
 import { CreatePermissionDialog } from '@/pages/permissions/partials/create-permission-dialog';
@@ -9,6 +10,7 @@ import type { PermissionIndexProps } from '@/types';
 
 export default function PermissionsIndex({
     permissions,
+    pagination,
     can,
     filters,
 }: PermissionIndexProps) {
@@ -42,6 +44,7 @@ export default function PermissionsIndex({
                             : 'No permissions have been created.'
                     }
                 />
+                <ListPagination pagination={pagination} noun="permissions" />
             </div>
         </>
     );

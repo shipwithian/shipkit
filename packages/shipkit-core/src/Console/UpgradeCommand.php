@@ -8,6 +8,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use InvalidArgumentException;
 use RuntimeException;
+use ShipKit\Core\Console\Concerns\ReadsStringOptions;
 use ShipKit\Core\Upgrade\FileChange;
 use ShipKit\Core\Upgrade\TemplateUpgrade;
 use ShipKit\Core\Upgrade\TemplateVersion;
@@ -24,6 +25,8 @@ use ShipKit\Core\Upgrade\TemplateVersion;
 #[Description('Show, and with --apply make, the changes that move the project\'s template files to a newer ShipKit release')]
 class UpgradeCommand extends Command
 {
+    use ReadsStringOptions;
+
     public function handle(TemplateVersion $template, TemplateUpgrade $upgrade): int
     {
         try {
@@ -118,12 +121,5 @@ class UpgradeCommand extends Command
         $version = ltrim((string) InstalledVersions::getPrettyVersion('shipwithian/shipkit-core'), 'v');
 
         return preg_match(TemplateVersion::VERSION_PATTERN, $version) ? $version : null;
-    }
-
-    private function stringOption(string $name): ?string
-    {
-        $value = $this->option($name);
-
-        return is_string($value) && $value !== '' ? $value : null;
     }
 }

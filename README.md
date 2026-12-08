@@ -355,7 +355,7 @@ git remote add origin https://github.com/YOUR_GITHUB_OWNER/YOUR_PROJECT.git
 git push -u origin main
 ```
 
-The generated repository is now independent from ShipKit. Its version sequence and release tags should be established separately from the template. Next, set up its two branches: see [Branches and deploys](#branches-and-deploys).
+The generated repository is now independent from ShipKit. Its version sequence and release tags should be established separately from the template. Next, set up the trunk and the deploy: see [Trunk and deploys](#trunk-and-deploys).
 
 ### 2. Install and initialize the application
 
@@ -402,18 +402,22 @@ The development command starts the configured Laravel and frontend development p
 
 Local mail goes to [Mailpit](https://mailpit.axllent.org) on `127.0.0.1:1025`. When the `mailpit` binary is installed (`brew install mailpit`), `composer dev` runs it as the `mail` process (registered by `shipkit-core`; set `dev.mailpit` to `false` in `config/shipkit.php` to turn it off), and verification, password reset, and other emails land in the inbox at http://localhost:8025. Without Mailpit, set `MAIL_MAILER=log` to write emails to `storage/logs/laravel.log` instead. Tests always use the `array` mailer.
 
-## Branches and deploys
+## Trunk and deploys
 
-A ShipKit project works on two branches, so merging a pull request never deploys by itself:
+A ShipKit project has one branch, `main`, and no pull requests. Every change reaches it as a small increment:
 
 ```text
-your branch ──pull request──▶ staging ──release pull request──▶ main ──▶ deploy
+small commit ──shipkit:ship──▶ main ──CI green──▶ deploy
+                    └── after the push: review ──▶ `review` issue ──▶ fixed in the next increment
 ```
 
-- **`staging`** is where work collects. Every pull request targets it, and it is GitHub's default branch, so `gh pr create` and Dependabot pick it without being told.
-- **`main`** is what is live. The only pull requests into it are the release, from `staging`, and an urgent hotfix. Point your host's production environment at `main`: on Laravel Cloud, which deploys on every push to an environment's branch, a release is then the only thing that deploys.
+The idea is trunk-based development:
 
-Agents follow the same flow: it is in the guidelines every session loads and in the `branches` rule, and the `pull request base` workflow fails a pull request that targets the wrong branch.
+- **Big batches are the danger, not the trunk.** Small increments, validated often, are what keep a system robust, and integrating them often surfaces bugs while they are still small.
+- **The trunk is always deployable** because every check runs before every push and CI decides every deploy. That is engineering, not process.
+- **The review is feedback, not a gate.** It runs after the push, in a fresh session that did not write the code. It checks the code against the project's rules and the ticket, and flags any check that was weakened. Its findings are fixed in the next increment.
+
+Agents follow the same flow: it is in the guidelines every session loads and in the `branches` rule.
 
 ### Set it up once
 
@@ -423,15 +427,15 @@ After the first push, with the [GitHub CLI](https://cli.github.com) signed in:
 php artisan shipkit:doctor --fix
 ```
 
-It lists what it will change and asks before it does anything. It creates `staging` from `main`, makes `staging` the default branch, turns on "Automatically delete head branches", and installs ShipKit's agent definitions. Then, where the app is hosted, set the production environment's branch to `main`. On Laravel Cloud you can add a second environment on `staging` to preview what the next release holds.
+It lists what it will change and asks before it does anything. It makes `main` the default branch, creates the `review` label, and installs ShipKit's agent definitions.
 
-Before a pull request merges, have it reviewed by a session that did not write it. With the [Claude Code CLI](https://code.claude.com) signed in, on the pull request's branch:
+Then make CI decide the deploy. In Laravel Cloud, open the production environment's Settings → Deployments, turn off push to deploy, turn on the deploy hook, and store its URL as a repository secret:
 
 ```bash
-php artisan shipkit:review
+gh secret set LARAVEL_CLOUD_DEPLOY_HOOK
 ```
 
-It runs the `review-diff` skill in a fresh read-only session on your machine (on your Claude plan; nothing runs in CI), posts the report on the pull request, and sets the `shipkit/review` status that branch protection requires. `--dry-run` prints the review without publishing it.
+The `tests` workflow's `deploy` job calls it with the exact commit CI tested, once every check passes.
 
 Check the setup at any time:
 
@@ -441,74 +445,69 @@ php artisan shipkit:doctor
 
 ### Every day
 
-Start from `staging`:
+Commit one working step at a time on `main`, or on a local branch or worktree that lives a few hours, each with its test, and reference the ticket in the message ("Refs #41"). Then ship it:
 
 ```bash
-git switch -c my-change origin/staging
+php artisan shipkit:ship
 ```
 
-Open a pull request. It targets `staging` because that is the default branch:
+It rebases onto `origin/main`, runs `composer ci:check`, and pushes only when every check is green. Then it reviews what it pushed with the `review-diff` skill in a fresh read-only session on your machine (with the [Claude Code CLI](https://code.claude.com) signed in, on your Claude plan; nothing runs in CI). It sets the `shipkit/review` status on the commit, and files any findings as one issue labelled `review`. From a branch, it pushes to `main` and never pushes the branch itself. It also refuses commits that delete, thin, or skip a test `.ai/rules/enforcement.md` pairs with a rule, unless a commit names the test and says why with a `Weakens-check: <TestName> <reason>` trailer, and CI checks the same on every push. It warns when a batch grows past 400 changed lines, or when its oldest commit is more than a day old: ship smaller, and ship at least daily.
+
+Fix open `review` issues before new work:
 
 ```bash
-gh pr create --fill
+gh issue list --label review --state open
 ```
 
-Merge it once the checks pass, and delete the branch:
+To review commits yourself, without publishing anything:
 
 ```bash
-gh pr merge --merge --delete-branch
+php artisan shipkit:review
 ```
+
+### When something breaks
+
+Revert first, then fix forward. A fix is just the next increment:
+
+```bash
+git revert <sha>
+```
+
+```bash
+php artisan shipkit:ship
+```
+
+### Unfinished work
+
+Work that is not ready for users ships switched off, behind a flag, instead of waiting on a branch. A flag is a [Laravel Pennant](https://laravel.com/docs/pennant) class in `app/Flags` that extends `ShipKit\Core\Flags\Flag`, and it starts off:
+
+```php
+#[Name('new-checkout')]
+final class NewCheckout extends Flag {}
+```
+
+Check it with `Feature::for($user)->active(NewCheckout::class)`, or `flags['new-checkout']` in a page. Try it in production yourself, then switch it on for everyone:
+
+```bash
+php artisan shipkit:flag new-checkout on --user=1
+```
+
+```bash
+php artisan shipkit:flag new-checkout on
+```
+
+Every flag must be named in a test, and CI runs the suite a second time with every flag on, so both states stay green. Once a flag is on for everyone, remove it and the code behind its off state; `shipkit:doctor` reminds you after 30 days.
 
 ### Release
 
-When `staging` holds what you want live, open the release:
-
-```bash
-gh pr create --base main --head staging --title "Release"
-```
-
-Merge it with a merge commit, never a squash or a rebase, so the two branches stay in step. Merging it is what deploys, so it is the maintainer's to merge, never an agent's:
-
-```bash
-gh pr merge --merge
-```
-
-### Hotfix
-
-For a fix that cannot wait for the next release, branch from `main`:
-
-```bash
-git switch -c hotfix/short-name origin/main
-```
-
-Open it against `main`, and merge it:
-
-```bash
-gh pr create --base main --fill
-```
-
-Then bring the fix back, so the next release does not undo it:
-
-```bash
-gh pr create --base staging --head main --title "Bring the hotfix back to staging"
-```
-
-### One branch instead
-
-To work on `main` alone, set `SHIPKIT_INTEGRATION_BRANCH=main` in `.env`, and tell the workflow:
-
-```bash
-gh variable set SHIPKIT_INTEGRATION_BRANCH --body main
-```
-
-Every pull request then targets `main`, and every merge deploys.
+A release is a version tag on `main`. There is nothing to merge: `main` is always what would ship.
 
 ## New-project checklist
 
 Before starting business features:
 
 - [ ] Create the project with the Laravel installer, or initialize an empty repository from a ShipKit release tag.
-- [ ] Run `php artisan shipkit:doctor --fix` to create `staging` and set the GitHub settings, and point the host's production environment at `main` ([Branches and deploys](#branches-and-deploys)).
+- [ ] Run `php artisan shipkit:doctor --fix`, and make CI decide the deploy with the host's deploy hook ([Trunk and deploys](#trunk-and-deploys)).
 - [ ] Update `APP_NAME`, `APP_URL`, and project branding.
 - [ ] Update the root package name, description, and keywords in `composer.json`.
 - [ ] Replace the placeholder landing page copy in `resources/js/pages/welcome/partials/content.ts`.

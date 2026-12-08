@@ -25,6 +25,10 @@ Abilities are `#[TypeScript]` classes of booleans named for the policy abilities
 
 Resources and prop mapping do not query the database or trigger lazy loading. The controller, Action, or Query object loads what the response needs first.
 
+## Send dates as ISO 8601 strings
+
+API resources and Inertia props send every date with `toIso8601String()`, under the attribute's own name (`created_at`), and the page formats it for the reader: `relativeTime()` from `@/lib/relative-time` for "3 days ago". A date formatted on the server takes the server's locale and time zone and freezes at render time; `ArchitectureTest` fails on `diffForHumans()` and the other display formats in `app/Http/Props`.
+
 ## Version API resources
 
 JSON API endpoints return a Resource under `app/Http/Resources/Api/V{n}`, or a purpose-built `JsonResponse` when no model is returned.
@@ -37,4 +41,4 @@ A collection returns the resource collection under `data`. A create returns 201 
 
 A list page also receives a `filters` prop with the search and filters it was rendered with: `App\Http\Props\SearchFilters` for a search box alone, or a `#[TypeScript]` class of the feature's own (`UserListFilters`) with one nullable property per filter. The controller reads them from a Form Request that validates them (`search` up to 100 characters, each filter an existing value) and passes the same values to the Query.
 
-The Query returns a paginator with `withQueryString()`. The page's props class holds a list prop named for the resource (`entries`), mapped from `$paginator->items()`, and a `pagination` prop: a `#[TypeScript]` class with `current_page`, `last_page`, `total`, `previous_page_url`, and `next_page_url`.
+The Query returns a paginator with `withQueryString()`, so an index page never loads every row; `ArchitectureTest` fails on an `index()` that renders a page from Queries none of which paginates. A page's other lists, such as the options of a filter, come from their own Query (`AssignableRoleListQuery`) and may return a collection. The page's props class holds a list prop named for the resource (`entries`), mapped from `$paginator->items()`, and a `pagination` prop: a `#[TypeScript]` class with `current_page`, `last_page`, `total`, `previous_page_url`, and `next_page_url`.

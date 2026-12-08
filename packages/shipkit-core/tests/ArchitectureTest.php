@@ -87,6 +87,12 @@ it('keeps each kind of class in its standard folder', function () {
     expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
 });
 
+it('keeps every flag switchable and tested', function () {
+    $violations = ProjectLayout::current()->flagViolations();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
 it('follows the MCP tool conventions', function () {
     $violations = ProjectLayout::current()->toolConventionViolations();
 
@@ -122,25 +128,49 @@ it('lists every exposed field instead of serializing whole models', function () 
 });
 
 it('receives the acting user instead of reading ambient request state', function () {
-    $layout = ProjectLayout::current();
-    $violations = [];
-    $folders = [
-        ...array_map(fn (string $feature): string => "app/Actions/{$feature}", $layout->features()),
-        ...array_map(fn (string $feature): string => "app/Queries/{$feature}", $layout->features()),
-        'app/Models',
-        'app/Policies',
-        'app/Exceptions',
-    ];
+    $violations = ProjectLayout::current()->ambientStateViolations();
 
-    foreach ($folders as $folder) {
-        foreach ($layout->phpFiles($folder) as $path) {
-            if (preg_match_all('/\bauth\(|\bAuth::(?:user|id|check|guest|hasUser)\b|\brequest\(|\bsession\(/', (string) file_get_contents($path), $matches)) {
-                foreach ($matches[0] as $match) {
-                    $violations[] = "{$path}: {$match} (take the acting user as a `User \$actor` parameter; the controller passes \$request->user())";
-                }
-            }
-        }
-    }
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
+it('writes and causes side effects only through Actions, never in controllers or tools', function () {
+    $violations = ProjectLayout::current()->deliverySideEffectViolations();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
+it('keeps Query objects read-only', function () {
+    $violations = ProjectLayout::current()->queryWriteViolations();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
+it('gives every Action and Query one public handle method that names the acting user actor', function () {
+    $violations = ProjectLayout::current()->useCaseShapeViolations();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
+it('paginates the main list of every index page', function () {
+    $violations = ProjectLayout::current()->unpaginatedIndexViolations();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
+it('gives every model a factory', function () {
+    $violations = ProjectLayout::current()->modelsWithoutFactories();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
+it('gives each broken rule its own exception class', function () {
+    $violations = ProjectLayout::current()->exceptionShapeViolations();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
+it('sends dates in Inertia props as ISO 8601 strings', function () {
+    $violations = ProjectLayout::current()->propDateViolations();
 
     expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
 });

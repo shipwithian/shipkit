@@ -16,6 +16,7 @@
         "laravel/framework": "^13.17",
         "laravel/mcp": "^1.2",
         "laravel/passport": "^13.11",
+        "laravel/pennant": "^1.28",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
         "shipwithian/shipkit-core": "@dev",

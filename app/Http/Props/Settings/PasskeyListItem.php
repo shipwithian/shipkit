@@ -12,8 +12,8 @@ final readonly class PasskeyListItem
         public int $id,
         public string $name,
         public ?string $authenticator,
-        public ?string $created_at_diff,
-        public ?string $last_used_at_diff,
+        public ?string $created_at,
+        public ?string $last_used_at,
     ) {}
 
     public static function from(Passkey $passkey): self
@@ -22,8 +22,8 @@ final readonly class PasskeyListItem
             id: $passkey->id,
             name: $passkey->name,
             authenticator: $passkey->authenticator,
-            created_at_diff: $passkey->created_at?->diffForHumans(),
-            last_used_at_diff: $passkey->last_used_at?->diffForHumans(),
+            created_at: $passkey->created_at?->toIso8601String(),
+            last_used_at: $passkey->last_used_at?->toIso8601String(),
         );
     }
 }

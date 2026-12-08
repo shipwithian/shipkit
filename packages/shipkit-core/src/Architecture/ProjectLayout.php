@@ -5,6 +5,7 @@ namespace ShipKit\Core\Architecture;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
@@ -298,7 +299,342 @@ class ProjectLayout
             return is_subclass_of($class, Model::class);
         }
 
-        return (bool) preg_match('/\bextends\s+\\\\?(?:[\w\\\\]*\\\\)?(?:Model|Pivot|MorphPivot|Authenticatable)\b/', (string) file_get_contents($path));
+        return $this->extendsAnyOf((string) file_get_contents($path), ['Model', 'Pivot', 'MorphPivot', 'Authenticatable']);
+    }
+
+    /**
+     * Whether PHP source declares a class extending one of these short class names, with or
+     * without a namespace before it.
+     *
+     * @param  list<string>  $classes
+     */
+    private function extendsAnyOf(string $source, array $classes): bool
+    {
+        return (bool) preg_match('/\bextends\s+\\\\?(?:[\w\\\\]*\\\\)?(?:'.implode('|', $classes).')\b/', $source);
+    }
+
+    /**
+     * A write or a side effect: saving, changing, or deleting a model or its relations, sending a
+     * notification or mail, a password reset link, or dispatching an event.
+     */
+    private const string SIDE_EFFECT_PATTERN = '/->(?:save|update|delete|create|forceDelete|forceFill|attach|sync|detach|notify)\(|\b(?:Mail|Notification)::\w+|\bPassword::broker\b|\b\w+::dispatch(?:Sync|AfterResponse|If|Unless)?\(|(?<![\w>:$])(?:event|dispatch|dispatch_sync)\(/';
+
+    /**
+     * Places where controllers and MCP tools write or cause a side effect themselves instead of
+     * calling one Action. Files in `shipkit.architecture.delivery_side_effects` are skipped.
+     *
+     * @return list<string>
+     */
+    public function deliverySideEffectViolations(): array
+    {
+        /** @var array<string, string> $exceptions */
+        $exceptions = (array) $this->config('architecture.delivery_side_effects', []);
+        $violations = [];
+
+        foreach ([...$this->phpFiles('app/Http/Controllers'), ...$this->phpFiles('app/Mcp/Tools')] as $path) {
+            $relative = $this->relativePath($path);
+
+            if (array_key_exists($relative, $exceptions)) {
+                continue;
+            }
+
+            if (preg_match_all(self::SIDE_EFFECT_PATTERN, $this->withoutComments((string) file_get_contents($path)), $matches)) {
+                foreach (array_unique($matches[0]) as $match) {
+                    $violations[] = "{$relative}: {$match} (a controller or tool writes and causes side effects through one Action; move it into app/Actions/{Feature})";
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Places where a Query object writes or causes a side effect: the writes and side effects a
+     * controller may not cause, plus dispatching a job and writing the cache. A Query only reads.
+     *
+     * @return list<string>
+     */
+    public function queryWriteViolations(): array
+    {
+        $violations = [];
+
+        foreach ($this->features() as $feature) {
+            foreach ($this->phpFiles("app/Queries/{$feature}") as $path) {
+                $source = $this->withoutComments((string) file_get_contents($path));
+                preg_match_all(self::SIDE_EFFECT_PATTERN, $source, $writes);
+                preg_match_all('/\bCache::(?:put|add|forever|forget|flush|increment|decrement|remember\w*)\(/', $source, $dispatches);
+
+                foreach (array_unique([...$writes[0], ...$dispatches[0]]) as $match) {
+                    $violations[] = "{$this->relativePath($path)}: {$match} (a Query only reads; move the write into an Action)";
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Actions and Queries that break their shape: one public `handle()` (and a constructor), and,
+     * when `handle()` takes a user, the first one is the acting user, named `$actor`. Shared
+     * helpers belong on a model scope or a service, never as a second public method another
+     * class calls.
+     *
+     * @return list<string>
+     */
+    public function useCaseShapeViolations(): array
+    {
+        $violations = [];
+
+        foreach ($this->features() as $feature) {
+            foreach ([...$this->phpFiles("app/Actions/{$feature}"), ...$this->phpFiles("app/Queries/{$feature}")] as $path) {
+                $source = $this->withoutComments((string) file_get_contents($path));
+                $relative = $this->relativePath($path);
+
+                preg_match_all('/\bpublic\s+(?:static\s+)?function\s+(\w+)\s*\(/', $source, $methods);
+
+                foreach (array_diff($methods[1], ['handle', '__construct']) as $method) {
+                    $violations[] = "{$relative}: public {$method}() (an Action or Query has one public method, handle(); move a shared helper to a model scope or a service in app/Services)";
+                }
+
+                if (preg_match('/function\s+handle\s*(\((?:[^()]++|(?1))*\))/', $source, $handle)
+                    && preg_match('/(?:^|[,(|?\s])\\\\?(?:[\w\\\\]*\\\\)?User\s+\$(\w+)/', $handle[1], $user)
+                    && $user[1] !== 'actor') {
+                    $violations[] = "{$relative}: handle(User \${$user[1]}) (name the acting user \$actor, the controller's \$request->user())";
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Controller `index()` actions that render an Inertia page from Query objects none of which
+     * returns a paginator, so the list loads every row. A page may use other Queries too, such as
+     * the options of a filter, as long as its main list paginates. Controllers in
+     * `shipkit.architecture.unpaginated_index_pages` are skipped.
+     *
+     * @return list<string>
+     */
+    public function unpaginatedIndexViolations(): array
+    {
+        /** @var array<string, string> $exceptions */
+        $exceptions = (array) $this->config('architecture.unpaginated_index_pages', []);
+        $violations = [];
+
+        foreach ($this->phpFiles('app/Http/Controllers') as $path) {
+            $relative = $this->relativePath($path);
+            $source = $this->withoutComments((string) file_get_contents($path));
+
+            if (array_key_exists($relative, $exceptions)
+                || ! preg_match('/function\s+index\s*\((.*?)\)\s*:[^{]*\{(.*?)(?=\n    (?:public|protected|private)\s+function|\n}\s*$)/s', $source, $index)
+                || ! str_contains($index[2], 'Inertia::render(')) {
+                continue;
+            }
+
+            preg_match_all('/\b(\w+Query)\s+\$\w+/', $index[1], $queries);
+
+            if ($queries[1] === []) {
+                continue;
+            }
+
+            preg_match_all('/^use\s+([\w\\\\]+)\s*;/m', $source, $imports);
+            $paginates = false;
+
+            foreach ($queries[1] as $query) {
+                $class = collect($imports[1])->first(fn (string $import): bool => class_basename($import) === $query);
+                $file = $class === null ? null : $this->path('app/'.str_replace('\\', '/', Str::after($class, $this->appNamespace())).'.php');
+
+                if ($file !== null && is_file($file)
+                    && preg_match('/function\s+handle\s*\([^)]*\)\s*:\s*\??([\w\\\\|]+)/', (string) file_get_contents($file), $returns)
+                    && preg_match('/\b(?:LengthAwarePaginator|Paginator|CursorPaginator)\b/', $returns[1])) {
+                    $paginates = true;
+                }
+            }
+
+            if (! $paginates) {
+                $violations[] = "{$relative}: index() lists ".implode(', ', $queries[1]).' without a paginator (return ->paginate(25)->withQueryString() from the list Query, as UserRoleListQuery does)';
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Models in `app/Models` without a factory: each one, other than a pivot, uses `HasFactory`
+     * and has `database/factories/{Model}Factory.php`, so tests build it the same way. Models in
+     * `shipkit.architecture.models_without_factories` are skipped.
+     *
+     * @return list<string>
+     */
+    public function modelsWithoutFactories(): array
+    {
+        /** @var array<string, string> $exceptions */
+        $exceptions = (array) $this->config('architecture.models_without_factories', []);
+        $violations = [];
+
+        foreach ($this->phpFiles('app/Models') as $path) {
+            $relative = $this->relativePath($path);
+            $source = $this->withoutComments((string) file_get_contents($path));
+            $model = pathinfo($path, PATHINFO_FILENAME);
+
+            if (array_key_exists($relative, $exceptions)
+                || ! preg_match('/^\s*(?:final\s+|abstract\s+)*class\s+'.$model.'\b/m', $source)
+                || preg_match('/^\s*abstract\s+class\b/m', $source)
+                || $this->extendsAnyOf($source, ['Pivot', 'MorphPivot'])) {
+                continue;
+            }
+
+            if (! preg_match('/\buse\s+[^;]*\bHasFactory\b/', $source)) {
+                $violations[] = "{$relative}: uses no HasFactory (add `use HasFactory;` and database/factories/{$model}Factory.php)";
+            }
+
+            if (! is_file($this->path("database/factories/{$model}Factory.php"))) {
+                $violations[] = "{$relative}: has no database/factories/{$model}Factory.php (create it with php artisan make:factory {$model}Factory --model={$model})";
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Exceptions that name more than one broken rule through static constructors. Each broken
+     * rule is its own class in `app/Exceptions`, named for the rule, so a test, a log, or an AI
+     * client can tell which rule failed.
+     *
+     * @return list<string>
+     */
+    public function exceptionShapeViolations(): array
+    {
+        $violations = [];
+
+        foreach ($this->phpFiles('app/Exceptions') as $path) {
+            if (preg_match_all('/\bpublic\s+static\s+function\s+(\w+)\s*\(/', $this->withoutComments((string) file_get_contents($path)), $methods)) {
+                foreach ($methods[1] as $method) {
+                    $violations[] = "{$this->relativePath($path)}: static {$method}() (give each broken rule its own exception class, named for the rule)";
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Inertia props that format a date for display on the server. Props send dates as ISO 8601
+     * strings, as API resources do, and the page formats them in the reader's locale and time
+     * zone, so a date has one shape everywhere it leaves the application.
+     *
+     * @return list<string>
+     */
+    public function propDateViolations(): array
+    {
+        $violations = [];
+
+        foreach ($this->phpFiles('app/Http/Props') as $path) {
+            if (preg_match_all('/->\s*(diffForHumans|isoFormat|toFormattedDateString|toDayDateTimeString)\s*\(/', $this->withoutComments((string) file_get_contents($path)), $calls)) {
+                foreach (array_unique($calls[1]) as $call) {
+                    $violations[] = "{$this->relativePath($path)}: {$call}() (send the date with toIso8601String() and format it on the page)";
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * A project file's path relative to the project root.
+     */
+    private function relativePath(string $path): string
+    {
+        return ltrim(substr($path, strlen($this->path())), '/');
+    }
+
+    /**
+     * Places where Actions, Queries, models, policies, exceptions, services, jobs, listeners,
+     * notifications, console commands, and MCP support classes read the request's user or
+     * state instead of taking the acting user as a parameter: `auth()`, `Auth::user()`,
+     * `request()`, `session()`, and a Pennant check against the default scope, which is the
+     * signed-in user, instead of `Feature::for($actor)`.
+     *
+     * @return list<string>
+     */
+    public function ambientStateViolations(): array
+    {
+        $violations = [];
+        $folders = [
+            ...array_map(fn (string $feature): string => "app/Actions/{$feature}", $this->features()),
+            ...array_map(fn (string $feature): string => "app/Queries/{$feature}", $this->features()),
+            'app/Models',
+            'app/Policies',
+            'app/Exceptions',
+            'app/Services',
+            'app/Jobs',
+            'app/Listeners',
+            'app/Notifications',
+            'app/Console',
+            'app/Mcp/Support',
+        ];
+
+        foreach ($folders as $folder) {
+            foreach ($this->phpFiles($folder) as $path) {
+                $source = $this->withoutComments((string) file_get_contents($path));
+
+                if (preg_match_all('/\bauth\(|\bAuth::(?:user|id|check|guest|hasUser)\b|\brequest\(|\bsession\(/', $source, $matches)) {
+                    foreach ($matches[0] as $match) {
+                        $violations[] = "{$path}: {$match} (take the acting user as a `User \$actor` parameter; the controller passes \$request->user())";
+                    }
+                }
+
+                if (preg_match_all('/\bFeature::(?!for\b|globally\b|name\b|define\b|discover\b|purge\b|flushCache\b)\w+/', $source, $matches)) {
+                    foreach ($matches[0] as $match) {
+                        $violations[] = "{$path}: {$match} (check flags for the acting user: Feature::for(\$actor)->active(...))";
+                    }
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Flags that break ShipKit's flag conventions: each class in `app/Flags` extends
+     * `ShipKit\Core\Flags\Flag`, so it starts off and switches with `shipkit:flag`; has a
+     * `#[Name]`, the key pages read it by; and is named in at least one test under `tests/`, so
+     * the work behind it is tested before it ships.
+     *
+     * @return list<string>
+     */
+    public function flagViolations(): array
+    {
+        $flags = $this->phpFiles('app/Flags');
+        $violations = array_map(
+            fn (string $path): string => substr($path, strlen($this->path()) + 1).' is a Pennant feature outside app/Flags. Move it to app/Flags as a class extending ShipKit\\Core\\Flags\\Flag',
+            $this->phpFiles('app/Features'),
+        );
+
+        if ($flags === []) {
+            return $violations;
+        }
+
+        $tests = implode("\n", array_map(fn (string $path): string => $this->withoutComments((string) file_get_contents($path)), $this->phpFiles('tests')));
+
+        foreach ($flags as $path) {
+            $relative = substr($path, strlen($this->path()) + 1);
+            $class = basename($path, '.php');
+
+            if (! $this->extendsAnyOf($this->withoutComments((string) file_get_contents($path)), ['Flag'])) {
+                $violations[] = "{$relative} must extend ShipKit\\Core\\Flags\\Flag, so it starts off and switches with php artisan shipkit:flag";
+            }
+
+            if (! preg_match('/#\[Name\(\s*[\'"][a-z0-9]+(?:-[a-z0-9]+)*[\'"]\s*\)\]/', (string) file_get_contents($path))) {
+                $violations[] = "{$relative} needs a kebab-case #[Name('...')] attribute (Laravel\\Pennant\\Attributes\\Name): pages read the flag by that name, as flags['name']";
+            }
+
+            if (! preg_match('/\b'.preg_quote($class, '/').'\b/', $tests)) {
+                $violations[] = "{$relative} is not named in any test under tests/. Test the work behind it with the flag on and off: Feature::for(\$user)->activate({$class}::class)";
+            }
+        }
+
+        return $violations;
     }
 
     /**

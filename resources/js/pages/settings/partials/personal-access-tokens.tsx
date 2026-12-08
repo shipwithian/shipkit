@@ -7,6 +7,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { relativeTime } from '@/lib/relative-time';
 import { RevokeRow } from '@/pages/settings/partials/revoke-row';
 import type { PersonalAccessTokenListItem } from '@/types';
 
@@ -101,11 +102,12 @@ export function PersonalAccessTokens({
                             icon={KeySquare}
                             title={token.name ?? 'Unnamed token'}
                             details={[
-                                `Created ${token.created_at_diff}`,
-                                token.last_used_at_diff &&
-                                    `Last used ${token.last_used_at_diff}`,
-                                token.expires_at_diff &&
-                                    `Expires ${token.expires_at_diff}`,
+                                token.created_at &&
+                                    `Created ${relativeTime(token.created_at)}`,
+                                token.last_used_at &&
+                                    `Last used ${relativeTime(token.last_used_at)}`,
+                                token.expires_at &&
+                                    `Expires ${relativeTime(token.expires_at)}`,
                             ]}
                             confirmTitle="Revoke this token?"
                             confirmDescription="Scripts using it will stop working immediately."

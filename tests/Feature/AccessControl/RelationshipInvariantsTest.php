@@ -1,7 +1,7 @@
 <?php
 
 use App\Exceptions\LastSuperAdminCannotBeRemoved;
-use App\Exceptions\ProtectedRecordCannotBeChanged;
+use App\Exceptions\ProtectedPermissionCannotBeRemoved;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
@@ -21,7 +21,7 @@ beforeEach(function () {
 describe('a protected role keeps its protected permissions', function () {
     it('refuses every way of taking one away', function (Closure $remove) {
         expect(fn () => $remove($this->superAdminRole, $this->protectedPermission))
-            ->toThrow(ProtectedRecordCannotBeChanged::class);
+            ->toThrow(ProtectedPermissionCannotBeRemoved::class);
 
         expect($this->superAdminRole->fresh()->hasPermissionTo($this->protectedPermission->name))->toBeTrue();
     })->with([

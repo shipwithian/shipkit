@@ -15,7 +15,7 @@ Pass the trusted actor, parent model, and typed filters; never a Form Request. A
 
 ## Resolve one record through the actor
 
-A Query may also resolve a single record the actor owns, such as `ApiTokenQuery` finding one of the user's tokens. It looks the record up through the actor's relation (`$user->tokens()->findOrFail($id)`) and lets `ModelNotFoundException` answer 404, so a record that belongs to someone else looks the same as one that does not exist.
+A Query may also resolve a single record the actor owns, such as `ApiTokenQuery` finding one of the user's tokens. It looks the record up through the actor's relation (`$actor->tokens()->findOrFail($id)`) and lets `ModelNotFoundException` answer 404, so a record that belongs to someone else looks the same as one that does not exist.
 
 ## Search with SearchesText
 
@@ -23,4 +23,4 @@ A Query behind a list page takes its search and filters as nullable typed parame
 
 ## Never write
 
-Query objects do not create, update, or delete records and do not dispatch side effects.
+Query objects do not create, update, or delete records and do not dispatch side effects. That includes jobs, events, notifications, and cache writes; `ArchitectureTest` refuses them in `app/Queries`.

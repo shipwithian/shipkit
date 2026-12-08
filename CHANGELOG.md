@@ -2,6 +2,35 @@
 
 ShipKit follows [semantic versioning](https://semver.org). A project created from ShipKit is a one-time copy and starts its own version sequence; the enforcement that must keep improving after creation lives in [`shipwithian/shipkit-core`](packages/shipkit-core/CHANGELOG.md), which projects update with Composer.
 
+## Unreleased: 8.0
+
+Requires `shipwithian/shipkit-core` 8.0, whose new architecture checks this template passes.
+
+- **`$actor` everywhere:** the Settings and Auth Actions and Queries that named the acting user `$user` now name it `$actor`. The personal access client ids moved to `OAuthClient::personalAccessIds()`, connected apps to the `OAuthClient::connectedTo()` scope, and the API two-factor cache key to `App\Services\Auth\ApiTwoFactorChallengeCache`.
+- **Roles and permissions paginate:** both pages list 25 at a time with `ListPagination`, and the `list_roles` MCP tool takes a `page` and returns `pagination`. The users page's role filter reads every role from the new `AssignableRoleListQuery`.
+- **Factories:** `Role` and `Permission` have factories, with the `web` guard.
+- **Protected records:** `ProtectedRecordCannotBeChanged` is split into one class per rule: `ProtectedRoleCannotBeRenamed`, `ProtectedRoleCannotBeDeleted`, `ProtectedPermissionCannotBeRenamed`, `ProtectedPermissionCannotBeDeleted`, `ProtectedPermissionCannotBeRemoved`, and `ProtectionMarkerCannotBeChanged`. Messages and fields are unchanged.
+- **Dates on the settings pages:** the passkey, personal access token, and connected app props send `created_at`, `last_used_at`, `expires_at`, and `approved_at` as ISO 8601 strings instead of the `*_diff` fields, and the pages format them with the new `relativeTime()` in `resources/js/lib/relative-time.ts`.
+- **Auth API:** sending the email verification link and the password reset link moved from the API controllers into `SendApiEmailVerificationAction` and `SendApiPasswordResetLinkAction`.
+
+## Unreleased: 7.0
+
+Requires `shipwithian/shipkit-core` 7.0, which moves ShipKit to trunk-based development: one branch, `main`, no pull requests. [UPGRADE.md](packages/shipkit-core/UPGRADE.md#upgrading-to-70) has the steps.
+
+- **Workflow:** every change is pushed to `main` with `php artisan shipkit:ship`, and `SHIPKIT_TRUNK` (`main`) replaces `SHIPKIT_INTEGRATION_BRANCH`.
+- **Deploys:** the `tests` workflow's new `deploy` job calls the host's deploy hook (`LARAVEL_CLOUD_DEPLOY_HOOK`) with the tested commit, once `ci`, `flags-on`, and both `concurrency` jobs pass, so push to deploy can be turned off.
+- **Weakened checks:** the `ci` job runs `shipkit:checks` on every push, with the full history checked out.
+- **Flags:** Laravel Pennant is installed, with its `features` table. The shared `flags` prop tells pages which flags are on, and a `flags-on` CI job, which `deploy` waits for, runs the suite with every flag on.
+- **Removed:**
+    - the `pull request base` workflow;
+    - `.github/CODEOWNERS` and `CodeOwnersTest`;
+    - `staging` from the CI triggers.
+- **Dependabot:** targets `main`. Its pull requests are the only ones left.
+- **Docs:**
+    - The README's "Trunk and deploys" replaces "Branches and deploys".
+    - `docs/branch-protection.md` is one small ruleset plus the move from the pull request workflow.
+    - `docs/releasing.md` drops the release pull request.
+
 ## 6.0.1 (2026-11-24)
 
 Requires `shipwithian/shipkit-core` 6.0.1. Nothing to upgrade by hand: `composer update shipwithian/shipkit-core` runs `boost:update`, which recompiles `CLAUDE.md` and `AGENTS.md`.

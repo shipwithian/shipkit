@@ -78,6 +78,22 @@ it('only references repository paths that exist', function () {
     expect($broken)->toBeEmpty(implode(PHP_EOL, $broken));
 });
 
+it('describes the trunk workflow, not pull requests', function () {
+    $leftovers = [];
+
+    foreach (agentDocuments() as $document) {
+        foreach (file($document) ?: [] as $number => $line) {
+            $line = preg_replace('/\b(?:no|without) pull requests\b/i', '', $line) ?? $line;
+
+            if (preg_match('/\bPRs?\b|pull requests?|merge requests?|CODEOWNERS|GitLab/i', $line) === 1) {
+                $leftovers[] = Str::after($document, base_path().'/').':'.($number + 1).': '.trim($line);
+            }
+        }
+    }
+
+    expect($leftovers)->toBeEmpty('These lines describe the pull request workflow ShipKit no longer has:'.PHP_EOL.implode(PHP_EOL, $leftovers));
+});
+
 it('only references markdown links that resolve', function () {
     $broken = [];
 

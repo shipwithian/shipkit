@@ -22,7 +22,6 @@ const ARCHIVE_EXCLUDED = [
     'docs/releasing.md' => 'the template maintainer\'s release runbook',
     'docs/how-shipkit-was-built.md' => 'ShipKit\'s own story, not a new project\'s',
     'tests/Feature/ReleasePreparationTest.php' => 'tests the release scripts, which a new project does not receive',
-    '.github/CODEOWNERS' => 'names the template\'s maintainer; a new project names its own',
     'docs/branch-protection.md' => 'the template maintainer\'s runbook for protecting its main branch',
 ];
 

@@ -10,6 +10,7 @@ use App\Http\Props\AccessControl\PermissionAbilities;
 use App\Http\Props\AccessControl\PermissionIndexAbilities;
 use App\Http\Props\AccessControl\PermissionIndexProps;
 use App\Http\Props\AccessControl\PermissionListItem;
+use App\Http\Props\Pagination;
 use App\Http\Props\SearchFilters;
 use App\Http\Requests\AccessControl\ListRequest;
 use App\Http\Requests\AccessControl\StorePermissionRequest;
@@ -27,14 +28,17 @@ class PermissionController extends Controller
     {
         Gate::authorize('viewAny', Permission::class);
 
+        $permissions = $permissionList->handle($request->search());
+
         return Inertia::render('permissions/index', new PermissionIndexProps(
             permissions: array_values(array_map(
                 fn (Permission $permission): PermissionListItem => PermissionListItem::from($permission, new PermissionAbilities(
                     update: Gate::allows('update', $permission),
                     delete: Gate::allows('delete', $permission),
                 )),
-                $permissionList->handle($request->search())->all(),
+                $permissions->items(),
             )),
+            pagination: Pagination::from($permissions),
             filters: new SearchFilters(search: $request->search()),
             can: new PermissionIndexAbilities(create: Gate::allows('create', Permission::class)),
         ));

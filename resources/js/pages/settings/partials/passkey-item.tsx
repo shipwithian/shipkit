@@ -10,6 +10,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { relativeTime } from '@/lib/relative-time';
 import type { PasskeyListItem } from '@/types';
 
 type Props = {
@@ -43,13 +44,14 @@ export function PasskeyItem({ passkey, onDelete }: Props) {
                         )}
                     </div>
                     <p className="text-muted-foreground text-sm">
-                        Added {passkey.created_at_diff}
-                        {passkey.last_used_at_diff && (
+                        {passkey.created_at &&
+                            `Added ${relativeTime(passkey.created_at)}`}
+                        {passkey.last_used_at && (
                             <>
                                 <span className="text-muted-foreground/50 mx-1">
                                     /
                                 </span>
-                                Last used {passkey.last_used_at_diff}
+                                Last used {relativeTime(passkey.last_used_at)}
                             </>
                         )}
                     </p>

@@ -4,22 +4,24 @@ namespace App\Queries\AccessControl;
 
 use App\Concerns\SearchesText;
 use App\Models\Permission;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class PermissionListQuery
 {
     use SearchesText;
 
     /**
-     * Every permission, or the ones whose name contains the search.
+     * The permissions, or the ones whose name contains the search, 25 to a page.
      *
-     * @return Collection<int, Permission>
+     * @return LengthAwarePaginator<int, Permission>
      */
-    public function handle(?string $search = null): Collection
+    public function handle(?string $search = null): LengthAwarePaginator
     {
         return $this->whereContains(Permission::query(), ['name'], $search)
             ->withCount(['roles', 'users'])
             ->orderBy('name')
-            ->get();
+            ->orderBy('id')
+            ->paginate(25)
+            ->withQueryString();
     }
 }

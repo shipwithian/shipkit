@@ -3,8 +3,12 @@
 namespace App\Models;
 
 use App\Exceptions\LastSuperAdminCannotBeRemoved;
-use App\Exceptions\ProtectedRecordCannotBeChanged;
+use App\Exceptions\ProtectedRoleCannotBeDeleted;
+use App\Exceptions\ProtectedRoleCannotBeRenamed;
+use App\Exceptions\ProtectionMarkerCannotBeChanged;
 use App\Exceptions\RoleIsInUse;
+use Database\Factories\RoleFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use ShipKit\Core\AccessControl\SystemRole;
@@ -19,7 +23,8 @@ use Spatie\Permission\Models\Role as SpatieRole;
  */
 class Role extends SpatieRole
 {
-    use GuardsInvariants;
+    /** @use HasFactory<RoleFactory> */
+    use GuardsInvariants, HasFactory;
 
     /**
      * Get the attributes that should be cast.
@@ -54,23 +59,23 @@ class Role extends SpatieRole
     }
 
     /**
-     * @throws ProtectedRecordCannotBeChanged
+     * @throws ProtectedRoleCannotBeRenamed
      */
     public function ensureCanBeRenamedTo(string $name): void
     {
         if ($this->getOriginal('is_protected') && $this->getOriginal('name') !== $name) {
-            throw ProtectedRecordCannotBeChanged::roleRename();
+            throw new ProtectedRoleCannotBeRenamed;
         }
     }
 
     /**
-     * @throws ProtectedRecordCannotBeChanged
+     * @throws ProtectedRoleCannotBeDeleted
      * @throws RoleIsInUse
      */
     public function ensureCanBeDeleted(): void
     {
         if ($this->getOriginal('is_protected')) {
-            throw ProtectedRecordCannotBeChanged::roleDeletion();
+            throw new ProtectedRoleCannotBeDeleted;
         }
 
         if ($this->users()->exists()) {
@@ -79,12 +84,12 @@ class Role extends SpatieRole
     }
 
     /**
-     * @throws ProtectedRecordCannotBeChanged
+     * @throws ProtectionMarkerCannotBeChanged
      */
     public function ensureProtectionIsUnchanged(): void
     {
         if ($this->isDirty('is_protected')) {
-            throw ProtectedRecordCannotBeChanged::protectionMarker();
+            throw new ProtectionMarkerCannotBeChanged;
         }
     }
 

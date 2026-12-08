@@ -7,7 +7,7 @@ description: Move a project's template files to a newer ShipKit release with `ph
 
 A project created from ShipKit gets two kinds of update. `shipkit-core` (checks, rules, skills) comes from Composer. The template's files (controllers, pages, config, workflows) are the project's own, and `php artisan shipkit:upgrade` brings a newer release's changes into them as a three-way merge.
 
-Work on a branch from the integration branch (`vendor/shipwithian/shipkit-core/resources/rules/branches.md`), with a clean working tree.
+Work on the trunk (`vendor/shipwithian/shipkit-core/resources/rules/branches.md`), with a clean working tree.
 
 ## 1. Update the package
 
@@ -65,4 +65,4 @@ php artisan migrate
 composer ci:check
 ```
 
-Fix every failure. Leave the work uncommitted for the user to review, unless they asked you to commit; then open the pull request against the integration branch with the report's counts and the conflicts you resolved.
+Fix every failure. Leave the work uncommitted for the user to review, unless they asked you to commit; then commit with the report's counts and the conflicts you resolved in the message, and ship it with `php artisan shipkit:ship`.

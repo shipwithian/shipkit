@@ -11,9 +11,9 @@ class PasskeyListQuery
     /**
      * @return Collection<int, Passkey>
      */
-    public function handle(User $user): Collection
+    public function handle(User $actor): Collection
     {
-        return $user->passkeys()
+        return $actor->passkeys()
             ->select(['id', 'name', 'credential', 'created_at', 'last_used_at'])
             ->latest()
             ->get();

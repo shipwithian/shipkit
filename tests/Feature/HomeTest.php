@@ -8,7 +8,8 @@ it('renders the landing page for guests', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('welcome')
-            ->where('auth.user', null));
+            ->where('auth.user', null)
+            ->has('flags'));
 });
 
 it('renders the landing page for a signed-in user', function () {

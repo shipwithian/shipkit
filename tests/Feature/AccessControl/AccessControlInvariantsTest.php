@@ -1,7 +1,11 @@
 <?php
 
 use App\Exceptions\PermissionIsInUse;
-use App\Exceptions\ProtectedRecordCannotBeChanged;
+use App\Exceptions\ProtectedPermissionCannotBeDeleted;
+use App\Exceptions\ProtectedPermissionCannotBeRenamed;
+use App\Exceptions\ProtectedRoleCannotBeDeleted;
+use App\Exceptions\ProtectedRoleCannotBeRenamed;
+use App\Exceptions\ProtectionMarkerCannotBeChanged;
 use App\Exceptions\RoleIsInUse;
 use App\Models\Permission;
 use App\Models\Role;
@@ -12,7 +16,7 @@ it('refuses to rename a protected role saved directly on the model', function ()
     $role = protectedRole();
 
     expect(fn () => $role->update(['name' => 'renamed']))
-        ->toThrow(ProtectedRecordCannotBeChanged::class);
+        ->toThrow(ProtectedRoleCannotBeRenamed::class);
 
     expect($role->fresh()->name)->toBe('super-admin');
 });
@@ -21,7 +25,7 @@ it('refuses to delete a protected role and keeps its permissions', function () {
     $role = protectedRole();
     $permissionCount = $role->permissions()->count();
 
-    expect(fn () => $role->delete())->toThrow(ProtectedRecordCannotBeChanged::class);
+    expect(fn () => $role->delete())->toThrow(ProtectedRoleCannotBeDeleted::class);
 
     $this->assertModelExists($role);
     expect($role->fresh()->permissions)->toHaveCount($permissionCount);
@@ -41,7 +45,7 @@ it('refuses to rename a protected permission saved directly on the model', funct
     $name = $permission->name;
 
     expect(fn () => $permission->update(['name' => 'renamed']))
-        ->toThrow(ProtectedRecordCannotBeChanged::class);
+        ->toThrow(ProtectedPermissionCannotBeRenamed::class);
 
     expect($permission->fresh()->name)->toBe($name);
 });
@@ -76,11 +80,19 @@ it('refuses bulk updates and upserts that would skip the invariant guards', func
     expect($permission->fresh()->name)->toBe($name);
 });
 
+it('refuses to delete a protected permission saved directly on the model', function () {
+    $permission = protectedPermission();
+
+    expect(fn () => $permission->delete())->toThrow(ProtectedPermissionCannotBeDeleted::class);
+
+    $this->assertModelExists($permission);
+});
+
 it('refuses to rename a protected role even with model events silenced', function () {
     $role = protectedRole();
 
     expect(fn () => $role->forceFill(['name' => 'renamed'])->saveQuietly())
-        ->toThrow(ProtectedRecordCannotBeChanged::class);
+        ->toThrow(ProtectedRoleCannotBeRenamed::class);
 
     expect($role->fresh()->name)->toBe('super-admin');
 });
@@ -88,8 +100,8 @@ it('refuses to rename a protected role even with model events silenced', functio
 it('refuses to delete a protected role even with model events silenced', function () {
     $role = protectedRole();
 
-    expect(fn () => $role->deleteQuietly())->toThrow(ProtectedRecordCannotBeChanged::class)
-        ->and(fn () => Role::withoutEvents(fn () => $role->delete()))->toThrow(ProtectedRecordCannotBeChanged::class);
+    expect(fn () => $role->deleteQuietly())->toThrow(ProtectedRoleCannotBeDeleted::class)
+        ->and(fn () => Role::withoutEvents(fn () => $role->delete()))->toThrow(ProtectedRoleCannotBeDeleted::class);
 
     $this->assertModelExists($role);
 });
@@ -108,7 +120,7 @@ describe('the protected marker never changes after creation', function () {
         $model = $record();
         $save = fn () => $model->forceFill(['is_protected' => false])->save();
 
-        expect($silenced ? fn () => $model::withoutEvents($save) : $save)->toThrow(ProtectedRecordCannotBeChanged::class);
+        expect($silenced ? fn () => $model::withoutEvents($save) : $save)->toThrow(ProtectionMarkerCannotBeChanged::class);
 
         expect($model->fresh()->is_protected)->toBeTrue();
     })->with([
@@ -124,7 +136,7 @@ describe('the protected marker never changes after creation', function () {
         $model = $record();
         $save = fn () => $model->forceFill(['is_protected' => true])->save();
 
-        expect($silenced ? fn () => $model::withoutEvents($save) : $save)->toThrow(ProtectedRecordCannotBeChanged::class);
+        expect($silenced ? fn () => $model::withoutEvents($save) : $save)->toThrow(ProtectionMarkerCannotBeChanged::class);
 
         expect($model->fresh()->is_protected)->toBeFalse();
     })->with([

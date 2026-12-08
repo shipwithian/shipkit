@@ -10,6 +10,7 @@ use App\Http\Props\AccessControl\RoleAbilities;
 use App\Http\Props\AccessControl\RoleIndexAbilities;
 use App\Http\Props\AccessControl\RoleIndexProps;
 use App\Http\Props\AccessControl\RoleListItem;
+use App\Http\Props\Pagination;
 use App\Http\Props\SearchFilters;
 use App\Http\Requests\AccessControl\ListRequest;
 use App\Http\Requests\AccessControl\StoreRoleRequest;
@@ -27,6 +28,8 @@ class RoleController extends Controller
     {
         Gate::authorize('viewAny', Role::class);
 
+        $roles = $roleList->handle($request->search());
+
         return Inertia::render('roles/index', new RoleIndexProps(
             roles: array_values(array_map(
                 fn (Role $role): RoleListItem => RoleListItem::from($role, new RoleAbilities(
@@ -34,8 +37,9 @@ class RoleController extends Controller
                     delete: Gate::allows('delete', $role),
                     assignPermissions: Gate::allows('assignPermissions', $role),
                 )),
-                $roleList->handle($request->search())->all(),
+                $roles->items(),
             )),
+            pagination: Pagination::from($roles),
             filters: new SearchFilters(search: $request->search()),
             can: new RoleIndexAbilities(create: Gate::allows('create', Role::class)),
         ));

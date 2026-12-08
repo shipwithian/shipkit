@@ -17,6 +17,7 @@ use Laravel\Passport\Passport;
 use Laravel\Passport\Token;
 use ShipKit\Core\AccessControl\SystemPermission;
 use ShipKit\Core\AccessControl\SystemRole;
+use ShipKit\Core\Flags\Flags;
 use Tests\TestCase;
 
 /*
@@ -32,6 +33,13 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
+    ->beforeEach(function () {
+        // CI's flags-on job runs the suite again with SHIPKIT_FLAGS=on, so the work behind every
+        // flag in app/Flags is tested switched on as well as off.
+        if (getenv('SHIPKIT_FLAGS') === 'on') {
+            app(Flags::class)->switchAllOn();
+        }
+    })
     ->in('Feature');
 
 /*

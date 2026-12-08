@@ -1,5 +1,6 @@
 import { Head } from '@inertiajs/react';
 import Heading from '@/components/heading';
+import { ListPagination } from '@/components/list-pagination';
 import { ListToolbar } from '@/components/list-toolbar';
 import { useListFilters } from '@/hooks/use-list-filters';
 import { CreateRoleDialog } from '@/pages/roles/partials/create-role-dialog';
@@ -7,7 +8,12 @@ import { RolesTable } from '@/pages/roles/partials/roles-table';
 import { index } from '@/routes/roles';
 import type { RoleIndexProps } from '@/types';
 
-export default function RolesIndex({ roles, can, filters }: RoleIndexProps) {
+export default function RolesIndex({
+    roles,
+    pagination,
+    can,
+    filters,
+}: RoleIndexProps) {
     const { apply } = useListFilters(filters);
 
     return (
@@ -38,6 +44,7 @@ export default function RolesIndex({ roles, can, filters }: RoleIndexProps) {
                             : 'No roles have been created.'
                     }
                 />
+                <ListPagination pagination={pagination} noun="roles" />
             </div>
         </>
     );

@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Auth\SendApiEmailVerificationAction;
 use App\Actions\Auth\VerifyApiEmailAction;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\UserResource;
 use App\Models\User;
-use App\Notifications\ApiVerifyEmailNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Gate;
 
 class EmailVerificationController extends Controller
 {
-    public function send(Request $request): JsonResponse|Response
+    public function send(Request $request, SendApiEmailVerificationAction $sendApiEmailVerification): JsonResponse|Response
     {
         /** @var User $user */
         $user = $request->user();
@@ -25,7 +25,7 @@ class EmailVerificationController extends Controller
             return response()->noContent();
         }
 
-        $user->notify(new ApiVerifyEmailNotification);
+        $sendApiEmailVerification->handle($user);
 
         return response()->json([
             'message' => __('A verification link has been sent to your email address.'),

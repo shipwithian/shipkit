@@ -52,7 +52,9 @@ These rules mirror Fortify's web behaviour and report failures with Laravel's va
 
 ## Actions and Queries
 
-- Actions: `LoginApiUserAction`, `CompleteApiTwoFactorChallengeAction`, `RegisterApiUserAction`, `ResetApiPasswordAction`, `VerifyApiEmailAction`, `CreateApiTokenAction`, `RevokeApiTokenAction`, `RevokeConnectedAppAction`, `RevokeAllApiAccessAction`, `RecordApiTokenUseAction`, `LimitClientToMcpAction`.
+- Actions: `LoginApiUserAction`, `CompleteApiTwoFactorChallengeAction`, `RegisterApiUserAction`, `ResetApiPasswordAction`, `VerifyApiEmailAction`, `CreateApiTokenAction`, `RevokeApiTokenAction`, `RevokeConnectedAppAction`, `RevokeAllApiAccessAction`, `RecordApiTokenUseAction`, `LimitClientToMcpAction`, `SendApiEmailVerificationAction`, `SendApiPasswordResetLinkAction`.
 - Queries: `ApiTokenListQuery`, `ApiTokenQuery`, `ConnectedAppListQuery`, `ConnectedAppQuery`, `OAuthClientNameQuery`.
 
 Actions used only by other Auth Actions: `AuthenticateApiUserAction`, `CreateApiTwoFactorChallengeAction`.
+
+Shared helpers, kept off the Actions and Queries so each has one public `handle()`: `App\Services\Auth\ApiTwoFactorChallengeCache` (the two-factor challenge's cache key), `OAuthClient::personalAccessIds()`, and the `OAuthClient::connectedTo()` scope.

@@ -7,11 +7,11 @@ paths:
 
 ## Represent one named use case
 
-Each Action is one workflow named `{Verb}{Model}Action` in `app/Actions/{Feature}/`, with a single `handle()` method. Do not create catch-all classes with unrelated methods. `app/Actions/Fortify` holds Fortify's own actions, which keep Fortify's names and methods.
+Each Action is one workflow named `{Verb}{Model}Action` in `app/Actions/{Feature}/`, with a single public `handle()` method. Do not create catch-all classes with unrelated methods. A helper two Actions or Queries share goes on the model (a scope, or a small static such as `OAuthClient::personalAccessIds()`) or in a service in `app/Services`, never as a second public method another class calls. When `handle()` takes a user, the first one is the acting user and is named `$actor`. `ArchitectureTest` checks both. `app/Actions/Fortify` holds Fortify's own actions, which keep Fortify's names and methods.
 
 ## Receive the acting user as a parameter
 
-An Action or Query that needs to know who is acting takes the user as an explicit first parameter named `$actor`, and the controller passes `$request->user()`. Domain code never reads `auth()`, `Auth::user()`, `request()`, or `session()`, so a console command, job, or test supplies the actor the same way a controller does.
+An Action or Query that needs to know who is acting takes the user as an explicit first parameter named `$actor`, and the controller passes `$request->user()`. Domain code never reads `auth()`, `Auth::user()`, `request()`, or `session()`, so a console command, job, or test supplies the actor the same way a controller does. The same holds for services, jobs, listeners, notifications, console commands, and MCP support classes: `ArchitectureTest` scans them all, and a job or listener receives the actor as a constructor or event property.
 
 ## Stay independent of HTTP
 

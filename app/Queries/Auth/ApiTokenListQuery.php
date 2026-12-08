@@ -15,28 +15,16 @@ class ApiTokenListQuery
      *
      * @return Collection<int, OAuthToken>
      */
-    public function handle(User $user): Collection
+    public function handle(User $actor): Collection
     {
         /** @var Collection<int, OAuthToken> */
-        return $user->tokens()
+        return $actor->tokens()
             ->select(['id', 'user_id', 'client_id', 'name', 'created_at', 'last_used_at', 'expires_at'])
-            ->whereIn('client_id', self::personalAccessClientIds())
+            ->whereIn('client_id', OAuthClient::personalAccessIds())
             ->where('revoked', false)
             ->where('expires_at', '>', now())
             ->latest()
             ->latest('id')
             ->get();
-    }
-
-    /**
-     * @return list<string>
-     */
-    public static function personalAccessClientIds(): array
-    {
-        return array_values(OAuthClient::query()
-            ->get(['id', 'grant_types'])
-            ->filter(fn (OAuthClient $client): bool => $client->hasGrantType('personal_access'))
-            ->map(fn (OAuthClient $client): string => (string) $client->getKey())
-            ->all());
     }
 }

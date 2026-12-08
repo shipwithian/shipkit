@@ -2,6 +2,49 @@
 
 `shipkit-core` follows [semantic versioning](https://semver.org). A release that tightens a guard is a major version, and its entry in [UPGRADE.md](UPGRADE.md) names the failing check and the fix.
 
+## Unreleased: 8.0
+
+A major release, because it tightens guards: each new check keeps one example of a pattern canonical, so an agent copying the codebase copies a correct one. A project that breaks one goes red; [UPGRADE.md](UPGRADE.md#upgrading-to-80) names each failure and its fix.
+
+- **Side effects go through Actions:** `ArchitectureTest` fails on a controller or MCP tool that saves, updates, deletes, syncs, or notifies, sends mail or a password reset link, or dispatches an event or a job itself. A deliberate exception goes in `shipkit.architecture.delivery_side_effects` with its reason. The `controllers` rule says a small model method is called from an Action too.
+- **One public method, and `$actor`:** `ArchitectureTest` fails on an Action or Query with a public method besides `handle()` and the constructor, and on a `handle()` whose first user parameter isn't named `$actor`.
+- **No ambient state anywhere in the domain:** the `auth()`, `request()`, and `session()` ban, and the Pennant default-scope ban, now also cover `app/Services`, `app/Jobs`, `app/Listeners`, `app/Notifications`, `app/Console`, and `app/Mcp/Support`.
+- **Index pages paginate:** `ArchitectureTest` fails on a controller `index()` that renders a page from Queries none of which returns a paginator. A deliberate exception goes in `shipkit.architecture.unpaginated_index_pages`.
+- **Every model has a factory:** `ArchitectureTest` fails on a model in `app/Models`, other than a pivot, without `HasFactory` and `database/factories/{Model}Factory.php`. A model a package creates goes in `shipkit.architecture.models_without_factories`.
+- **One exception class per broken rule:** `ArchitectureTest` fails on a `public static function` in `app/Exceptions`, so a test, a log, or an AI client can tell which rule failed from the class alone.
+- **Dates leave as ISO strings:** `ArchitectureTest` fails on `diffForHumans()`, `isoFormat()`, `toFormattedDateString()`, or `toDayDateTimeString()` in `app/Http/Props`. The `responses` rule says pages format dates themselves.
+- **The review reads the ticket:** `shipkit:review` takes its spec from "Refs", "Implements", or "Closes #N" first, and from "Fixes" or "Resolves #N" only when there is nothing else, so a commit that fixes a review issue and refers to its ticket is reviewed against the ticket.
+- **Stale review issues:** `shipkit:doctor` warns, without failing, about an open `review` issue older than `shipkit.ship.review_issue_days` (default 2; 0 turns it off).
+- **Queries only read:** `ArchitectureTest` fails on a Query that writes a model, dispatches a job or event, notifies, or writes the cache.
+
+## Unreleased: 7.0
+
+A major release: ShipKit moves from pull requests to trunk-based development. Every change is pushed to `main` in small increments, each checked before the push and reviewed after it, and CI decides the deploy. The commands, skills, rules, and config that served pull requests change with it. [UPGRADE.md](UPGRADE.md#upgrading-to-70) has the steps.
+
+- **`shipkit:ship` (new):** the one way a change reaches the trunk. It rebases onto `origin/<trunk>`, runs `composer ci:check`, and pushes only when every check is green, retrying once when someone pushed first. It warns when a batch grows past `shipkit.ship.batch_lines` (400 changed lines, lock files and generated code aside). After the push it reviews what it pushed. `--review=later` leaves the review to `shipkit:review`. It ships from the trunk or from a short-lived local branch or worktree, pushing to the trunk and never the branch, and warns when the oldest commit is older than `shipkit.ship.max_age_hours` (24).
+- **`shipkit:checks` (new):** refuses a range of commits that deletes, removes tests from, or skips (`->skip()`, `->todo()`, `->only()`, `markTestSkipped`, `markTestIncomplete`) a test `.ai/rules/enforcement.md` pairs with a rule, unless a commit carries a `Weakens-check: <TestName> <reason>` trailer naming it. A commented-out test counts as removed. `shipkit:ship` runs it as part of its gate, and the template's CI runs it on every push. It is the hard gate that code-owner review used to be.
+- **Flags (new), on Laravel Pennant, which core now requires:**
+    - A flag is a class in `app/Flags` extending `ShipKit\Core\Flags\Flag`. It starts off, and switching it for everyone also covers users checked later.
+    - `shipkit:flag {flag} on|off [--user=]` switches one.
+    - `ArchitectureTest` fails on a flag that doesn't extend `Flag` or that no test names.
+    - `shipkit:doctor` warns about a flag older than `shipkit.flags.stale_days` (30).
+    - The new `flags` rule says how to check, test and remove one.
+- **`shipkit:review`:** reviews a range of commits (`origin/<trunk>..HEAD` by default) instead of a pull request, and returns findings with a severity: `fix-first`, `fix-next`, or `note`. `--publish` sets the `shipkit/review` status on the last commit, failing when a `fix-first` finding exists, and files the findings as one issue labelled `review`. The review is feedback, not a gate. The verdicts, the pull request comment, `--pr`, `--dry-run`, and the CODEOWNERS cap are gone.
+- **`shipkit:doctor`:** checks that the trunk is GitHub's default branch, that the `review` label exists, and reports a `staging` branch left from the pull request workflow. `--fix` sets the default branch and creates the label. It no longer creates `staging` or changes merged-branch deletion.
+- **Config:** `workflow.integration_branch` becomes `workflow.trunk` (`main`). A new `ship` block holds `batch_lines`, `max_age_hours`, and `review`, and a `flags` block holds `stale_days`.
+- **Guidance:**
+    - The `branches` rule is now the trunk rule: small increments, unfinished work switched off, revert first and then fix forward, and review findings before new work.
+    - The architecture guideline has "The trunk", "What agents may push", and "What the review is for".
+    - `review-diff` reviews a range and lists findings by severity, and states what the review is for.
+    - `implement` works in increments, builds unfinished work behind a flag, and ends with `shipkit:ship`.
+    - `to-tickets`, `diagnosing-bugs`, and `upgrade` follow.
+    - The `general` rule settles when an agent commits: running `implement` on a ticket is the request to ship, so each increment is committed and shipped; outside it, changes stay uncommitted unless the user asks. It no longer mentions release branches.
+    - The template overrides Boost's Pest and Pint guidelines: agents run `composer ci:check` themselves instead of asking the user to run the suite, and format with `composer fix` instead of Pint alone. `implement` uses `composer fix` too.
+    - The template's issue tracker lists the `review` label and lets agents close the `review` issues they fix.
+    - The architecture guideline's "When a decision needs a person" lists the folders and primitives that need no approval, and gives an unattended run a default for every other question: comment it on the ticket, label it `ready-for-human`, move on. `to-tickets` and `review-diff` follow it.
+    - The template's `AgentToolingTest` fails on guidance that still describes pull requests, merge requests, or CODEOWNERS.
+    - The `migrations` rule adds "expand, then contract": a migration works with the code still running, and a column is dropped or renamed only after the code stopped using it. `shipkit:ship` warns when it ships a migration whose `up()` drops, renames, or changes a column or table.
+
 ## 6.0.1 (2026-11-24)
 
 - **Guidance:** the `subagents` guideline also covers the session's own model. An agent can't switch it, so it names which model suits each workflow skill (opus to plan, sonnet to build), and the agent suggests a switch once when a skill starts on the wrong one.

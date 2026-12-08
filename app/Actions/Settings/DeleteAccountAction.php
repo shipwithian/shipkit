@@ -10,8 +10,8 @@ class DeleteAccountAction
     /**
      * @throws ProtectedAccountCannotBeDeleted
      */
-    public function handle(User $user): void
+    public function handle(User $actor): void
     {
-        $user->delete();
+        $actor->delete();
     }
 }

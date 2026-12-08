@@ -11,7 +11,7 @@ Call `Gate::authorize()` explicitly at the beginning of every protected controll
 
 ## Keep Eloquent queries out of controllers
 
-Controllers do not call `{Model}::query()`, build relationship queries, or use `DB`. Reads go through a Query object in `app/Queries/{Feature}` and writes through an Action in `app/Actions/{Feature}`. Do not catch `DomainException`s; they render as validation errors. Route model binding, and `loadMissing()` on an already-resolved model to shape a response, are allowed.
+Controllers do not call `{Model}::query()`, build relationship queries, or use `DB`. Reads go through a Query object in `app/Queries/{Feature}`, and every write or side effect goes through an Action in `app/Actions/{Feature}`: saving, updating, or deleting a model or its relations, a notification, mail, a password reset link, or an event. A small model method such as `$order->archive()` is called from the Action, never from the controller. `ArchitectureTest` refuses these calls in controllers and MCP tools; a deliberate exception is listed in `shipkit.architecture.delivery_side_effects` with its reason. Do not catch `DomainException`s; they render as validation errors. Route model binding, and `loadMissing()` on an already-resolved model to shape a response, are allowed.
 
 ## Group controllers by feature
 
