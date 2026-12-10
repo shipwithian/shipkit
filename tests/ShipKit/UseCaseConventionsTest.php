@@ -86,7 +86,7 @@ it('keeps an Action or Query to one public handle method that names the acting u
         ->toHaveCount($violations);
 })->with([
     'the acting user as $actor' => [classWithBody('App\\Actions\\Orders', 'PlaceOrderAction', 'return;', 'public function handle(User $actor, Order $order): void'), 0],
-    'a constructor and a private helper' => ["<?php\n\nnamespace App\\Actions\\Orders;\n\nclass PlaceOrderAction\n{\n    public function __construct(private Cart $cart) {}\n\n    public function handle(User \$actor): void {}\n\n    private function total(): int { return 0; }\n}\n", 0],
+    'a constructor and a private helper' => ["<?php\n\nnamespace App\\Actions\\Orders;\n\nclass PlaceOrderAction\n{\n    public function __construct(private Cart \$cart) {}\n\n    public function handle(User \$actor): void {}\n\n    private function total(): int { return 0; }\n}\n", 0],
     'no user at all' => [classWithBody('App\\Actions\\Orders', 'PlaceOrderAction', 'return;', 'public function handle(string $orderId): void'), 0],
     'the acting user as $user' => [classWithBody('App\\Actions\\Orders', 'PlaceOrderAction', 'return;', 'public function handle(User $user, Order $order): void'), 1],
     'a second public method' => ["<?php\n\nnamespace App\\Actions\\Orders;\n\nclass PlaceOrderAction\n{\n    public function handle(User \$actor): void {}\n\n    public static function cacheKey(string \$id): string { return \$id; }\n}\n", 1],

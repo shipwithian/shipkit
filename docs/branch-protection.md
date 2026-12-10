@@ -17,7 +17,7 @@ With `shipkit.workflow.require_approval` set to `false` (the default), the trunk
 | Bypass list           | none              | Nobody needs to rewrite the trunk.                                                                                        |
 
 ```bash
-gh api repos/shipwithian/shipkit/rulesets --method POST --input - <<'EOF'
+gh api repos/OWNER/REPO/rulesets --method POST --input - <<'EOF'
 {
   "name": "main (trunk)",
   "target": "branch",

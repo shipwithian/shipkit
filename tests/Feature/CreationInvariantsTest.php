@@ -3,44 +3,9 @@
 use App\Exceptions\DomainException;
 use App\Models\Permission;
 use App\Models\Role;
-use App\Models\RolePermission;
 use App\Support\Eloquent\BulkWriteBypassesInvariants;
-
-/**
- * A role table limited to two rows, to exercise a creation guard on a real guarded table.
- */
-class CappedRole extends Role
-{
-    protected function guardCreate(): void
-    {
-        if (static::query()->count() >= 2) {
-            throw new class extends DomainException
-            {
-                public function field(): string
-                {
-                    return 'role';
-                }
-            };
-        }
-    }
-}
-
-/**
- * A role-permission pivot that refuses every new row.
- */
-class RefusingRolePermission extends RolePermission
-{
-    protected function guardCreate(): void
-    {
-        throw new class extends DomainException
-        {
-            public function field(): string
-            {
-                return 'permissions';
-            }
-        };
-    }
-}
+use Tests\Fixtures\Models\CappedRole;
+use Tests\Fixtures\Models\RefusingRolePermission;
 
 function fillCappedRoles(): void
 {

@@ -14,3 +14,10 @@ it('requires no ShipKit package, since a project owns all of its code', function
         ->and($composer)->not->toHaveKey('repositories')
         ->and(is_dir(base_path('packages')))->toBeFalse();
 });
+
+it('keeps docs/branch-protection.md in created projects because .ai rules reference it', function () {
+    $gitattributes = (string) file_get_contents(base_path('.gitattributes'));
+
+    expect($gitattributes)->not->toContain('/docs/branch-protection.md export-ignore')
+        ->and((string) file_get_contents(base_path('docs/branch-protection.md')))->not->toContain('repos/shipwithian/shipkit');
+});
