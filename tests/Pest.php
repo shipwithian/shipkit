@@ -10,7 +10,11 @@ use App\Models\User;
 use App\Support\Flags\Flags;
 use Database\Seeders\AccessControlSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Process\FakeProcessResult;
+use Illuminate\Process\FakeProcessSequence;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Illuminate\Testing\TestResponse;
@@ -18,6 +22,7 @@ use Inertia\Testing\AssertableInertia;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
 use Laravel\Passport\Token;
+use Symfony\Component\Process\ExecutableFinder;
 use Tests\TestCase;
 
 /*
@@ -247,4 +252,223 @@ function confirmationTokenFrom(Laravel\Mcp\Server\Testing\TestResponse $response
     });
 
     return (string) $token;
+}
+
+const REVIEW_BASE = '1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+const REVIEW_END = '4a3821c0d5e1f2a3b4c5d6e7f8091a2b3c4d5e6f';
+
+const SHIP_BASE = '1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+const SHIP_END = '4a3821c0d5e1f2a3b4c5d6e7f8091a2b3c4d5e6f';
+
+const TRUNK_RULES_LOOKUP = "gh api repos/acme/cafe/rules/branches/main --jq '[.[].type] | join(\",\")'";
+
+const TRUNK_RULESET_ID_LOOKUP = "gh api --paginate repos/acme/cafe/rulesets --jq '.[] | select(.name == \"main (trunk)\") | .id'";
+
+const TRUNK_RULESET_CREATE = 'gh api repos/acme/cafe/rulesets --method POST --input - --silent';
+
+/**
+ * Pretend the given programs are installed on PATH.
+ *
+ * @param  list<string>  $installed
+ */
+function programsInstalled(array $installed): void
+{
+    app()->instance(ExecutableFinder::class, new class($installed) extends ExecutableFinder
+    {
+        /**
+         * @param  list<string>  $installed
+         */
+        public function __construct(private array $installed) {}
+
+        public function find(string $name, ?string $default = null, array $extraDirs = []): ?string
+        {
+            return in_array($name, $this->installed, true) ? "/usr/local/bin/{$name}" : $default;
+        }
+    });
+}
+
+/**
+ * Pretend every program is installed on PATH except the ones named.
+ */
+function shipWithout(string ...$missing): void
+{
+    app()->instance(ExecutableFinder::class, new class($missing) extends ExecutableFinder
+    {
+        /**
+         * @param  list<string>  $missing
+         */
+        public function __construct(private array $missing) {}
+
+        public function find(string $name, ?string $default = null, array $extraDirs = []): ?string
+        {
+            return in_array($name, $this->missing, true) ? $default : "/usr/local/bin/{$name}";
+        }
+    });
+}
+
+/**
+ * Pretend `gh`, `claude`, and `codex` are installed or not.
+ */
+function ghInstalled(bool $installed, bool $claude = true, bool $codex = true): void
+{
+    programsInstalled(array_keys(array_filter(['gh' => $installed, 'claude' => $claude, 'codex' => $codex])));
+}
+
+/**
+ * What the Claude reviewer session prints with --output-format json and a --json-schema.
+ *
+ * @param  list<array{severity: string, summary: string}>  $findings
+ */
+function reviewerFinds(array $findings, string $report = "## Standards\n\nThe review."): FakeProcessResult
+{
+    return Process::result((string) json_encode([
+        'type' => 'result',
+        'is_error' => false,
+        'result' => 'Done.',
+        'structured_output' => ['findings' => $findings, 'report' => $report],
+    ]));
+}
+
+/**
+ * Fake JSON returned by `gh issue view <n> --json title,body,comments`.
+ *
+ * @param  list<array{author: array{login: string}, body: string}>  $comments
+ */
+function fakeIssueSpec(string $title, string $body = '', array $comments = []): FakeProcessResult
+{
+    return Process::result((string) json_encode([
+        'title' => $title,
+        'body' => $body,
+        'comments' => $comments,
+    ]));
+}
+
+/**
+ * Fake `gh issue create` or `gh pr comment` while capturing the markdown written to `--body-file`.
+ */
+function captureIssueBody(?string &$body, string $url = "https://github.com/acme/cafe/issues/90\n"): Closure
+{
+    return function ($process) use (&$body, $url): FakeProcessResult {
+        if (preg_match("/--body-file '([^']+)'/", $process->command, $match)) {
+            $body = (string) file_get_contents($match[1]);
+        }
+
+        return Process::result($url);
+    };
+}
+
+/**
+ * Fake two unpushed commits on the trunk `main`, whose messages refer to spec #41, reviewed by a
+ * session that finds the given findings.
+ *
+ * @param  list<array{severity: string, summary: string}>  $findings
+ * @param  array<string, FakeProcessResult|Closure>  $overrides
+ */
+function fakeReview(array $findings = [], array $overrides = []): void
+{
+    $range = REVIEW_BASE.'..'.REVIEW_END;
+
+    Process::fake([
+        "git fetch --quiet origin 'main'" => Process::result(),
+        "git rev-parse --verify 'origin/main^{commit}'" => Process::result(REVIEW_BASE."\n"),
+        "git rev-parse --verify 'HEAD^{commit}'" => Process::result(REVIEW_END."\n"),
+        "git rev-list --count {$range}" => Process::result("2\n"),
+        'git merge-base --is-ancestor '.REVIEW_BASE.' '.REVIEW_END => Process::result(),
+        "git log --format=%B {$range}" => Process::result("Add the order total\n\nRefs #41\n"),
+        'git diff '.REVIEW_BASE.' '.REVIEW_END => Process::result("diff --git a/app/Models/Order.php b/app/Models/Order.php\n+// a change\n"),
+        "git log --format='%h %s%n%n%b' {$range}" => Process::result("4a3821c Add the order total\n\nRefs #41\n"),
+        'git diff --name-only '.REVIEW_BASE.' '.REVIEW_END => Process::result("app/Models/Order.php\n"),
+        "gh issue view '41' --json title,body,comments" => fakeIssueSpec('the spec', 'Implement the order total.'),
+        'claude -p *' => reviewerFinds($findings),
+        'git remote get-url origin' => Process::result("git@github.com:acme/cafe.git\n"),
+        'gh api repos/acme/cafe/commits/'.REVIEW_END.' --jq .author.login' => Process::result("alice\n"),
+        'gh issue create *' => Process::result("https://github.com/acme/cafe/issues/90\n"),
+        'gh api repos/acme/cafe/statuses/*' => Process::result(),
+        ...$overrides,
+    ]);
+}
+
+/**
+ * Fake a clean checkout of the trunk `main` with two commits to ship, every check green, a push
+ * GitHub accepts, and a review that finds nothing. Override any call.
+ *
+ * @param  array<string, FakeProcessResult|FakeProcessSequence>  $overrides
+ */
+function fakeShip(array $overrides = []): void
+{
+    $range = SHIP_BASE.'..'.SHIP_END;
+
+    Process::fake([
+        'git rev-parse --abbrev-ref HEAD' => Process::result("main\n"),
+        'git status --porcelain --untracked-files=no' => Process::result(),
+        "git fetch --quiet origin 'main'" => Process::result(),
+        "git rebase --quiet 'origin/main'" => Process::result(),
+        "git rev-list --count 'origin/main..HEAD'" => Process::result("2\n"),
+        "git log --reverse --format=%at 'origin/main..HEAD'" => Process::result((now()->getTimestamp() - 2 * 3600)."\n".(now()->getTimestamp() - 600)."\n"),
+        "git diff --numstat 'origin/main..HEAD'" => Process::result("12\t3\tapp/Models/Order.php\n40\t0\ttests/Feature/Orders/OrderTotalTest.php\n"),
+        "git diff --name-only --diff-filter=AM 'origin/main..HEAD' -- database/migrations" => Process::result(),
+        'composer ci:check' => Process::result('All checks passed.'),
+        "git show 'origin/main:.ai/rules/enforcement.md'" => Process::result("| Rule | Check |\n| --- | --- |\n| Layers stay apart | `ArchitectureTest` |\n"),
+        "git ls-tree -r --name-only 'origin/main'" => Process::result("tests/ArchitectureTest.php\napp/Models/Order.php\n"),
+        "git show 'origin/main:tests/ArchitectureTest.php'" => Process::result("<?php\n\nit('keeps layers apart', fn () => true);\n"),
+        "git show 'HEAD:tests/ArchitectureTest.php'" => Process::result("<?php\n\nit('keeps layers apart', fn () => true);\n"),
+        "git diff --find-renames --name-status 'origin/main' 'HEAD'" => Process::result(''),
+        "git rev-parse 'origin/main'" => Process::result(SHIP_BASE."\n"),
+        "git push --quiet origin 'HEAD:main'" => Process::result(),
+        'git rev-parse HEAD' => Process::result(SHIP_END."\n"),
+        "git rev-parse --verify '".SHIP_BASE."^{commit}'" => Process::result(SHIP_BASE."\n"),
+        "git rev-parse --verify '".SHIP_END."^{commit}'" => Process::result(SHIP_END."\n"),
+        "git rev-list --count {$range}" => Process::result("2\n"),
+        'git merge-base --is-ancestor '.SHIP_BASE.' '.SHIP_END => Process::result(),
+        "git log --format=%B {$range}" => Process::result("Add the order total\n"),
+        'git diff '.SHIP_BASE.' '.SHIP_END => Process::result("diff --git a/app/Models/Order.php b/app/Models/Order.php\n"),
+        "git log --format='%h %s%n%n%b' {$range}" => Process::result("4a3821c Add the order total\n"),
+        'git diff --name-only '.SHIP_BASE.' '.SHIP_END => Process::result("app/Models/Order.php\n"),
+        'claude -p *' => Process::result((string) json_encode(['structured_output' => ['findings' => [], 'report' => 'Consistent with the rules.']])),
+        'git remote get-url origin' => Process::result("git@github.com:acme/cafe.git\n"),
+        'gh auth status' => Process::result(),
+        'gh api repos/acme/cafe/commits/'.SHIP_END.' --jq .author.login' => Process::result("alice\n"),
+        'gh api repos/acme/cafe/statuses/*' => Process::result(),
+        'git rebase --abort' => Process::result(),
+        ...$overrides,
+    ]);
+}
+
+/**
+ * Fake the git and gh calls of a project on GitHub that is set up for the trunk `main`.
+ *
+ * @param  array<string, FakeProcessResult>  $overrides
+ */
+function fakeGitHub(array $overrides = []): void
+{
+    Process::fake([
+        'git remote get-url origin' => Process::result("git@github.com:acme/cafe.git\n"),
+        'gh auth status' => Process::result(),
+        'gh api repos/acme/cafe --jq .default_branch' => Process::result("main\n"),
+        'gh api repos/acme/cafe/branches/main --jq .name' => Process::result("main\n"),
+        TRUNK_RULES_LOOKUP => Process::result("deletion,non_fast_forward\n"),
+        'gh api repos/acme/cafe/labels/review --jq .name' => Process::result("review\n"),
+        'gh api repos/acme/cafe/branches/staging --jq .name' => Process::result('', 'gh: Branch not found (HTTP 404)', 1),
+        'gh issue list *' => Process::result("[]\n"),
+        'git rev-parse --verify *' => Process::result('', '', 1),
+        "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result("LARAVEL_CLOUD_DEPLOY_HOOK\n"),
+        ...$overrides,
+    ]);
+}
+
+/**
+ * Point the application at a scratch project whose boost.json lists the given agents.
+ *
+ * @param  list<string>  $boostAgents
+ */
+function doctorInScratchProject(array $boostAgents): string
+{
+    $basePath = sys_get_temp_dir().'/shipkit-doctor-'.bin2hex(random_bytes(6));
+    File::ensureDirectoryExists($basePath);
+    File::put("{$basePath}/boost.json", (string) json_encode(['agents' => $boostAgents]));
+    app()->setBasePath($basePath);
+
+    return $basePath;
 }

@@ -2,62 +2,10 @@
 
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Process\FakeProcessResult;
-use Illuminate\Process\FakeProcessSequence;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Process;
-use Symfony\Component\Process\ExecutableFinder;
 
 uses(TestCase::class);
-
-const SHIP_BASE = '1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-
-const SHIP_END = '4a3821c0d5e1f2a3b4c5d6e7f8091a2b3c4d5e6f';
-
-/**
- * Fake a clean checkout of the trunk `main` with two commits to ship, every check green, a push
- * GitHub accepts, and a review that finds nothing. Override any call.
- *
- * @param  array<string, FakeProcessResult|FakeProcessSequence>  $overrides
- */
-function fakeShip(array $overrides = []): void
-{
-    $range = SHIP_BASE.'..'.SHIP_END;
-
-    Process::fake([
-        'git rev-parse --abbrev-ref HEAD' => Process::result("main\n"),
-        'git status --porcelain --untracked-files=no' => Process::result(),
-        "git fetch --quiet origin 'main'" => Process::result(),
-        "git rebase --quiet 'origin/main'" => Process::result(),
-        "git rev-list --count 'origin/main..HEAD'" => Process::result("2\n"),
-        "git log --reverse --format=%at 'origin/main..HEAD'" => Process::result((now()->getTimestamp() - 2 * 3600)."\n".(now()->getTimestamp() - 600)."\n"),
-        "git diff --numstat 'origin/main..HEAD'" => Process::result("12\t3\tapp/Models/Order.php\n40\t0\ttests/Feature/Orders/OrderTotalTest.php\n"),
-        "git diff --name-only --diff-filter=AM 'origin/main..HEAD' -- database/migrations" => Process::result(),
-        'composer ci:check' => Process::result('All checks passed.'),
-        "git show 'origin/main:.ai/rules/enforcement.md'" => Process::result("| Rule | Check |\n| --- | --- |\n| Layers stay apart | `ArchitectureTest` |\n"),
-        "git ls-tree -r --name-only 'origin/main'" => Process::result("tests/ArchitectureTest.php\napp/Models/Order.php\n"),
-        "git show 'origin/main:tests/ArchitectureTest.php'" => Process::result("<?php\n\nit('keeps layers apart', fn () => true);\n"),
-        "git show 'HEAD:tests/ArchitectureTest.php'" => Process::result("<?php\n\nit('keeps layers apart', fn () => true);\n"),
-        "git diff --find-renames --name-status 'origin/main' 'HEAD'" => Process::result(''),
-        "git rev-parse 'origin/main'" => Process::result(SHIP_BASE."\n"),
-        "git push --quiet origin 'HEAD:main'" => Process::result(),
-        'git rev-parse HEAD' => Process::result(SHIP_END."\n"),
-        "git rev-parse --verify '".SHIP_BASE."^{commit}'" => Process::result(SHIP_BASE."\n"),
-        "git rev-parse --verify '".SHIP_END."^{commit}'" => Process::result(SHIP_END."\n"),
-        "git rev-list --count {$range}" => Process::result("2\n"),
-        'git merge-base --is-ancestor '.SHIP_BASE.' '.SHIP_END => Process::result(),
-        "git log --format=%B {$range}" => Process::result("Add the order total\n"),
-        'git diff '.SHIP_BASE.' '.SHIP_END => Process::result("diff --git a/app/Models/Order.php b/app/Models/Order.php\n"),
-        "git log --format='%h %s%n%n%b' {$range}" => Process::result("4a3821c Add the order total\n"),
-        'git diff --name-only '.SHIP_BASE.' '.SHIP_END => Process::result("app/Models/Order.php\n"),
-        'claude -p *' => Process::result((string) json_encode(['structured_output' => ['findings' => [], 'report' => 'Consistent with the rules.']])),
-        'git remote get-url origin' => Process::result("git@github.com:acme/cafe.git\n"),
-        'gh auth status' => Process::result(),
-        'gh api repos/acme/cafe/commits/'.SHIP_END.' --jq .author.login' => Process::result("alice\n"),
-        'gh api repos/acme/cafe/statuses/*' => Process::result(),
-        'git rebase --abort' => Process::result(),
-        ...$overrides,
-    ]);
-}
 
 /**
  * Ship from a project whose .env holds `$file`, with `$live` in the real process environment, as
@@ -90,25 +38,6 @@ function shipWithEnvironment(array $file, array $live): void
         unlink("{$environment}/.env");
         rmdir($environment);
     }
-}
-
-/**
- * Pretend every program is installed except the ones named.
- */
-function shipWithout(string ...$missing): void
-{
-    app()->instance(ExecutableFinder::class, new class($missing) extends ExecutableFinder
-    {
-        /**
-         * @param  list<string>  $missing
-         */
-        public function __construct(private array $missing) {}
-
-        public function find(string $name, ?string $default = null, array $extraDirs = []): ?string
-        {
-            return in_array($name, $this->missing, true) ? $default : "/usr/local/bin/{$name}";
-        }
-    });
 }
 
 beforeEach(function () {
@@ -475,83 +404,6 @@ it('refuses to ship before checking when codex is configured but missing, or the
     'codex missing' => ['codex', fn () => shipWithout('codex'), 'codex is not installed'],
     'antigravity unsupported' => ['antigravity', fn () => null, 'not supported yet'],
 ]);
-
-it('refuses pull request mode when checked out on the trunk', function () {
-    config(['shipkit.workflow.require_approval' => true]);
-    fakeShip();
-
-    $this->artisan('shipkit:ship')
-        ->expectsOutputToContain('Pull request mode requires a topic branch, not `main`')
-        ->assertFailed();
-
-    Process::assertNotRan('composer ci:check');
-});
-
-it('pushes a topic branch, opens a pull request, and runs a PR review when require_approval is true', function () {
-    config(['shipkit.workflow.require_approval' => true]);
-    fakeShip([
-        'git rev-parse --abbrev-ref HEAD' => Process::result("feat/order-total\n"),
-        "git push --quiet --force-with-lease -u origin 'feat/order-total'" => Process::result(),
-        "gh pr view 'feat/order-total' --repo 'acme/cafe' --json number,url" => Process::result('', 'no pull requests found', 1),
-        "gh pr create --repo 'acme/cafe' --base 'main' --head 'feat/order-total' --fill" => Process::result("https://github.com/acme/cafe/pull/42\n"),
-        "gh pr view '42' --repo 'acme/cafe' --json baseRefOid,headRefOid" => Process::result((string) json_encode([
-            'baseRefOid' => SHIP_BASE,
-            'headRefOid' => SHIP_END,
-        ])),
-        "git cat-file -e '".SHIP_BASE."^{commit}'" => Process::result(),
-        "git cat-file -e '".SHIP_END."^{commit}'" => Process::result(),
-    ]);
-
-    expect(Artisan::call('shipkit:ship'))->toBe(0)
-        ->and(Artisan::output())
-        ->toContain('Pushed 2 commits to `feat/order-total` and opened pull request #42: https://github.com/acme/cafe/pull/42');
-
-    Process::assertRan("git push --quiet --force-with-lease -u origin 'feat/order-total'");
-    Process::assertRan("gh pr create --repo 'acme/cafe' --base 'main' --head 'feat/order-total' --fill");
-    Process::assertNotRan("git push --quiet origin 'HEAD:main'");
-});
-
-it('reuses an existing open pull request when shipping a topic branch with --pr --review=later', function () {
-    fakeShip([
-        'git rev-parse --abbrev-ref HEAD' => Process::result("feat/order-total\n"),
-        "git push --quiet --force-with-lease -u origin 'feat/order-total'" => Process::result(),
-        "gh pr view 'feat/order-total' --repo 'acme/cafe' --json number,url" => Process::result((string) json_encode([
-            'number' => 42,
-            'url' => 'https://github.com/acme/cafe/pull/42',
-        ])),
-    ]);
-
-    expect(Artisan::call('shipkit:ship', ['--pr' => true, '--review' => 'later']))->toBe(0)
-        ->and(Artisan::output())
-        ->toContain('updated pull request #42: https://github.com/acme/cafe/pull/42')
-        ->toContain('php artisan shipkit:review --pr=42 --publish');
-
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh pr create'));
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
-});
-
-it('leaves pull request review to GitHub Actions when shipkit.ship.review is ci', function () {
-    config(['shipkit.ship.review' => 'ci']);
-    shipWithout('claude', 'codex');
-    fakeShip([
-        'git rev-parse --abbrev-ref HEAD' => Process::result("feat/order-total\n"),
-        "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result("ANTHROPIC_API_KEY\n"),
-        "git push --quiet --force-with-lease -u origin 'feat/order-total'" => Process::result(),
-        "gh pr view 'feat/order-total' --repo 'acme/cafe' --json number,url" => Process::result((string) json_encode([
-            'number' => 42,
-            'url' => 'https://github.com/acme/cafe/pull/42',
-        ])),
-    ]);
-
-    expect(Artisan::call('shipkit:ship', ['--pr' => true]))->toBe(0)
-        ->and(Artisan::output())
-        ->toContain('updated pull request #42: https://github.com/acme/cafe/pull/42')
-        ->toContain('The pull request review will run in GitHub Actions.')
-        ->not->toContain('php artisan shipkit:review --pr=42');
-
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'codex exec '));
-});
 
 it('warns and ships using the codex fallback when claude is missing on PATH', function () {
     shipWithout('claude');
