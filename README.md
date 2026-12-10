@@ -36,6 +36,12 @@ cd my-app
 
 Like Laravel's own starter kits, either command installs ShipKit's `main` branch. There are no releases to choose from: every push to `main` passes the same checks a new project runs, so `main` is always ready to start from. `--git` starts the project as a git repository and `--npm` installs and builds the frontend; both are optional.
 
+Configure the new project's name, package, and database driver:
+
+```bash
+php artisan shipkit:init
+```
+
 Seed the access-control defaults:
 
 ```bash
@@ -381,7 +387,7 @@ composer setup
 
 ### 3. Configure the environment and seed defaults
 
-Review the generated `.env` file:
+Run `php artisan shipkit:init` to set the project's Composer package name, `APP_NAME`, `APP_URL`, and database driver (`sqlite`, `pgsql`, or `mysql`), then review the generated `.env` file:
 
 ```env
 APP_NAME="Your Project"
