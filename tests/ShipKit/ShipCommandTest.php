@@ -530,7 +530,7 @@ it('reuses an existing open pull request when shipping a topic branch with --pr 
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
 });
 
-it('leaves pull request review to GitHub Actions when shipping with --pr --review=ci', function () {
+it('leaves pull request review to GitHub Actions when shipkit.ship.review is ci', function () {
     config(['shipkit.ship.review' => 'ci']);
     shipWithout('claude', 'codex');
     fakeShip([

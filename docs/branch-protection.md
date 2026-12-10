@@ -40,7 +40,7 @@ By default (`SHIPKIT_SHIP_REVIEW=now`), `shipkit:ship` runs `shipkit:review` loc
 
 1. Set `SHIPKIT_SHIP_REVIEW=ci` (in `.env` or as a repository variable `gh variable set SHIPKIT_SHIP_REVIEW --body ci`).
 2. Add the team API key secret for the configured runner (`gh secret set ANTHROPIC_API_KEY` for `claude`, or `gh secret set OPENAI_API_KEY` for `codex`).
-3. `.github/workflows/review.yml` runs `php artisan shipkit:review` on pushes to the trunk and on same-repo pull requests, sets the `shipkit/review` status, and assigns any filed `review` issue to the commit author (or comments on the pull request). Fork pull requests are excluded so repository API secrets are never exposed to forks.
+3. `.github/workflows/review.yml` runs `php artisan shipkit:review` on pushes to the trunk and on same-repo pull requests targeting the trunk (skipping heads that already have a `shipkit/review` status), sets the `shipkit/review` status, and assigns any filed `review` issue to the commit author (or comments on the pull request). Fork pull requests are excluded so repository API secrets are never exposed to forks. If your project sets `SHIPKIT_TRUNK` to a branch other than `main`, update the static `branches:` trigger in `.github/workflows/tests.yml` and `.github/workflows/review.yml` to match.
 
 ## Auditing unreviewed pushes
 

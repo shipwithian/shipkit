@@ -27,7 +27,7 @@ When CI goes red on the trunk or production misbehaves, fixing it comes before a
 
 ## Outside contributors and opt-in approval
 
-Outside contributors without push access to the trunk—and teams that explicitly opt into pre-merge human approval (`shipkit.workflow.require_approval`)—integrate through pull requests instead of pushing straight to the trunk. CI still runs `composer ci:check` and `shipkit:checks` on those pull requests, and maintainers review them with `php artisan shipkit:review --pr=<number> --publish` (which comments on the pull request and sets `shipkit/review` on its head commit without exposing repository API secrets to forks). See `docs/branch-protection.md`.
+Outside contributors without push access to the trunk—and teams that explicitly opt into pre-merge human approval (`shipkit.workflow.require_approval`)—integrate through pull requests instead of pushing straight to the trunk. CI still runs `composer ci:check` and `shipkit:checks` on those pull requests. When `shipkit.ship.review` is `ci`, `.github/workflows/review.yml` reviews same-repo pull requests automatically; otherwise (and always for fork pull requests, so repository API secrets are never exposed to forks), maintainers review them with `php artisan shipkit:review --pr=<number> --publish`, which comments on the pull request and sets `shipkit/review` on its head commit. See `docs/branch-protection.md`.
 
 ## Releases
 
