@@ -50,6 +50,7 @@ function fakeShip(array $overrides = []): void
         'git diff --name-only '.SHIP_BASE.' '.SHIP_END => Process::result("app/Models/Order.php\n"),
         'claude -p *' => Process::result((string) json_encode(['structured_output' => ['findings' => [], 'report' => 'Consistent with the rules.']])),
         'git remote get-url origin' => Process::result("git@github.com:acme/cafe.git\n"),
+        'gh auth status' => Process::result(),
         'gh api repos/acme/cafe/statuses/*' => Process::result(),
         'git rebase --abort' => Process::result(),
         ...$overrides,
@@ -89,17 +90,29 @@ function shipWithEnvironment(array $file, array $live): void
     }
 }
 
+/**
+ * Pretend every program is installed except the ones named.
+ */
+function shipWithout(string ...$missing): void
+{
+    app()->instance(ExecutableFinder::class, new class($missing) extends ExecutableFinder
+    {
+        /**
+         * @param  list<string>  $missing
+         */
+        public function __construct(private array $missing) {}
+
+        public function find(string $name, ?string $default = null, array $extraDirs = []): ?string
+        {
+            return in_array($name, $this->missing, true) ? $default : "/usr/local/bin/{$name}";
+        }
+    });
+}
+
 beforeEach(function () {
     Process::preventStrayProcesses();
     config(['shipkit.workflow.trunk' => 'main', 'shipkit.ship.batch_lines' => 400, 'shipkit.ship.review' => 'now']);
-
-    app()->instance(ExecutableFinder::class, new class extends ExecutableFinder
-    {
-        public function find(string $name, ?string $default = null, array $extraDirs = []): ?string
-        {
-            return "/usr/local/bin/{$name}";
-        }
-    });
+    shipWithout();
 });
 
 it('checks, pushes, then reviews what it pushed', function () {
@@ -149,6 +162,48 @@ it('refuses a detached HEAD or uncommitted changes', function (Closure $override
     'a detached HEAD' => [fn (): array => ['git rev-parse --abbrev-ref HEAD' => Process::result("HEAD\n")], 'HEAD is detached'],
     'uncommitted changes' => [fn (): array => ['git status --porcelain --untracked-files=no' => Process::result(" M app/Models/Order.php\n")], 'uncommitted changes'],
 ]);
+
+it('refuses to ship, before checking or pushing anything, when the review could not run', function (Closure $setUp, string $message) {
+    fakeShip($setUp());
+
+    $this->artisan('shipkit:ship')
+        ->expectsOutputToContain($message)
+        ->assertFailed();
+
+    Process::assertNotRan('composer ci:check');
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
+})->with([
+    'claude missing' => [function (): array {
+        shipWithout('claude');
+
+        return [];
+    }, 'claude is not installed'],
+    'gh missing' => [function (): array {
+        shipWithout('gh');
+
+        return [];
+    }, 'gh is not installed'],
+    'gh signed out' => [fn (): array => ['gh auth status' => Process::result('', 'You are not logged into any GitHub hosts.', 1)], 'gh is not signed in'],
+    'origin not on GitHub' => [fn (): array => ['git remote get-url origin' => Process::result("git@gitlab.com:acme/cafe.git\n")], 'origin remote is not on GitHub'],
+]);
+
+it('names shipkit:doctor --fix and --review=later when the review could not run', function () {
+    shipWithout('claude');
+    fakeShip();
+
+    $this->artisan('shipkit:ship')
+        ->expectsOutputToContain('php artisan shipkit:doctor --fix')
+        ->assertFailed();
+});
+
+it('ships without claude or gh when the review is left for later', function () {
+    shipWithout('claude', 'gh');
+    fakeShip(['gh auth status' => Process::result('', 'You are not logged into any GitHub hosts.', 1)]);
+
+    $this->artisan('shipkit:ship --review=later')
+        ->expectsOutputToContain('Pushed 2 commits to main')
+        ->assertSuccessful();
+});
 
 it('ships a short-lived branch to the trunk, and moves the local trunk up to it', function () {
     fakeShip([

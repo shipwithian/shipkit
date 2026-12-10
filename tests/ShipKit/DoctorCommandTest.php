@@ -10,25 +10,28 @@ use Symfony\Component\Process\ExecutableFinder;
 uses(TestCase::class);
 
 /**
- * Pretend `gh` is installed or not.
+ * Pretend `gh` and `claude` are installed or not.
  */
-function ghInstalled(bool $installed): void
+function ghInstalled(bool $installed, bool $claude = true): void
 {
-    app()->instance(ExecutableFinder::class, new class($installed) extends ExecutableFinder
+    app()->instance(ExecutableFinder::class, new class(array_keys(array_filter(['gh' => $installed, 'claude' => $claude]))) extends ExecutableFinder
     {
-        public function __construct(private bool $installed) {}
+        /**
+         * @param  list<string>  $installed
+         */
+        public function __construct(private array $installed) {}
 
         public function find(string $name, ?string $default = null, array $extraDirs = []): ?string
         {
-            return $name === 'gh' && $this->installed ? '/usr/local/bin/gh' : $default;
+            return in_array($name, $this->installed, true) ? "/usr/local/bin/{$name}" : $default;
         }
     });
 }
 
 /**
  * Fake the git and gh calls of a project on GitHub that is set up for the trunk `main`: it is the
- * default branch, a ruleset blocks deleting and force-pushing it, the `review` label exists, and no
- * `staging` branch is left. Override any call.
+ * default branch, a ruleset blocks deleting and force-pushing it, the `review` label exists, the
+ * deploy hook secret is set, and no `staging` branch is left. Override any call.
  *
  * @param  array<string, FakeProcessResult>  $overrides
  */
@@ -43,6 +46,7 @@ function fakeGitHub(array $overrides = []): void
         'gh api repos/acme/cafe/labels/review --jq .name' => Process::result("review\n"),
         'gh api repos/acme/cafe/branches/staging --jq .name' => Process::result('', 'gh: Branch not found (HTTP 404)', 1),
         'gh issue list *' => Process::result("[]\n"),
+        "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result("LARAVEL_CLOUD_DEPLOY_HOOK\n"),
         ...$overrides,
     ]);
 }
@@ -222,38 +226,63 @@ it('reports a staging branch left from the pull request workflow, and never dele
     Process::assertNotRan(fn ($process) => str_contains($process->command, '-X DELETE'));
 });
 
-it('skips the GitHub checks when gh is not installed', function () {
+it('fails when gh is not installed, since the review and the trunk ruleset need it', function () {
     ghInstalled(false);
     fakeGitHub();
 
     $this->artisan('shipkit:doctor')
-        ->expectsOutputToContain('gh is not installed')
-        ->assertSuccessful();
+        ->expectsOutputToContain('gh is not installed, so `shipkit:ship` cannot publish its review')
+        ->assertFailed();
 });
 
-it('skips the GitHub checks when gh is not signed in', function () {
+it('fails when gh is not signed in', function () {
     fakeGitHub(['gh auth status' => Process::result('', 'You are not logged into any GitHub hosts.', 1)]);
 
     $this->artisan('shipkit:doctor')
         ->expectsOutputToContain('gh auth login')
-        ->assertSuccessful();
+        ->assertFailed();
 });
 
-it('skips the GitHub checks when the remote is not on GitHub', function () {
+it('fails when the remote is not on GitHub', function () {
     fakeGitHub(['git remote get-url origin' => Process::result("git@gitlab.com:acme/cafe.git\n")]);
 
     $this->artisan('shipkit:doctor')
         ->expectsOutputToContain('not on GitHub')
-        ->assertSuccessful();
+        ->assertFailed();
 
     Process::assertNotRan('gh auth status');
 });
 
-it('skips the GitHub checks without an origin remote', function () {
+it('fails without an origin remote', function () {
     fakeGitHub(['git remote get-url origin' => Process::result('', "error: No such remote 'origin'", 2)]);
 
     $this->artisan('shipkit:doctor')
         ->expectsOutputToContain('not on GitHub')
+        ->assertFailed();
+});
+
+it('fails when claude is not installed, since shipkit:ship reviews with it', function () {
+    ghInstalled(true, claude: false);
+    fakeGitHub();
+
+    $this->artisan('shipkit:doctor')
+        ->expectsOutputToContain('Install Claude Code from https://code.claude.com')
+        ->assertFailed();
+});
+
+it('warns, without failing, when the deploy hook secret is missing', function () {
+    fakeGitHub(["gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result("OTHER_SECRET\n")]);
+
+    $this->artisan('shipkit:doctor')
+        ->expectsOutputToContain('no LARAVEL_CLOUD_DEPLOY_HOOK secret')
+        ->assertSuccessful();
+});
+
+it('says nothing about the deploy hook when the secrets cannot be listed', function () {
+    fakeGitHub(["gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result('', 'HTTP 403: Resource not accessible', 1)]);
+
+    $this->artisan('shipkit:doctor')
+        ->doesntExpectOutputToContain('LARAVEL_CLOUD_DEPLOY_HOOK')
         ->assertSuccessful();
 });
 
@@ -288,13 +317,12 @@ it('passes when the agent definitions are installed and current', function () {
         ->assertSuccessful();
 });
 
-it('still checks the agent definitions when GitHub is skipped', function () {
+it('still checks the agent definitions when gh is missing', function () {
     doctorInScratchProject(['claude_code']);
     ghInstalled(false);
     fakeGitHub();
 
     $this->artisan('shipkit:doctor')
-        ->expectsOutputToContain('gh is not installed')
         ->expectsOutputToContain('php artisan shipkit:agents')
         ->assertFailed();
 });
@@ -374,14 +402,15 @@ it('says so when --fix finds nothing to change', function () {
         ->assertSuccessful();
 });
 
-it('installs the agent definitions with --fix, without asking, even when GitHub is skipped', function () {
+it('installs the agent definitions with --fix, without asking, even when gh is missing', function () {
     $basePath = doctorInScratchProject(['claude_code']);
     ghInstalled(false);
     fakeGitHub();
 
     $this->artisan('shipkit:doctor --fix')
         ->expectsOutputToContain('Installed ShipKit\'s agent definitions')
-        ->assertSuccessful();
+        ->expectsOutputToContain('gh is not installed')
+        ->assertFailed();
 
     expect(File::exists("{$basePath}/.claude/agents/shipkit-explorer.md"))->toBeTrue();
 });

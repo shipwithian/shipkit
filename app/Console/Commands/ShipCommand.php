@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\ReadsGitHubRepository;
 use App\Console\Commands\Concerns\ReadsStringOptions;
 use App\Console\Commands\Concerns\RunsGit;
 use Dotenv\Dotenv;
@@ -12,6 +13,7 @@ use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Symfony\Component\Process\ExecutableFinder;
 
 /**
  * Integrates the commits on the trunk, or on a short-lived local branch, the one way a change
@@ -25,7 +27,7 @@ use RuntimeException;
 #[Description('Rebase onto the trunk, run every check, push, and review what was pushed')]
 class ShipCommand extends Command
 {
-    use ReadsStringOptions, RunsGit;
+    use ReadsGitHubRepository, ReadsStringOptions, RunsGit;
 
     /**
      * Files left out of the batch size: lock files and code generated from other files.
@@ -47,7 +49,7 @@ class ShipCommand extends Command
 
     private const string DESTRUCTIVE_SCHEMA_CHANGE = '/->(?:dropColumn|renameColumn|dropSoftDeletes\\w*|dropTimestamps\\w*|dropMorphs|change)\\(|Schema::(?:drop|dropIfExists|rename)\\(/';
 
-    public function handle(): int
+    public function handle(ExecutableFinder $executables): int
     {
         $trunk = (string) config('shipkit.workflow.trunk', 'main');
         $review = $this->stringOption('review') ?? (string) config('shipkit.ship.review', 'now');
@@ -58,6 +60,10 @@ class ShipCommand extends Command
             }
 
             $branch = $this->ensureReady();
+
+            if ($review === 'now') {
+                $this->ensureTheReviewCanRun($executables);
+            }
             $this->rebase($trunk);
 
             $count = (int) trim($this->git('rev-list --count '.escapeshellarg("origin/{$trunk}..HEAD"), 'counting the commits'));
@@ -132,6 +138,27 @@ class ShipCommand extends Command
         }
 
         return $branch;
+    }
+
+    /**
+     * The review runs after the push, so check first that it can: a push whose review cannot run
+     * would leave the change unreviewed. `shipkit:doctor` checks the same, and more.
+     *
+     * @throws RuntimeException naming what is missing, and how to set it up
+     */
+    private function ensureTheReviewCanRun(ExecutableFinder $executables): void
+    {
+        $missing = match (true) {
+            $executables->find('claude') === null => 'claude is not installed (https://code.claude.com).',
+            $executables->find('gh') === null => 'gh is not installed (https://cli.github.com).',
+            $this->gitHubRepository() === null => 'The origin remote is not on GitHub, so there is nowhere to publish the review.',
+            Process::run('gh auth status')->failed() => 'gh is not signed in: run `gh auth login`.',
+            default => null,
+        };
+
+        if ($missing !== null) {
+            throw new RuntimeException("{$missing} The review after the push needs it, so nothing was checked or pushed. Set the project up with `php artisan shipkit:doctor --fix`, or ship with --review=later and review afterwards.");
+        }
     }
 
     /**

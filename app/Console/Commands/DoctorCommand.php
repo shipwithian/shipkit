@@ -20,9 +20,11 @@ use Symfony\Component\Process\ExecutableFinder;
  * Checks what ShipKit's workflow relies on outside the code: the GitHub settings behind the
  * `branches` rule (the trunk, the ruleset that keeps it from being deleted or force-pushed, and the
  * `review` label that `shipkit:ship` files findings under), and
- * the agent definitions installed in the gitignored `.claude/agents`. Neither belongs in
- * `shipkit:verify`, which runs offline in CI. A check that cannot run (no `gh`, not signed in, not
- * on GitHub, offline) is skipped with a warning, never failed.
+ * the agent definitions installed in the gitignored `.claude/agents`, and the tools the workflow
+ * runs: `gh` signed in to a GitHub origin, and `claude` for the review. Neither belongs in
+ * `shipkit:verify`, which runs offline in CI. A missing tool or remote fails, since the workflow
+ * cannot run without it; only an unreachable GitHub is skipped with a warning. A repository with
+ * no deploy hook secret gets a warning, because not every project deploys with Laravel Cloud.
  *
  * `--fix` sets up what it can: it installs the agent definitions, and, after showing the changes
  * and asking, makes the trunk GitHub's default branch, creates the trunk's ruleset, and creates the
@@ -59,9 +61,15 @@ class DoctorCommand extends Command
 
     private ?string $repository = null;
 
+    /**
+     * The repository secret the `deploy` job in `.github/workflows/tests.yml` calls.
+     */
+    public const string DEPLOY_HOOK_SECRET = 'LARAVEL_CLOUD_DEPLOY_HOOK';
+
     public function handle(ExecutableFinder $executables, AgentDefinitions $agents, Flags $flags): int
     {
         $this->checkAgents($agents);
+        $this->checkClaude($executables);
         $this->checkGitHub($executables);
         $this->warnAboutStaleFlags($flags);
 
@@ -172,7 +180,7 @@ class DoctorCommand extends Command
         $this->components->info('Next:');
         $this->components->bulletList([
             "Where the app is hosted (Laravel Cloud: the environment's deployment settings), turn off push to deploy, so a push to `{$trunk}` deploys only after CI passes.",
-            "Copy the environment's deploy hook URL into the repository secret the tests workflow calls: gh secret set LARAVEL_CLOUD_DEPLOY_HOOK",
+            "Copy the environment's deploy hook URL into the repository secret the tests workflow calls: gh secret set ".self::DEPLOY_HOOK_SECRET,
             'Integrate every change with: php artisan shipkit:ship',
         ]);
     }
@@ -243,19 +251,19 @@ class DoctorCommand extends Command
         $repository = $this->repository = $this->gitHubRepository();
 
         if ($repository === null) {
-            $this->skip('the origin remote is not on GitHub, so its settings were not checked.');
+            $this->problem('The origin remote is not on GitHub. ShipKit\'s workflow files review findings as GitHub issues and protects the trunk with a GitHub ruleset: create the repository on GitHub, `git remote add origin` it, and push the trunk.');
 
             return;
         }
 
         if ($executables->find('gh') === null) {
-            $this->skip('gh is not installed, so the GitHub settings were not checked. Install it from https://cli.github.com.');
+            $this->problem('gh is not installed, so `shipkit:ship` cannot publish its review and these GitHub settings cannot be checked. Install it from https://cli.github.com, then run `gh auth login`.');
 
             return;
         }
 
         if (Process::run('gh auth status')->failed()) {
-            $this->skip('gh is not signed in, so the GitHub settings were not checked. Run `gh auth login`.');
+            $this->problem('gh is not signed in, so `shipkit:ship` cannot publish its review and these GitHub settings cannot be checked. Run `gh auth login`.');
 
             return;
         }
@@ -317,6 +325,34 @@ class DoctorCommand extends Command
         }
 
         $this->warnAboutStaleReviewIssues($repository);
+        $this->warnAboutDeployHook($repository);
+    }
+
+    /**
+     * `shipkit:ship` reviews every push in a fresh Claude Code session, so `claude` must be on the
+     * PATH.
+     */
+    private function checkClaude(ExecutableFinder $executables): void
+    {
+        if ($executables->find('claude') === null) {
+            $this->problem('claude is not installed, so `shipkit:ship` cannot review what it pushes. Install Claude Code from https://code.claude.com.');
+        }
+    }
+
+    /**
+     * Warn when the repository has no deploy hook secret: CI then tests every push but deploys
+     * nothing. A warning, never a failure, since a project may deploy another way; a secret list
+     * gh cannot read is ignored.
+     */
+    private function warnAboutDeployHook(string $repository): void
+    {
+        $secrets = Process::run('gh secret list --repo '.escapeshellarg($repository).' --json name --jq '.escapeshellarg('.[].name'));
+
+        if ($secrets->failed() || in_array(self::DEPLOY_HOOK_SECRET, explode("\n", trim($secrets->output())), true)) {
+            return;
+        }
+
+        $this->components->warn('The repository has no '.self::DEPLOY_HOOK_SECRET.' secret, so CI deploys nothing. If the app deploys with Laravel Cloud, copy the environment\'s deploy hook URL into it: gh secret set '.self::DEPLOY_HOOK_SECRET.'. If it deploys another way, call that host from the deploy job in .github/workflows/tests.yml.');
     }
 
     /**

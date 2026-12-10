@@ -419,27 +419,23 @@ Agents follow the same flow: it is in the guidelines every session loads and in 
 
 ### Set it up once
 
-After the first push, with the [GitHub CLI](https://cli.github.com) signed in:
+The flow needs three things on the machine that ships: `git` with the project pushed to a GitHub repository, the [GitHub CLI](https://cli.github.com) signed in (`gh auth login`), and [Claude Code](https://code.claude.com), which runs the review. Then run:
 
 ```bash
 php artisan shipkit:doctor --fix
 ```
 
-It lists what it will change and asks before it does anything. It makes `main` the default branch, adds a ruleset that blocks deleting and force-pushing `main`, creates the `review` label, and installs ShipKit's agent definitions. Creating a ruleset needs admin rights on the repository, and on a private repository a GitHub plan that offers rulesets.
+Repeat it until it passes. It checks everything the flow relies on and says how to fix what it cannot fix itself. What it can fix, it lists first and asks before changing anything: it makes `main` the default branch, adds a ruleset that blocks deleting and force-pushing `main`, creates the `review` label, and installs ShipKit's agent definitions. Creating a ruleset needs admin rights on the repository, and on a private repository a GitHub plan that offers rulesets.
 
-Then make CI decide the deploy. In Laravel Cloud, open the production environment's Settings → Deployments, turn off push to deploy, turn on the deploy hook, and store its URL as a repository secret:
+`shipkit:ship` checks the same tools before it does anything, so a push never goes out without the review that should follow it.
+
+Doctor also warns when CI has no deploy hook, because CI then deploys nothing. In Laravel Cloud, open the production environment's Settings → Deployments, turn off push to deploy, turn on the deploy hook, and store its URL as a repository secret:
 
 ```bash
 gh secret set LARAVEL_CLOUD_DEPLOY_HOOK
 ```
 
-The `tests` workflow's `deploy` job calls it with the exact commit CI tested, once every check passes.
-
-Check the setup at any time:
-
-```bash
-php artisan shipkit:doctor
-```
+The `tests` workflow's `deploy` job calls it with the exact commit CI tested, once every check passes. If the app deploys another way, call that host from the same job instead.
 
 ### Every day
 
@@ -505,7 +501,7 @@ A release is a version tag on `main`. There is nothing to merge: `main` is alway
 Before starting business features:
 
 - [ ] Create the project with the Laravel installer, or initialize an empty repository from ShipKit's `main`.
-- [ ] Run `php artisan shipkit:doctor --fix`, and make CI decide the deploy with the host's deploy hook ([Trunk and deploys](#trunk-and-deploys)).
+- [ ] Run `php artisan shipkit:doctor --fix` until it passes, and make CI decide the deploy with the host's deploy hook ([Trunk and deploys](#trunk-and-deploys)).
 - [ ] Update `APP_NAME`, `APP_URL`, and project branding.
 - [ ] Update the root package name, description, and keywords in `composer.json`.
 - [ ] Replace the placeholder landing page copy in `resources/js/pages/welcome/partials/content.ts`.
