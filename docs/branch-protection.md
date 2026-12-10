@@ -2,7 +2,7 @@
 
 ShipKit works on one branch, the trunk (`main`), with no pull requests. Every change is pushed with `php artisan shipkit:ship`, which pushes only when `composer ci:check` passes. CI then runs on the trunk, and its `deploy` job deploys only when every check passed. The review runs after the push and files findings as `review` issues; it never blocks.
 
-So the trunk needs little protection: its history must never be rewritten, and it must never be deleted. Only a repository admin can apply the ruleset. This file is the runbook for doing that.
+So the trunk needs little protection: its history must never be rewritten, and it must never be deleted. Only a repository admin can apply the ruleset. `php artisan shipkit:doctor --fix` creates it, in ShipKit and in every project created from it; this file explains it and gives the manual command.
 
 ## The ruleset
 

@@ -425,7 +425,7 @@ After the first push, with the [GitHub CLI](https://cli.github.com) signed in:
 php artisan shipkit:doctor --fix
 ```
 
-It lists what it will change and asks before it does anything. It makes `main` the default branch, creates the `review` label, and installs ShipKit's agent definitions.
+It lists what it will change and asks before it does anything. It makes `main` the default branch, adds a ruleset that blocks deleting and force-pushing `main`, creates the `review` label, and installs ShipKit's agent definitions. Creating a ruleset needs admin rights on the repository, and on a private repository a GitHub plan that offers rulesets.
 
 Then make CI decide the deploy. In Laravel Cloud, open the production environment's Settings → Deployments, turn off push to deploy, turn on the deploy hook, and store its URL as a repository secret:
 

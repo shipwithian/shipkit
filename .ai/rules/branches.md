@@ -5,7 +5,7 @@ paths:
 
 # The trunk
 
-Every change goes to one branch, the trunk: `php artisan config:show shipkit.workflow.trunk`, `main` unless the project set `SHIPKIT_TRUNK`. There are no pull requests. Small increments reach the trunk often, each one checked before the push, reviewed after it, and deployed once CI is green on the trunk. Big batches are where integration goes wrong; small increments, validated often, are what keep the trunk deployable. `php artisan shipkit:doctor` checks that the trunk is GitHub's default branch and that the `review` label exists; `--fix` sets both up.
+Every change goes to one branch, the trunk: `php artisan config:show shipkit.workflow.trunk`, `main` unless the project set `SHIPKIT_TRUNK`. There are no pull requests. Small increments reach the trunk often, each one checked before the push, reviewed after it, and deployed once CI is green on the trunk. Big batches are where integration goes wrong; small increments, validated often, are what keep the trunk deployable. `php artisan shipkit:doctor` checks that the trunk is GitHub's default branch, that a ruleset blocks deleting and force-pushing it, and that the `review` label exists; `--fix` sets them up.
 
 ## Ship each increment
 

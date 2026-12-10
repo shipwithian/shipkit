@@ -27,7 +27,8 @@ function ghInstalled(bool $installed): void
 
 /**
  * Fake the git and gh calls of a project on GitHub that is set up for the trunk `main`: it is the
- * default branch, the `review` label exists, and no `staging` branch is left. Override any call.
+ * default branch, a ruleset blocks deleting and force-pushing it, the `review` label exists, and no
+ * `staging` branch is left. Override any call.
  *
  * @param  array<string, FakeProcessResult>  $overrides
  */
@@ -38,6 +39,7 @@ function fakeGitHub(array $overrides = []): void
         'gh auth status' => Process::result(),
         'gh api repos/acme/cafe --jq .default_branch' => Process::result("main\n"),
         'gh api repos/acme/cafe/branches/main --jq .name' => Process::result("main\n"),
+        TRUNK_RULES_LOOKUP => Process::result("deletion,non_fast_forward\n"),
         'gh api repos/acme/cafe/labels/review --jq .name' => Process::result("review\n"),
         'gh api repos/acme/cafe/branches/staging --jq .name' => Process::result('', 'gh: Branch not found (HTTP 404)', 1),
         'gh issue list *' => Process::result("[]\n"),
@@ -61,8 +63,8 @@ function doctorInScratchProject(array $boostAgents): string
 }
 
 /**
- * A repository still set up for the pull request workflow: `staging` is the default branch, and
- * the `review` label is missing.
+ * A repository still set up for the pull request workflow: `staging` is the default branch, the
+ * trunk has no ruleset, and the `review` label is missing.
  *
  * @param  array<string, FakeProcessResult>  $overrides
  */
@@ -71,15 +73,22 @@ function fakePullRequestRepository(array $overrides = []): void
     fakeGitHub([
         'gh api repos/acme/cafe --jq .default_branch' => Process::result("staging\n"),
         'gh api repos/acme/cafe/labels/review --jq .name' => Process::result('', 'gh: Not Found (HTTP 404)', 1),
+        TRUNK_RULES_LOOKUP => Process::result("\n"),
+        TRUNK_RULESET_CREATE => Process::result(),
         'gh api -X PATCH repos/acme/cafe -f default_branch=main --silent' => Process::result(),
         "gh api repos/acme/cafe/labels -f name=review -f color=d93f0b -f 'description=Findings from shipkit:review, fixed in the next increment' --silent" => Process::result(),
         ...$overrides,
     ]);
 }
 
+const TRUNK_RULES_LOOKUP = "gh api repos/acme/cafe/rules/branches/main --jq '[.[].type] | join(\",\")'";
+
+const TRUNK_RULESET_CREATE = 'gh api repos/acme/cafe/rulesets --method POST --input - --silent';
+
 const FIX_COMMANDS = [
     'gh api -X PATCH repos/acme/cafe -f default_branch=main --silent',
     "gh api repos/acme/cafe/labels -f name=review -f color=d93f0b -f 'description=Findings from shipkit:review, fixed in the next increment' --silent",
+    TRUNK_RULESET_CREATE,
 ];
 
 afterEach(function () {
@@ -114,6 +123,7 @@ it('fails when the trunk does not exist on GitHub', function () {
     fakeGitHub([
         'gh api repos/acme/cafe --jq .default_branch' => Process::result("trunk\n"),
         'gh api repos/acme/cafe/branches/trunk --jq .name' => Process::result('', 'gh: Branch not found (HTTP 404)', 1),
+        "gh api repos/acme/cafe/rules/branches/trunk --jq '[.[].type] | join(\",\")'" => Process::result("\n"),
     ]);
 
     $this->artisan('shipkit:doctor')
@@ -128,6 +138,43 @@ it('fails with the fix when the trunk is not GitHub\'s default branch', function
         ->expectsOutputToContain('default branch is `staging`')
         ->expectsOutputToContain('php artisan shipkit:doctor --fix')
         ->assertFailed();
+});
+
+it('fails when no ruleset protects the trunk', function (string $rules) {
+    fakeGitHub([TRUNK_RULES_LOOKUP => Process::result("{$rules}\n")]);
+
+    $this->artisan('shipkit:doctor')
+        ->expectsOutputToContain('Nothing stops deleting or force-pushing the trunk `main`')
+        ->expectsOutputToContain('php artisan shipkit:doctor --fix')
+        ->assertFailed();
+})->with([
+    'no rules' => '',
+    'deletion only' => 'deletion',
+    'force pushes only' => 'non_fast_forward',
+]);
+
+it('creates the trunk ruleset with --fix: no deletion, no force pushes, no bypass, no pull requests', function () {
+    fakeGitHub([
+        TRUNK_RULES_LOOKUP => Process::result("\n"),
+        TRUNK_RULESET_CREATE => Process::result(),
+    ]);
+
+    $this->artisan('shipkit:doctor --fix --force --no-interaction')
+        ->expectsOutputToContain('Create a `main (trunk)` ruleset')
+        ->assertSuccessful();
+
+    Process::assertRan(function ($process): bool {
+        $ruleset = json_decode((string) $process->input, true);
+
+        return $process->command === TRUNK_RULESET_CREATE && $ruleset === [
+            'name' => 'main (trunk)',
+            'target' => 'branch',
+            'enforcement' => 'active',
+            'conditions' => ['ref_name' => ['include' => ['refs/heads/main'], 'exclude' => []]],
+            'bypass_actors' => [],
+            'rules' => [['type' => 'deletion'], ['type' => 'non_fast_forward']],
+        ];
+    });
 });
 
 it('fails when the review label is missing', function () {
@@ -192,6 +239,7 @@ it('skips instead of failing when GitHub cannot be reached', function (string $c
 })->with([
     'the repository' => 'gh api repos/acme/cafe --jq .default_branch',
     'the label' => 'gh api repos/acme/cafe/labels/review --jq .name',
+    'the trunk\'s rules' => TRUNK_RULES_LOOKUP,
 ]);
 
 it('fails when the agent definitions are missing for Claude Code', function () {

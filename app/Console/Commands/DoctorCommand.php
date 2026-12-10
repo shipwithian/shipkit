@@ -18,13 +18,15 @@ use Symfony\Component\Process\ExecutableFinder;
 
 /**
  * Checks what ShipKit's workflow relies on outside the code: the GitHub settings behind the
- * `branches` rule (the trunk, and the `review` label that `shipkit:ship` files findings under), and
+ * `branches` rule (the trunk, the ruleset that keeps it from being deleted or force-pushed, and the
+ * `review` label that `shipkit:ship` files findings under), and
  * the agent definitions installed in the gitignored `.claude/agents`. Neither belongs in
  * `shipkit:verify`, which runs offline in CI. A check that cannot run (no `gh`, not signed in, not
  * on GitHub, offline) is skipped with a warning, never failed.
  *
  * `--fix` sets up what it can: it installs the agent definitions, and, after showing the changes
- * and asking, makes the trunk GitHub's default branch and creates the `review` label. It never
+ * and asking, makes the trunk GitHub's default branch, creates the trunk's ruleset, and creates the
+ * `review` label. It never
  * deletes a branch: a `staging` branch left from the pull request workflow is reported for the
  * maintainer to fold into the trunk.
  */
@@ -35,6 +37,13 @@ use Symfony\Component\Process\ExecutableFinder;
 class DoctorCommand extends Command
 {
     use ReadsGitHubRepository, RunsGit;
+
+    /**
+     * The rule types GitHub must enforce on the trunk: no deletion, no force push.
+     *
+     * @var list<string>
+     */
+    private const array TRUNK_RULES = ['deletion', 'non_fast_forward'];
 
     /**
      * What is wrong, each with the change that would fix it when the command can make it.
@@ -253,12 +262,13 @@ class DoctorCommand extends Command
 
         $defaultBranch = Process::run("gh api repos/{$repository} --jq .default_branch");
         $trunkBranch = Process::run("gh api repos/{$repository}/branches/{$trunk} --jq .name");
+        $trunkRules = Process::run("gh api repos/{$repository}/rules/branches/{$trunk} --jq ".escapeshellarg('[.[].type] | join(",")'));
         $reviewLabel = Process::run("gh api repos/{$repository}/labels/".ReviewCommand::ISSUE_LABEL.' --jq .name');
         $staging = $trunk === 'staging' ? null : Process::run("gh api repos/{$repository}/branches/staging --jq .name");
 
         $unreachable = $defaultBranch->failed();
 
-        foreach ([$trunkBranch, $reviewLabel, $staging] as $lookup) {
+        foreach ([$trunkBranch, $trunkRules, $reviewLabel, $staging] as $lookup) {
             $unreachable = $unreachable || ($lookup !== null && $lookup->failed() && ! str_contains($lookup->errorOutput(), '404'));
         }
 
@@ -282,6 +292,14 @@ class DoctorCommand extends Command
             );
         }
 
+        if ($trunkBranch->successful() && $trunkRules->successful() && array_diff(self::TRUNK_RULES, explode(',', trim($trunkRules->output()))) !== []) {
+            $this->problem(
+                "Nothing stops deleting or force-pushing the trunk `{$trunk}` on GitHub. A ruleset should block both, so the history CI tested, deployed, and reviewed is never rewritten.",
+                "Create a `{$trunk} (trunk)` ruleset that blocks deleting and force-pushing `{$trunk}`",
+                fn (): ?string => $this->change("gh api repos/{$repository}/rulesets --method POST --input - --silent", $this->trunkRuleset($trunk)),
+            );
+        }
+
         if ($reviewLabel->failed()) {
             $this->problem(
                 'The `'.ReviewCommand::ISSUE_LABEL.'` label is missing, so `shipkit:ship` cannot file review findings under it.',
@@ -295,7 +313,7 @@ class DoctorCommand extends Command
         }
 
         if (count($this->problems) === $problems) {
-            $this->passed[] = "{$repository} works on the trunk `{$trunk}`, its default branch, and has the `".ReviewCommand::ISSUE_LABEL.'` label.';
+            $this->passed[] = "{$repository} works on the trunk `{$trunk}`, its default branch, protected from deletion and force pushes, and has the `".ReviewCommand::ISSUE_LABEL.'` label.';
         }
 
         $this->warnAboutStaleReviewIssues($repository);
@@ -335,11 +353,28 @@ class DoctorCommand extends Command
     }
 
     /**
-     * Run a command that changes a GitHub setting; null on success, or why it failed.
+     * The ruleset the `branches` rule asks for: the trunk can be neither deleted nor force-pushed,
+     * by anyone. It requires no pull request, because every change is pushed with `shipkit:ship`.
      */
-    private function change(string $command): ?string
+    private function trunkRuleset(string $trunk): string
     {
-        $result = Process::run($command);
+        return (string) json_encode([
+            'name' => "{$trunk} (trunk)",
+            'target' => 'branch',
+            'enforcement' => 'active',
+            'conditions' => ['ref_name' => ['include' => ["refs/heads/{$trunk}"], 'exclude' => []]],
+            'bypass_actors' => [],
+            'rules' => array_map(fn (string $type): array => ['type' => $type], self::TRUNK_RULES),
+        ], JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Run a command that changes a GitHub setting, with optional standard input; null on success,
+     * or why it failed.
+     */
+    private function change(string $command, ?string $input = null): ?string
+    {
+        $result = $input === null ? Process::run($command) : Process::input($input)->run($command);
 
         return $result->failed() ? $this->firstLine($result->errorOutput(), 'gh reported an error.') : null;
     }
