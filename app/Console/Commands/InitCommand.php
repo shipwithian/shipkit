@@ -31,20 +31,19 @@ class InitCommand extends Command
 
     private const string PACKAGE_PATTERN = '/^[a-z0-9]([_.-]?[a-z0-9]+)*\/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*$/';
 
+    private const string TEMPLATE_APP_NAME = 'Shipkit';
+
+    private const string TEMPLATE_PACKAGE = 'shipwithian/shipkit';
+
     public function handle(): int
     {
         try {
             $composer = $this->readComposer();
             $slug = Str::slug(basename(base_path())) ?: 'app';
 
-            $currentName = $this->readEnvValue('APP_NAME');
-            $defaultName = $currentName !== null && $currentName !== '' && $currentName !== 'Shipkit'
-                ? $currentName
-                : Str::headline($slug);
-            $currentPackage = is_string($composer['name'] ?? null) ? $composer['name'] : '';
-            $defaultPackage = $currentPackage !== '' && $currentPackage !== 'shipwithian/shipkit'
-                ? $currentPackage
-                : "app/{$slug}";
+            $defaultName = $this->customizedOrDefault($this->readEnvValue('APP_NAME'), self::TEMPLATE_APP_NAME, Str::headline($slug));
+            $currentPackage = is_string($composer['name'] ?? null) ? $composer['name'] : null;
+            $defaultPackage = $this->customizedOrDefault($currentPackage, self::TEMPLATE_PACKAGE, "app/{$slug}");
             $defaultDescription = is_string($composer['description'] ?? null) ? $composer['description'] : '';
             $defaultUrl = $this->readEnvValue('APP_URL') ?? 'http://localhost:8000';
             $defaultDb = $this->readEnvValue('DB_CONNECTION');
@@ -94,6 +93,13 @@ class InitCommand extends Command
         }
 
         return $decoded;
+    }
+
+    private function customizedOrDefault(?string $existing, string $templateValue, string $fallback): string
+    {
+        return $existing !== null && $existing !== '' && $existing !== $templateValue
+            ? $existing
+            : $fallback;
     }
 
     private function resolveInput(string $option, string $question, string $default): string

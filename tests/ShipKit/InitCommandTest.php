@@ -160,15 +160,31 @@ it('preserves dollar signs, quotes, and backslashes when writing APP_NAME to .en
     expect($env)->toContain($expected)
         ->and($example)->toContain($expected)
         ->and(Dotenv::parse($env)['APP_NAME'])->toBe('Shop $1 "Roasters" \\ Co');
+});
 
-    // Re-running without --name preserves the existing APP_NAME through readEnvValue() unescaping.
+it('preserves a customized APP_NAME on re-run without --name', function () {
+    $project = initScratchProject('acme-shop');
+    $name = 'Shop $1 "Roasters" \\ Co';
+    $expected = 'APP_NAME="Shop \$1 \"Roasters\" \\\\ Co"';
+
+    $this->artisan('shipkit:init', [
+        '--name' => $name,
+        '--package' => 'acme/shop',
+        '--db' => 'sqlite',
+        '--no-interaction' => true,
+    ])->assertSuccessful();
+
     $this->artisan('shipkit:init', [
         '--db' => 'sqlite',
         '--no-interaction' => true,
     ])->assertSuccessful();
 
-    expect(File::get("{$project}/.env"))->toContain($expected)
-        ->and(Dotenv::parse(File::get("{$project}/.env"))['APP_NAME'])->toBe('Shop $1 "Roasters" \\ Co');
+    $env = File::get("{$project}/.env");
+    $example = File::get("{$project}/.env.example");
+
+    expect($env)->toContain($expected)
+        ->and($example)->toContain($expected)
+        ->and(Dotenv::parse($env)['APP_NAME'])->toBe($name);
 });
 
 it('refuses invalid options without modifying composer.json or .env', function (array $options, string $error) {
