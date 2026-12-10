@@ -134,7 +134,7 @@ class ShipCommand extends Command
         }
 
         if ($this->call('shipkit:review', ['range' => "{$base}..{$end}", '--publish' => true]) !== self::SUCCESS) {
-            $this->components->warn("The push stands, but the review did not finish. Run it again: php artisan shipkit:review {$base}..{$end} --publish");
+            $this->components->warn("The push stands, but no independent review finished and no shipkit/review status was set. shipkit:review-audit and shipkit:doctor will flag it until you run: php artisan shipkit:review {$base}..{$end} --publish");
         }
 
         return self::SUCCESS;
@@ -244,25 +244,38 @@ class ShipCommand extends Command
      */
     private function ensureTheReviewCanRun(ExecutableFinder $executables, ReviewRunners $runners, string $review): void
     {
-        $runner = $runners->configured();
+        $chain = $runners->chain();
+        $primary = $chain[0];
         $repository = $this->gitHubRepository();
+        $installed = $review === 'now' ? $runners->installed($chain, $executables) : [];
 
         $missing = match (true) {
-            $review === 'now' && $executables->find($runner->binary()) === null => "{$runner->binary()} is not installed ({$runner->installSite()}).",
+            $review === 'now' && $installed === [] => $runners->missingGuidance($chain),
             $executables->find('gh') === null => 'gh is not installed (https://cli.github.com).',
             $repository === null => 'The origin remote is not on GitHub, so there is nowhere to publish the review.',
             Process::run('gh auth status')->failed() => 'gh is not signed in: run `gh auth login`.',
             default => null,
         };
 
+        if ($missing === null && $review === 'now' && $installed !== [] && $installed[0]->name() !== $primary->name()) {
+            $this->components->warn("{$primary->label()} ({$primary->binary()}) is not installed; the post-push review will fall back to {$installed[0]->label()}.");
+        }
+
         if ($missing === null && $review === 'ci') {
-            $secret = $runner->apiKeySecret();
             $secrets = Process::run('gh secret list --repo '.escapeshellarg($repository).' --json name --jq '.escapeshellarg('.[].name'));
 
             if ($secrets->failed()) {
-                $missing = "Could not verify the {$secret} repository secret on {$repository} for CI reviews.";
-            } elseif (! in_array($secret, explode("\n", trim($secrets->output())), true)) {
-                $missing = "{$repository} has no {$secret} secret for {$runner->label()} CI reviews (add it with `gh secret set {$secret}`).";
+                $missing = "Could not verify the {$primary->apiKeySecret()} repository secret on {$repository} for CI reviews.";
+            } else {
+                $names = explode("\n", trim($secrets->output()));
+                $availableForCi = $runners->withSecrets($chain, $names);
+
+                if ($availableForCi === []) {
+                    $needed = implode(' or ', array_map(fn ($runner): string => $runner->apiKeySecret(), $chain));
+                    $missing = "{$repository} has no {$needed} secret for CI reviews (add one with `gh secret set {$primary->apiKeySecret()}`).";
+                } elseif ($availableForCi[0]->name() !== $primary->name()) {
+                    $this->components->warn("{$repository} has no {$primary->apiKeySecret()} secret; CI reviews will fall back to {$availableForCi[0]->label()}.");
+                }
             }
         }
 

@@ -7,6 +7,7 @@ use App\Console\Commands\Concerns\ReadsStringOptions;
 use App\Console\Commands\Concerns\RunsGit;
 use App\Support\Review\IssueSpec;
 use App\Support\Review\ReviewContract;
+use App\Support\Review\ReviewRunner;
 use App\Support\Review\ReviewRunners;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -47,14 +48,17 @@ class ReviewCommand extends Command
     {
         try {
             $pullRequest = $this->pullRequestOption();
-            $runner = $runners->configured();
-            $needsGitHub = (bool) $this->option('publish') || $pullRequest !== null;
-            $programs = [$runner->binary() => $runner->installSite()] + ($needsGitHub ? ['gh' => 'https://cli.github.com'] : []);
+            $chain = $runners->chain();
+            $available = $runners->installed($chain, $executables);
 
-            foreach ($programs as $program => $site) {
-                if ($executables->find($program) === null) {
-                    throw new RuntimeException("{$program} is not installed; shipkit:review needs it. Install it from {$site}.");
-                }
+            if ($available === []) {
+                throw new RuntimeException($runners->missingGuidance($chain));
+            }
+
+            $needsGitHub = (bool) $this->option('publish') || $pullRequest !== null;
+
+            if ($needsGitHub && $executables->find('gh') === null) {
+                throw new RuntimeException('gh is not installed; shipkit:review needs it. Install it from https://cli.github.com.');
             }
 
             $repository = $needsGitHub
@@ -69,10 +73,14 @@ class ReviewCommand extends Command
             $issue = $this->stringOption('issue') ?? $this->specIssue($this->git("log --format=%B {$base}..{$end}", 'reading the commit messages'));
             ['paths' => $material, 'unreadableSpec' => $unreadableSpec] = $this->gatherMaterial($base, $end, $issue, $issues);
 
-            try {
-                $this->components->info('Reviewing in a fresh read-only session. This takes a few minutes.');
+            $primary = $chain[0];
 
-                $review = $runner->review($base, $end, $issue, $material, (int) config('shipkit.review.timeout', 1800));
+            if ($available[0]->name() !== $primary->name()) {
+                $this->components->warn("{$primary->label()} ({$primary->binary()}) is not installed; falling back to {$available[0]->label()}.");
+            }
+
+            try {
+                [$review, $usedRunner] = $this->runWithFallback($available, $base, $end, $issue, $material, (int) config('shipkit.review.timeout', 1800));
             } finally {
                 $this->clearMaterial();
             }
@@ -90,9 +98,10 @@ class ReviewCommand extends Command
         }
 
         $summary = $this->summary($review['findings']);
+        $runnerNote = $usedRunner->name() === $primary->name() ? '' : " (via {$usedRunner->label()})";
 
         if (! $this->option('publish')) {
-            $this->components->info("Reviewed {$base}..{$end}: {$summary}.");
+            $this->components->info("Reviewed {$base}..{$end}: {$summary}{$runnerNote}.");
 
             return self::SUCCESS;
         }
@@ -111,13 +120,48 @@ class ReviewCommand extends Command
             default => ", and filed the findings: {$publishedUrl}",
         };
 
-        $this->components->info("Reviewed {$base}..{$end}: {$summary}. Set ".self::STATUS_CONTEXT.' on '.substr($end, 0, 7).$publishedSuffix);
+        $this->components->info("Reviewed {$base}..{$end}: {$summary}{$runnerNote}. Set ".self::STATUS_CONTEXT.' on '.substr($end, 0, 7).$publishedSuffix);
 
         if ($publishedUrl !== null && $pullRequest === null) {
             $this->components->warn('Fix these in the next increment, before new work.');
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Try each installed runner in priority order, printing an explicit warning with the failure
+     * reason before falling back to the next independent runner.
+     *
+     * @param  non-empty-list<ReviewRunner>  $available
+     * @param  array<string, string>  $material
+     * @return array{0: array{findings: list<array{severity: string, summary: string}>, report: string}, 1: ReviewRunner}
+     */
+    private function runWithFallback(array $available, string $base, string $end, ?string $issue, array $material, int $timeout): array
+    {
+        $failures = [];
+        $count = count($available);
+
+        foreach ($available as $index => $runner) {
+            $this->components->info("Reviewing in a fresh read-only {$runner->label()} session. This takes a few minutes.");
+
+            try {
+                return [$runner->review($base, $end, $issue, $material, $timeout), $runner];
+            } catch (RuntimeException $exception) {
+                $failures[] = "{$runner->label()}: {$exception->getMessage()}";
+
+                if ($index + 1 < $count) {
+                    $next = $available[$index + 1];
+                    $this->components->warn("{$runner->label()} failed ({$exception->getMessage()}); falling back to {$next->label()}.");
+                }
+            }
+        }
+
+        if (count($failures) === 1) {
+            throw new RuntimeException($failures[0]);
+        }
+
+        throw new RuntimeException('Every configured review runner failed. '.implode(' | ', $failures));
     }
 
     private function pullRequestOption(): ?int

@@ -385,13 +385,14 @@ class DoctorCommand extends Command
     }
 
     /**
-     * `shipkit:ship` reviews every push with the configured review runner (`shipkit.review.runner`),
-     * so its binary must be on the PATH when reviews run locally (`shipkit.ship.review` is `now`).
+     * `shipkit:ship` reviews every push with the configured review runner chain
+     * (`shipkit.review.runner` and `shipkit.review.fallback`), so at least one runner binary must
+     * be on the PATH when reviews run locally (`shipkit.ship.review` is `now`).
      */
     private function checkReviewRunner(ExecutableFinder $executables, ReviewRunners $runners): void
     {
         try {
-            $runner = $runners->configured();
+            $chain = $runners->chain();
         } catch (RuntimeException $exception) {
             $this->problem($exception->getMessage());
 
@@ -402,14 +403,24 @@ class DoctorCommand extends Command
             return;
         }
 
-        if ($executables->find($runner->binary()) === null) {
-            $this->problem("{$runner->binary()} is not installed, so `shipkit:ship` cannot review what it pushes. Install {$runner->label()} from {$runner->installSite()}.");
+        $installed = $runners->installed($chain, $executables);
+
+        if ($installed === []) {
+            $this->problem($runners->missingGuidance($chain).' `shipkit:ship` needs an independent review runner.');
+
+            return;
+        }
+
+        $primary = $chain[0];
+
+        if ($installed[0]->name() !== $primary->name()) {
+            $this->components->warn("{$primary->binary()} is not installed; `shipkit:ship` will fall back to {$installed[0]->label()}. Install {$primary->label()} from {$primary->installSite()} to use the primary runner.");
         }
     }
 
     /**
      * Check repository secrets: warn when no deploy hook secret is configured, and fail when CI
-     * reviews (`shipkit.ship.review = ci`) lack the configured runner's API key secret.
+     * reviews (`shipkit.ship.review = ci`) lack an API key secret for any configured runner.
      */
     private function checkRepositorySecrets(string $repository, ReviewRunners $runners): void
     {
@@ -430,15 +441,23 @@ class DoctorCommand extends Command
         }
 
         try {
-            $runner = $runners->configured();
+            $chain = $runners->chain();
         } catch (RuntimeException) {
             return;
         }
 
-        $secret = $runner->apiKeySecret();
+        $available = $runners->withSecrets($chain, $names);
+        $primary = $chain[0];
 
-        if (! in_array($secret, $names, true)) {
-            $this->problem("shipkit.ship.review is set to `ci`, but {$repository} has no {$secret} secret for {$runner->label()} reviews. Add it with: gh secret set {$secret}");
+        if ($available === []) {
+            $needed = implode(' or ', array_map(fn ($runner): string => $runner->apiKeySecret(), $chain));
+            $this->problem("shipkit.ship.review is set to `ci`, but {$repository} has no {$needed} secret for CI reviews. Add one with: gh secret set {$primary->apiKeySecret()}");
+
+            return;
+        }
+
+        if ($available[0]->name() !== $primary->name()) {
+            $this->components->warn("{$repository} has no {$primary->apiKeySecret()} secret; CI reviews will fall back to {$available[0]->label()}.");
         }
     }
 

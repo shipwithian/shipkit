@@ -119,6 +119,7 @@ beforeEach(function () {
         'shipkit.ship.batch_lines' => 400,
         'shipkit.ship.review' => 'now',
         'shipkit.review.runner' => 'claude',
+        'shipkit.review.fallback' => 'codex',
     ]);
     shipWithout();
 });
@@ -182,10 +183,10 @@ it('refuses to ship, before checking or pushing anything, when the review could 
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
 })->with([
     'claude missing' => [function (): array {
-        shipWithout('claude');
+        shipWithout('claude', 'codex');
 
         return [];
-    }, 'claude is not installed'],
+    }, 'None of the configured review runners (claude, codex) are installed'],
     'gh missing' => [function (): array {
         shipWithout('gh');
 
@@ -196,7 +197,7 @@ it('refuses to ship, before checking or pushing anything, when the review could 
 ]);
 
 it('names shipkit:doctor --fix and --review=later when the review could not run', function () {
-    shipWithout('claude');
+    shipWithout('claude', 'codex');
     fakeShip();
 
     expect(Artisan::call('shipkit:ship'))->toBe(1)
@@ -418,7 +419,7 @@ it('refuses to ship in CI review mode when the runner API key secret is missing 
     Process::assertNotRan('composer ci:check');
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
 })->with([
-    'missing secret' => [fn (): FakeProcessResult => Process::result("LARAVEL_CLOUD_DEPLOY_HOOK\n"), 'has no ANTHROPIC_API_KEY secret'],
+    'missing secret' => [fn (): FakeProcessResult => Process::result("LARAVEL_CLOUD_DEPLOY_HOOK\n"), 'has no ANTHROPIC_API_KEY or OPENAI_API_KEY secret'],
     'secret list fails' => [fn (): FakeProcessResult => Process::result('', 'HTTP 403', 1), 'Could not verify the ANTHROPIC_API_KEY repository secret'],
 ]);
 
@@ -527,4 +528,60 @@ it('reuses an existing open pull request when shipping a topic branch with --pr 
 
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh pr create'));
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
+});
+
+it('warns and ships using the codex fallback when claude is missing on PATH', function () {
+    shipWithout('claude');
+    fakeShip([
+        'codex exec *' => Process::result((string) json_encode(['findings' => [], 'report' => 'Consistent with the rules.'])),
+    ]);
+
+    expect(Artisan::call('shipkit:ship'))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('Claude Code (claude) is not installed; the post-push review will fall back to Codex.')
+        ->toContain('Pushed 2 commits to main')
+        ->toContain('(via Codex)');
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'codex exec '));
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
+});
+
+it('falls back to codex after push when claude hits a usage limit, and reminds about review-audit if both fail', function (bool $codexSucceeds) {
+    fakeShip([
+        'claude -p *' => Process::result('', "You've hit your 5-hour limit", 1),
+        'codex exec *' => $codexSucceeds
+            ? Process::result((string) json_encode(['findings' => [], 'report' => 'Looks good.']))
+            : Process::result('', 'ERROR: {"error":{"message":"Quota exceeded"}}', 1),
+    ]);
+
+    expect(Artisan::call('shipkit:ship'))->toBe(0);
+
+    $output = Artisan::output();
+
+    if ($codexSucceeds) {
+        expect($output)
+            ->toContain('falling back to Codex')
+            ->toContain('(via Codex)');
+        Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.SHIP_END));
+    } else {
+        expect($output)
+            ->toContain('no independent review finished and no shipkit/review status was set')
+            ->toContain('shipkit:review-audit and shipkit:doctor will flag it');
+        Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'));
+    }
+})->with([
+    'codex fallback succeeds' => [true],
+    'all runners fail' => [false],
+]);
+
+it('warns and allows shipping in CI review mode when only the fallback API key secret is set', function () {
+    config(['shipkit.ship.review' => 'ci']);
+    shipWithout('claude', 'codex');
+    fakeShip([
+        "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result("OPENAI_API_KEY\n"),
+    ]);
+
+    expect(Artisan::call('shipkit:ship'))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('has no ANTHROPIC_API_KEY secret; CI reviews will fall back to Codex.');
 });

@@ -62,7 +62,7 @@ jobs:
           cp .env.example .env
           php artisan key:generate
 
-      - name: Resolve review mode, runner, and commit range
+      - name: Resolve review mode, runner chain, and commit range
         if: steps.keys.outputs.present == 'true'
         id: target
         env:
@@ -73,6 +73,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           VAR_SHIP_REVIEW: ${{ vars.SHIPKIT_SHIP_REVIEW }}
           VAR_REVIEW_RUNNER: ${{ vars.SHIPKIT_REVIEW_RUNNER }}
+          VAR_REVIEW_FALLBACK: ${{ vars.SHIPKIT_REVIEW_FALLBACK }}
         run: |
           if [ -n "$VAR_SHIP_REVIEW" ]; then
             export SHIPKIT_SHIP_REVIEW="$VAR_SHIP_REVIEW"
@@ -80,11 +81,37 @@ jobs:
           if [ -n "$VAR_REVIEW_RUNNER" ]; then
             export SHIPKIT_REVIEW_RUNNER="$VAR_REVIEW_RUNNER"
           fi
+          if [ -n "$VAR_REVIEW_FALLBACK" ]; then
+            export SHIPKIT_REVIEW_FALLBACK="$VAR_REVIEW_FALLBACK"
+          fi
 
-          review_config=$(php -r "require 'vendor/autoload.php'; \$app = require 'bootstrap/app.php'; \$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo config('shipkit.ship.review', 'now').' '.config('shipkit.review.runner', 'claude');")
-          read -r mode runner <<< "$review_config"
+          review_config=$(php -r "
+            require 'vendor/autoload.php';
+            \$app = require 'bootstrap/app.php';
+            \$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            \$runners = \$app->make(App\Support\Review\ReviewRunners::class);
+            \$chain = \$runners->chain();
+            \$mode = (string) config('shipkit.ship.review', 'now');
+            \$primary = \$chain[0]->name();
+            \$fallbacks = implode(',', array_map(fn (\$r) => \$r->name(), array_slice(\$chain, 1)));
+            \$install = [];
+            foreach (\$chain as \$r) {
+                \$key = getenv(\$r->apiKeySecret());
+                if (is_string(\$key) && \$key !== '') {
+                    \$install[] = \$r->name();
+                }
+            }
+            echo json_encode(['mode' => \$mode, 'primary' => \$primary, 'fallbacks' => \$fallbacks, 'install' => implode(',', \$install)]);
+          ")
 
-          echo "runner=${runner}" >> "$GITHUB_OUTPUT"
+          mode=$(printf '%s' "$review_config" | jq -r '.mode')
+          primary=$(printf '%s' "$review_config" | jq -r '.primary')
+          fallbacks=$(printf '%s' "$review_config" | jq -r '.fallbacks')
+          install=$(printf '%s' "$review_config" | jq -r '.install')
+
+          echo "primary=${primary}" >> "$GITHUB_OUTPUT"
+          echo "fallbacks=${fallbacks}" >> "$GITHUB_OUTPUT"
+          echo "install=${install}" >> "$GITHUB_OUTPUT"
 
           if [ "$EVENT_NAME" = "push" ] && [ "$mode" != "ci" ]; then
             echo "::notice::shipkit.ship.review is '${mode}', not 'ci'; skipping CI review so local reviews are not duplicated."
@@ -92,13 +119,8 @@ jobs:
             exit 0
           fi
 
-          if [ "$runner" = "codex" ] && [ -z "$OPENAI_API_KEY" ]; then
-            echo "::error::shipkit.review.runner is 'codex' but OPENAI_API_KEY is not set."
-            exit 1
-          fi
-
-          if [ "$runner" = "claude" ] && [ -z "$ANTHROPIC_API_KEY" ]; then
-            echo "::error::shipkit.review.runner is 'claude' but ANTHROPIC_API_KEY is not set."
+          if [ -z "$install" ]; then
+            echo "::error::None of the configured review runners (${primary}${fallbacks:+,${fallbacks}}) have their API key secret set."
             exit 1
           fi
 
@@ -130,22 +152,26 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install review runner CLI
+      - name: Install available review runner CLIs
         if: steps.target.outputs.run == 'true'
         env:
-          REVIEW_RUNNER: ${{ steps.target.outputs.runner }}
+          INSTALL_RUNNERS: ${{ steps.target.outputs.install }}
         run: |
-          if [ "$REVIEW_RUNNER" = "codex" ]; then
-            npm install -g @openai/codex
-          else
-            npm install -g @anthropic-ai/claude-code
-            php artisan shipkit:agents
-          fi
+          IFS=',' read -ra runners <<< "$INSTALL_RUNNERS"
+          for runner in "${runners[@]}"; do
+            if [ "$runner" = "codex" ]; then
+              npm install -g @openai/codex
+            elif [ "$runner" = "claude" ]; then
+              npm install -g @anthropic-ai/claude-code
+              php artisan shipkit:agents
+            fi
+          done
 
       - name: Run ShipKit review
         if: steps.target.outputs.run == 'true'
         env:
-          SHIPKIT_REVIEW_RUNNER: ${{ steps.target.outputs.runner }}
+          SHIPKIT_REVIEW_RUNNER: ${{ steps.target.outputs.primary }}
+          SHIPKIT_REVIEW_FALLBACK: ${{ steps.target.outputs.fallbacks || 'none' }}
           REVIEW_RANGE: ${{ steps.target.outputs.range }}
           REVIEW_ISSUE: ${{ inputs.issue }}
         run: |

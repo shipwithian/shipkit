@@ -117,6 +117,7 @@ beforeEach(function () {
     config([
         'shipkit.workflow.trunk' => 'main',
         'shipkit.review.runner' => 'claude',
+        'shipkit.review.fallback' => 'codex',
         'shipkit.review.codex.model' => null,
         'shipkit.review.codex.effort' => null,
     ]);
@@ -415,7 +416,7 @@ it('says what is missing when claude, or gh for publishing, is not installed', f
         ->expectsOutputToContain($message)
         ->assertFailed();
 })->with([
-    'no claude' => [['gh'], '', 'claude is not installed'],
+    'no claude' => [['gh'], '', 'None of the configured review runners (claude, codex) are installed'],
     'no gh when publishing' => [['claude'], '--publish', 'gh is not installed'],
 ]);
 
@@ -737,3 +738,106 @@ it('refuses invalid --pr values or combining --pr with a positional range', func
     'non-numeric pr' => ['shipkit:review --pr=abc', '--pr must be a pull request number'],
     'both range and pr' => ['shipkit:review abc1234..def5678 --pr=42', 'Pass either a commit range or --pr, not both'],
 ]);
+
+it('tries claude first and falls back to codex with an explicit warning when claude fails at runtime', function () {
+    programsInstalled(['gh', 'claude', 'codex']);
+
+    fakeReview(overrides: [
+        'claude -p *' => Process::result('', "You've hit your 5-hour limit", 1),
+        'codex exec *standards-output.json*' => Process::result((string) json_encode([
+            'findings' => [],
+            'report' => 'Standards clean.',
+        ])),
+        'codex exec *spec-output.json*' => Process::result((string) json_encode([
+            'findings' => [],
+            'report' => 'Spec clean.',
+        ])),
+    ]);
+
+    expect(Artisan::call('shipkit:review', ['--publish' => true]))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('Claude Code failed')
+        ->toContain("You've hit your 5-hour limit")
+        ->toContain('falling back to Codex')
+        ->toContain('(via Codex)');
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
+    Process::assertRanTimes(fn ($process) => str_starts_with($process->command, 'codex exec '), 2);
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END.' -f state=success '));
+});
+
+it('warns and runs the fallback runner when the primary runner binary is not installed', function () {
+    programsInstalled(['gh', 'codex']);
+
+    fakeReview(overrides: [
+        'codex exec *standards-output.json*' => Process::result((string) json_encode(['findings' => [], 'report' => 'Standards OK.'])),
+        'codex exec *spec-output.json*' => Process::result((string) json_encode(['findings' => [], 'report' => 'Spec OK.'])),
+    ]);
+
+    expect(Artisan::call('shipkit:review'))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('Claude Code (claude) is not installed; falling back to Codex.')
+        ->toContain('(via Codex)');
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
+    Process::assertRanTimes(fn ($process) => str_starts_with($process->command, 'codex exec '), 2);
+});
+
+it('publishes nothing when both primary and fallback runners fail', function () {
+    programsInstalled(['gh', 'claude', 'codex']);
+
+    fakeReview(overrides: [
+        'claude -p *' => Process::result('', "You've hit your 5-hour limit", 1),
+        'codex exec *' => Process::result('', 'ERROR: {"error":{"message":"Quota exceeded"}}', 1),
+    ]);
+
+    expect(Artisan::call('shipkit:review', ['--publish' => true]))->toBe(1)
+        ->and(Artisan::output())
+        ->toContain('Every configured review runner failed.')
+        ->toContain('Claude Code:')
+        ->toContain('Codex:');
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue create') || str_contains($process->command, '/statuses/'));
+});
+
+it('does not fall back when shipkit.review.fallback is disabled', function (mixed $fallback) {
+    config(['shipkit.review.fallback' => $fallback]);
+    programsInstalled(['gh', 'claude', 'codex']);
+
+    fakeReview(overrides: [
+        'claude -p *' => Process::result('', 'Error: usage limit reached', 1),
+    ]);
+
+    expect(Artisan::call('shipkit:review'))->toBe(1)
+        ->and(Artisan::output())
+        ->not->toContain('falling back');
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'codex exec '));
+})->with([
+    'null' => [null],
+    'none' => ['none'],
+]);
+
+it('deduplicates when fallback matches the primary runner and refuses unsupported fallbacks', function () {
+    config([
+        'shipkit.review.runner' => 'codex',
+        'shipkit.review.fallback' => 'codex',
+    ]);
+    programsInstalled(['codex']);
+
+    fakeReview(overrides: [
+        'codex exec *' => Process::result('', 'ERROR: {"error":{"message":"Outage"}}', 1),
+    ]);
+
+    expect(Artisan::call('shipkit:review'))->toBe(1)
+        ->and(Artisan::output())
+        ->not->toContain('falling back');
+
+    Process::assertRanTimes(fn ($process) => str_starts_with($process->command, 'codex exec '), 2);
+
+    config(['shipkit.review.fallback' => 'antigravity']);
+
+    $this->artisan('shipkit:review')
+        ->expectsOutputToContain('shipkit.review.fallback is set to `antigravity`, which is not supported yet')
+        ->assertFailed();
+});

@@ -123,6 +123,7 @@ beforeEach(function () {
         'shipkit.workflow.approvals' => 1,
         'shipkit.workflow.approval_bypass_actors' => [],
         'shipkit.review.runner' => 'claude',
+        'shipkit.review.fallback' => 'codex',
         'shipkit.ship.review' => 'now',
     ]);
 });
@@ -270,12 +271,21 @@ it('fails without an origin remote', function () {
 });
 
 it('fails when claude is not installed, since shipkit:ship reviews with it', function () {
-    ghInstalled(true, claude: false);
+    ghInstalled(true, claude: false, codex: false);
     fakeGitHub();
 
     $this->artisan('shipkit:doctor')
-        ->expectsOutputToContain('Install Claude Code from https://code.claude.com')
+        ->expectsOutputToContain('None of the configured review runners (claude, codex) are installed')
         ->assertFailed();
+});
+
+it('warns without failing when primary runner claude is missing but fallback codex is installed', function () {
+    ghInstalled(true, claude: false, codex: true);
+    fakeGitHub();
+
+    $this->artisan('shipkit:doctor')
+        ->expectsOutputToContain('claude is not installed; `shipkit:ship` will fall back to Codex')
+        ->assertSuccessful();
 });
 
 it('warns, without failing, when the deploy hook secret is missing', function () {
@@ -516,10 +526,26 @@ it('checks the team API key secret instead of a local runner binary when reviews
     }
 })->with([
     'claude with secret' => ['claude', 'ANTHROPIC_API_KEY', true],
-    'claude missing secret' => ['claude', 'ANTHROPIC_API_KEY', false],
+    'claude missing secret' => ['claude', 'ANTHROPIC_API_KEY or OPENAI_API_KEY', false],
     'codex with secret' => ['codex', 'OPENAI_API_KEY', true],
     'codex missing secret' => ['codex', 'OPENAI_API_KEY', false],
 ]);
+
+it('warns without failing in CI review mode when only the fallback API key secret is configured', function () {
+    config([
+        'shipkit.ship.review' => 'ci',
+        'shipkit.review.runner' => 'claude',
+        'shipkit.review.fallback' => 'codex',
+    ]);
+    ghInstalled(true, claude: false, codex: false);
+    fakeGitHub([
+        "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result("LARAVEL_CLOUD_DEPLOY_HOOK\nOPENAI_API_KEY\n"),
+    ]);
+
+    $this->artisan('shipkit:doctor')
+        ->expectsOutputToContain('has no ANTHROPIC_API_KEY secret; CI reviews will fall back to Codex')
+        ->assertSuccessful();
+});
 
 it('warns without failing when origin/main is past the grace window and lacks a shipkit/review status', function (bool $reviewed) {
     $sha = '4a3821c0d5e1f2a3b4c5d6e7f8091a2b3c4d5e6f';
