@@ -267,14 +267,10 @@ class ShipCommand extends Command
             if ($secrets->failed()) {
                 $missing = "Could not verify the {$primary->apiKeySecret()} repository secret on {$repository} for CI reviews.";
             } else {
-                $names = explode("\n", trim($secrets->output()));
-                $availableForCi = $runners->withSecrets($chain, $names);
+                ['missing' => $missing, 'warning' => $warning] = $runners->ciSecretStatus($chain, explode("\n", trim($secrets->output())), $repository);
 
-                if ($availableForCi === []) {
-                    $needed = implode(' or ', array_map(fn ($runner): string => $runner->apiKeySecret(), $chain));
-                    $missing = "{$repository} has no {$needed} secret for CI reviews (add one with `gh secret set {$primary->apiKeySecret()}`).";
-                } elseif ($availableForCi[0]->name() !== $primary->name()) {
-                    $this->components->warn("{$repository} has no {$primary->apiKeySecret()} secret; CI reviews will fall back to {$availableForCi[0]->label()}.");
+                if ($warning !== null) {
+                    $this->components->warn($warning);
                 }
             }
         }

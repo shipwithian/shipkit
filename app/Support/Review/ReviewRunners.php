@@ -84,12 +84,44 @@ class ReviewRunners
      * @param  list<string>  $secretNames
      * @return list<ReviewRunner>
      */
-    public function withSecrets(array $chain, array $secretNames): array
+    private function withSecrets(array $chain, array $secretNames): array
     {
         return array_values(array_filter(
             $chain,
             fn (ReviewRunner $runner): bool => in_array($runner->apiKeySecret(), $secretNames, true),
         ));
+    }
+
+    /**
+     * Evaluate CI API key secret availability for a runner chain, returning an error when no
+     * runner has its secret set or a warning when only a fallback runner's secret is set.
+     *
+     * @param  non-empty-list<ReviewRunner>  $chain
+     * @param  list<string>  $secretNames
+     * @return array{missing: ?string, warning: ?string}
+     */
+    public function ciSecretStatus(array $chain, array $secretNames, string $repository): array
+    {
+        $available = $this->withSecrets($chain, $secretNames);
+        $primary = $chain[0];
+
+        if ($available === []) {
+            $needed = implode(' or ', array_map(fn (ReviewRunner $runner): string => $runner->apiKeySecret(), $chain));
+
+            return [
+                'missing' => "{$repository} has no {$needed} secret for CI reviews (add one with `gh secret set {$primary->apiKeySecret()}`).",
+                'warning' => null,
+            ];
+        }
+
+        if ($available[0]->name() !== $primary->name()) {
+            return [
+                'missing' => null,
+                'warning' => "{$repository} has no {$primary->apiKeySecret()} secret; CI reviews will fall back to {$available[0]->label()}.",
+            ];
+        }
+
+        return ['missing' => null, 'warning' => null];
     }
 
     /**

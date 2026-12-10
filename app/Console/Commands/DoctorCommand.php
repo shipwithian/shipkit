@@ -446,18 +446,16 @@ class DoctorCommand extends Command
             return;
         }
 
-        $available = $runners->withSecrets($chain, $names);
-        $primary = $chain[0];
+        ['missing' => $missing, 'warning' => $warning] = $runners->ciSecretStatus($chain, $names, $repository);
 
-        if ($available === []) {
-            $needed = implode(' or ', array_map(fn ($runner): string => $runner->apiKeySecret(), $chain));
-            $this->problem("shipkit.ship.review is set to `ci`, but {$repository} has no {$needed} secret for CI reviews. Add one with: gh secret set {$primary->apiKeySecret()}");
+        if ($missing !== null) {
+            $this->problem("shipkit.ship.review is set to `ci`, but {$missing}");
 
             return;
         }
 
-        if ($available[0]->name() !== $primary->name()) {
-            $this->components->warn("{$repository} has no {$primary->apiKeySecret()} secret; CI reviews will fall back to {$available[0]->label()}.");
+        if ($warning !== null) {
+            $this->components->warn($warning);
         }
     }
 
