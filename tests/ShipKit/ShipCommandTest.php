@@ -112,7 +112,12 @@ function shipWithout(string ...$missing): void
 
 beforeEach(function () {
     Process::preventStrayProcesses();
-    config(['shipkit.workflow.trunk' => 'main', 'shipkit.ship.batch_lines' => 400, 'shipkit.ship.review' => 'now']);
+    config([
+        'shipkit.workflow.trunk' => 'main',
+        'shipkit.ship.batch_lines' => 400,
+        'shipkit.ship.review' => 'now',
+        'shipkit.review.runner' => 'claude',
+    ]);
     shipWithout();
 });
 
@@ -402,3 +407,34 @@ it('refuses a review option it does not know', function () {
         ->expectsOutputToContain('--review takes now or later')
         ->assertFailed();
 });
+
+it('checks codex instead of claude in preflight when codex is the configured review runner', function () {
+    config(['shipkit.review.runner' => 'codex']);
+    shipWithout('claude');
+    fakeShip([
+        'codex exec *' => Process::result((string) json_encode(['findings' => [], 'report' => 'Consistent with the rules.'])),
+    ]);
+
+    $this->artisan('shipkit:ship')
+        ->expectsOutputToContain('Pushed 2 commits to main')
+        ->assertSuccessful();
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'codex exec '));
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
+});
+
+it('refuses to ship before checking when codex is configured but missing, or the runner is unsupported', function (string $runner, Closure $setUp, string $message) {
+    config(['shipkit.review.runner' => $runner]);
+    $setUp();
+    fakeShip();
+
+    $this->artisan('shipkit:ship')
+        ->expectsOutputToContain($message)
+        ->assertFailed();
+
+    Process::assertNotRan('composer ci:check');
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
+})->with([
+    'codex missing' => ['codex', fn () => shipWithout('codex'), 'codex is not installed'],
+    'antigravity unsupported' => ['antigravity', fn () => null, 'not supported yet'],
+]);

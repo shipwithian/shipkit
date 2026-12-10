@@ -34,7 +34,7 @@ Start development:
 composer dev
 ```
 
-The installer copies ShipKit into `my-app`, creates `.env`, generates the application key, and runs the migrations. It also generates the agent skills for Claude Code and Codex into `.claude/skills` and `.agents/skills`. Boost detects the React skill only once `node_modules` exists, so run `php artisan boost:update` once after the first `npm install`; `composer setup` does it in that order for you. Seeding adds the protected access-control defaults and a local Super Admin account.
+The installer copies ShipKit into `my-app`, creates `.env`, generates the application key, and runs the migrations. It also generates the agent skills for Claude Code, Codex, and Antigravity into `.claude/skills` and `.agents/skills`. Boost detects the React skill only once `node_modules` exists, so run `php artisan boost:update` once after the first `npm install`; `composer setup` does it in that order for you. Seeding adds the protected access-control defaults and a local Super Admin account.
 
 Without the Laravel installer, `composer create-project shipwithian/shipkit:dev-main my-app` does the same. To start from GitHub instead, follow [Create a project from ShipKit](#create-a-project-from-shipkit), which also covers environment configuration and the checklist to run through before building features.
 
@@ -239,7 +239,7 @@ For the story of how this architecture was chosen, and how it was evaluated by l
 
 ## Agent skills
 
-ShipKit's skills live in `.ai/skills/`, its path rules in `.ai/rules/`, and its architecture guideline in `.ai/guidelines/shipkit/`, all the project's own to change. `php artisan boost:update` syncs them to Claude Code and Codex alongside Laravel Boost's package skills. `composer setup` runs it, so a fresh clone gets the skills along with the committed `boost.json`, `.mcp.json`, `CLAUDE.md`, and `AGENTS.md`. After editing `.ai/guidelines`, run `php artisan boost:update` and commit the regenerated `CLAUDE.md` and `AGENTS.md`; `AgentToolingTest` fails until you do.
+ShipKit's skills live in `.ai/skills/`, its path rules in `.ai/rules/`, and its architecture guideline in `.ai/guidelines/shipkit/`, all the project's own to change. `php artisan boost:update` syncs them to Claude Code, Codex, and Antigravity alongside Laravel Boost's package skills. `composer setup` runs it, so a fresh clone gets the skills along with the committed `boost.json`, `.mcp.json`, `CLAUDE.md`, and `AGENTS.md`. After editing `.ai/guidelines`, run `php artisan boost:update` and commit the regenerated `CLAUDE.md` and `AGENTS.md`; `AgentToolingTest` fails until you do.
 
 | Skill                                | Use it to                                                                                      |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------- |
@@ -419,7 +419,7 @@ Agents follow the same flow: it is in the guidelines every session loads and in 
 
 ### Set it up once
 
-The flow needs three things on the machine that ships: `git` with the project pushed to a GitHub repository, the [GitHub CLI](https://cli.github.com) signed in (`gh auth login`), and [Claude Code](https://code.claude.com), which runs the review. Then run:
+The flow needs three things on the machine that ships: `git` with the project pushed to a GitHub repository, the [GitHub CLI](https://cli.github.com) signed in (`gh auth login`), and the configured review runner (`shipkit.review.runner`, or `SHIPKIT_REVIEW_RUNNER`): [Claude Code](https://code.claude.com) by default (`claude`), or [Codex](https://developers.openai.com/codex) (`codex`). Antigravity CLI is not supported as a review runner yet (its print mode requires interactive sign-in, has an open subprocess hang issue, and has no JSON schema flag); Antigravity users can keep `claude` or `codex` as the reviewer. Then run:
 
 ```bash
 php artisan shipkit:doctor --fix
@@ -445,7 +445,7 @@ Commit one working step at a time on `main`, or on a local branch or worktree th
 php artisan shipkit:ship
 ```
 
-It rebases onto `origin/main`, runs `composer ci:check`, and pushes only when every check is green. Then it reviews what it pushed with the `review-diff` skill in a fresh read-only session on your machine (with the [Claude Code CLI](https://code.claude.com) signed in, on your Claude plan; nothing runs in CI). It sets the `shipkit/review` status on the commit, and files any findings as one issue labelled `review`. From a branch, it pushes to `main` and never pushes the branch itself. It also refuses commits that delete, thin, or skip a test `.ai/rules/enforcement.md` pairs with a rule, unless a commit names the test and says why with a `Weakens-check: <TestName> <reason>` trailer, and CI checks the same on every push. It warns when a batch grows past 400 changed lines, or when its oldest commit is more than a day old: ship smaller, and ship at least daily.
+It rebases onto `origin/main`, runs `composer ci:check`, and pushes only when every check is green. Then it reviews what it pushed with the `review-diff` skill in a fresh read-only session on your machine using the configured runner (`claude` spawns the two reviewer sub-agents; `codex` runs the Standards and Spec axes as two read-only `codex exec` calls; nothing runs in CI). It sets the `shipkit/review` status on the commit, and files any findings as one issue labelled `review`. From a branch, it pushes to `main` and never pushes the branch itself. It also refuses commits that delete, thin, or skip a test `.ai/rules/enforcement.md` pairs with a rule, unless a commit names the test and says why with a `Weakens-check: <TestName> <reason>` trailer, and CI checks the same on every push. It warns when a batch grows past 400 changed lines, or when its oldest commit is more than a day old: ship smaller, and ship at least daily.
 
 Fix open `review` issues before new work:
 

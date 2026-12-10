@@ -12,9 +12,9 @@ uses(TestCase::class);
 /**
  * Pretend `gh` and `claude` are installed or not.
  */
-function ghInstalled(bool $installed, bool $claude = true): void
+function ghInstalled(bool $installed, bool $claude = true, bool $codex = true): void
 {
-    app()->instance(ExecutableFinder::class, new class(array_keys(array_filter(['gh' => $installed, 'claude' => $claude]))) extends ExecutableFinder
+    app()->instance(ExecutableFinder::class, new class(array_keys(array_filter(['gh' => $installed, 'claude' => $claude, 'codex' => $codex]))) extends ExecutableFinder
     {
         /**
          * @param  list<string>  $installed
@@ -116,7 +116,10 @@ beforeEach(function () {
     Process::preventStrayProcesses();
     doctorInScratchProject(['codex']);
     ghInstalled(true);
-    config(['shipkit.workflow.trunk' => 'main']);
+    config([
+        'shipkit.workflow.trunk' => 'main',
+        'shipkit.review.runner' => 'claude',
+    ]);
 });
 
 it('passes when the trunk is the default branch and the review label exists', function () {
@@ -455,4 +458,31 @@ it('never looks for stale review issues when review_issue_days is 0', function (
     $this->artisan('shipkit:doctor')->assertSuccessful();
 
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue list'));
+});
+
+it('checks codex instead of claude when codex is the configured review runner', function () {
+    config(['shipkit.review.runner' => 'codex']);
+    ghInstalled(true, claude: false, codex: true);
+    fakeGitHub();
+
+    $this->artisan('shipkit:doctor')->assertSuccessful();
+});
+
+it('fails when codex is configured as the review runner but not installed', function () {
+    config(['shipkit.review.runner' => 'codex']);
+    ghInstalled(true, claude: true, codex: false);
+    fakeGitHub();
+
+    $this->artisan('shipkit:doctor')
+        ->expectsOutputToContain('Install Codex from https://developers.openai.com/codex')
+        ->assertFailed();
+});
+
+it('fails with guidance when an unsupported review runner like antigravity is configured', function () {
+    config(['shipkit.review.runner' => 'antigravity']);
+    fakeGitHub();
+
+    $this->artisan('shipkit:doctor')
+        ->expectsOutputToContain('not supported yet')
+        ->assertFailed();
 });

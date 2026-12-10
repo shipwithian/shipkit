@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Console\Commands\Concerns\ReadsGitHubRepository;
 use App\Console\Commands\Concerns\ReadsStringOptions;
 use App\Console\Commands\Concerns\RunsGit;
+use App\Support\Review\ReviewRunners;
 use Dotenv\Dotenv;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -49,7 +50,7 @@ class ShipCommand extends Command
 
     private const string DESTRUCTIVE_SCHEMA_CHANGE = '/->(?:dropColumn|renameColumn|dropSoftDeletes\\w*|dropTimestamps\\w*|dropMorphs|change)\\(|Schema::(?:drop|dropIfExists|rename)\\(/';
 
-    public function handle(ExecutableFinder $executables): int
+    public function handle(ExecutableFinder $executables, ReviewRunners $runners): int
     {
         $trunk = (string) config('shipkit.workflow.trunk', 'main');
         $review = $this->stringOption('review') ?? (string) config('shipkit.ship.review', 'now');
@@ -62,7 +63,7 @@ class ShipCommand extends Command
             $branch = $this->ensureReady();
 
             if ($review === 'now') {
-                $this->ensureTheReviewCanRun($executables);
+                $this->ensureTheReviewCanRun($executables, $runners);
             }
             $this->rebase($trunk);
 
@@ -146,10 +147,12 @@ class ShipCommand extends Command
      *
      * @throws RuntimeException naming what is missing, and how to set it up
      */
-    private function ensureTheReviewCanRun(ExecutableFinder $executables): void
+    private function ensureTheReviewCanRun(ExecutableFinder $executables, ReviewRunners $runners): void
     {
+        $runner = $runners->configured();
+
         $missing = match (true) {
-            $executables->find('claude') === null => 'claude is not installed (https://code.claude.com).',
+            $executables->find($runner->binary()) === null => "{$runner->binary()} is not installed ({$runner->installSite()}).",
             $executables->find('gh') === null => 'gh is not installed (https://cli.github.com).',
             $this->gitHubRepository() === null => 'The origin remote is not on GitHub, so there is nowhere to publish the review.',
             Process::run('gh auth status')->failed() => 'gh is not signed in: run `gh auth login`.',

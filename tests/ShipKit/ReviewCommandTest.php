@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Process\FakeProcessResult;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Process;
 use Symfony\Component\Process\ExecutableFinder;
 
@@ -80,7 +81,12 @@ function fakeReview(array $findings = [], array $overrides = []): void
 beforeEach(function () {
     Process::preventStrayProcesses();
     programsInstalled(['gh', 'claude']);
-    config(['shipkit.workflow.trunk' => 'main']);
+    config([
+        'shipkit.workflow.trunk' => 'main',
+        'shipkit.review.runner' => 'claude',
+        'shipkit.review.codex.model' => null,
+        'shipkit.review.codex.effort' => null,
+    ]);
 });
 
 it('reviews the unpushed commits against their spec and prints the result without publishing it', function () {
@@ -274,4 +280,125 @@ it('hands the reviewers the diff, commits, and spec as files, so they need no sh
         && str_contains($process->command, 'never blocks a push'));
 
     expect(is_dir($material))->toBeFalse();
+});
+
+it('runs Standards and Spec as two read-only codex exec calls when codex is configured', function () {
+    config(['shipkit.review.runner' => 'codex']);
+    programsInstalled(['gh', 'codex']);
+
+    $standardsOutput = (string) json_encode([
+        'findings' => [['severity' => 'fix-next', 'summary' => 'app/Models/Order.php: missing ensure method']],
+        'report' => 'Standards report body.',
+    ]);
+    $specOutput = (string) json_encode([
+        'findings' => [['severity' => 'note', 'summary' => 'app/Models/Order.php: matches spec']],
+        'report' => 'Spec report body.',
+    ]);
+
+    fakeReview(overrides: [
+        'codex exec *standards-output.json*' => Process::result($standardsOutput),
+        'codex exec *spec-output.json*' => Process::result($specOutput),
+    ]);
+
+    expect(Artisan::call('shipkit:review'))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('## Standards')
+        ->toContain('Standards report body.')
+        ->toContain('## Spec')
+        ->toContain('Spec report body.')
+        ->toContain('1 fix-next, 1 note');
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'codex exec ')
+        && str_contains($process->command, '--sandbox read-only')
+        && str_contains($process->command, '--ephemeral')
+        && str_contains($process->command, '--output-schema ')
+        && str_contains($process->command, 'standards-output.json')
+        && ! str_contains($process->command, '--model ')
+        && str_contains((string) $process->input, 'storage/framework/cache/shipkit-review/diff.patch'));
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'codex exec ')
+        && str_contains($process->command, 'spec-output.json')
+        && str_contains((string) $process->input, 'storage/framework/cache/shipkit-review/spec.md')
+        && str_contains((string) $process->input, '#41'));
+
+    expect(is_dir(storage_path('framework/cache/shipkit-review')))->toBeFalse();
+});
+
+it('skips the Spec codex exec call when no spec issue is referenced', function () {
+    config(['shipkit.review.runner' => 'codex']);
+    programsInstalled(['codex']);
+
+    fakeReview(overrides: [
+        'git log --format=%B '.REVIEW_BASE.'..'.REVIEW_END => Process::result("Tidy order formatting\n"),
+        'codex exec *standards-output.json*' => Process::result((string) json_encode([
+            'findings' => [],
+            'report' => 'No standards issues.',
+        ])),
+    ]);
+
+    expect(Artisan::call('shipkit:review'))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('No standards issues.')
+        ->toContain('Spec axis skipped');
+
+    Process::assertRanTimes(fn ($process) => str_starts_with($process->command, 'codex exec '), 1);
+    Process::assertNotRan(fn ($process) => str_contains($process->command, 'spec-output.json'));
+});
+
+it('passes codex model and reasoning effort overrides only when configured', function () {
+    config([
+        'shipkit.review.runner' => 'codex',
+        'shipkit.review.codex.model' => 'gpt-5.4',
+        'shipkit.review.codex.effort' => 'medium',
+    ]);
+    programsInstalled(['codex']);
+
+    fakeReview(overrides: [
+        'git log --format=%B '.REVIEW_BASE.'..'.REVIEW_END => Process::result("Tidy order formatting\n"),
+        'codex exec *' => Process::result((string) json_encode(['findings' => [], 'report' => 'Clean.'])),
+    ]);
+
+    $this->artisan('shipkit:review')->assertSuccessful();
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'codex exec ')
+        && str_contains($process->command, "--model 'gpt-5.4'")
+        && str_contains($process->command, "-c 'model_reasoning_effort=\"medium\"'"));
+});
+
+it('fails when codex is configured but not installed', function () {
+    config(['shipkit.review.runner' => 'codex']);
+    programsInstalled(['claude', 'gh']);
+    fakeReview();
+
+    $this->artisan('shipkit:review')
+        ->expectsOutputToContain('codex is not installed')
+        ->assertFailed();
+});
+
+it('refuses unsupported review runners including antigravity with clear guidance', function (string $runner, string $message) {
+    config(['shipkit.review.runner' => $runner]);
+    fakeReview();
+
+    $this->artisan('shipkit:review')
+        ->expectsOutputToContain($message)
+        ->assertFailed();
+})->with([
+    'antigravity' => ['antigravity', 'not supported yet'],
+    'unknown' => ['mystery', 'Unsupported shipkit.review.runner'],
+]);
+
+it('publishes nothing when a codex axis returns no result', function () {
+    config(['shipkit.review.runner' => 'codex']);
+    programsInstalled(['gh', 'codex']);
+
+    fakeReview(overrides: [
+        'codex exec *standards-output.json*' => Process::result('', 'codex: auth expired', 1),
+        'codex exec *spec-output.json*' => Process::result((string) json_encode(['findings' => [], 'report' => 'OK.'])),
+    ]);
+
+    $this->artisan('shipkit:review --publish')
+        ->expectsOutputToContain('The Standards reviewer gave no result')
+        ->assertFailed();
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue create') || str_contains($process->command, '/statuses/'));
 });

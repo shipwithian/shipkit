@@ -6,6 +6,7 @@ use App\Console\Commands\Concerns\ReadsGitHubRepository;
 use App\Console\Commands\Concerns\RunsGit;
 use App\Support\Agents\AgentDefinitions;
 use App\Support\Flags\Flags;
+use App\Support\Review\ReviewRunners;
 use Closure;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -14,6 +15,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Process;
 use InvalidArgumentException;
 use Laravel\Pennant\Feature;
+use RuntimeException;
 use Symfony\Component\Process\ExecutableFinder;
 
 /**
@@ -66,10 +68,10 @@ class DoctorCommand extends Command
      */
     public const string DEPLOY_HOOK_SECRET = 'LARAVEL_CLOUD_DEPLOY_HOOK';
 
-    public function handle(ExecutableFinder $executables, AgentDefinitions $agents, Flags $flags): int
+    public function handle(ExecutableFinder $executables, AgentDefinitions $agents, Flags $flags, ReviewRunners $runners): int
     {
         $this->checkAgents($agents);
-        $this->checkClaude($executables);
+        $this->checkReviewRunner($executables, $runners);
         $this->checkGitHub($executables);
         $this->warnAboutStaleFlags($flags);
 
@@ -329,13 +331,21 @@ class DoctorCommand extends Command
     }
 
     /**
-     * `shipkit:ship` reviews every push in a fresh Claude Code session, so `claude` must be on the
-     * PATH.
+     * `shipkit:ship` reviews every push with the configured review runner (`shipkit.review.runner`),
+     * so its binary must be on the PATH.
      */
-    private function checkClaude(ExecutableFinder $executables): void
+    private function checkReviewRunner(ExecutableFinder $executables, ReviewRunners $runners): void
     {
-        if ($executables->find('claude') === null) {
-            $this->problem('claude is not installed, so `shipkit:ship` cannot review what it pushes. Install Claude Code from https://code.claude.com.');
+        try {
+            $runner = $runners->configured();
+        } catch (RuntimeException $exception) {
+            $this->problem($exception->getMessage());
+
+            return;
+        }
+
+        if ($executables->find($runner->binary()) === null) {
+            $this->problem("{$runner->binary()} is not installed, so `shipkit:ship` cannot review what it pushes. Install {$runner->label()} from {$runner->installSite()}.");
         }
     }
 

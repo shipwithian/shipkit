@@ -72,15 +72,23 @@ return [
     | Review
     |--------------------------------------------------------------------------
     |
-    | The session `php artisan shipkit:review` starts to run review-diff on a range of commits. The
-    | two reviewers it spawns keep the model and effort their agent definitions pin.
+    | The session `php artisan shipkit:review` starts to run review-diff on a range of commits.
+    | runner: `claude` (default) or `codex`. `claude` spawns the two reviewers pinned by their
+    | agent definitions; `codex` runs the Standards and Spec axes as two read-only `codex exec`
+    | calls. `antigravity` is not supported yet (interactive print-mode sign-in, subprocess hang,
+    | and no output-schema flag).
     |
     */
 
     'review' => [
+        'runner' => env('SHIPKIT_REVIEW_RUNNER', 'claude'),
         'model' => 'sonnet',
         'effort' => 'low',
         'timeout' => 1800,
+        'codex' => [
+            'model' => null,
+            'effort' => null,
+        ],
     ],
 
     /*
