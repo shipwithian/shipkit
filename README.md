@@ -439,7 +439,7 @@ Agents follow the same flow: it is in the guidelines every session loads and in 
 
 ### Set it up once
 
-The flow needs three things on the machine that ships: `git` with the project pushed to a GitHub repository, the [GitHub CLI](https://cli.github.com) signed in (`gh auth login`), and the configured review runner (`shipkit.review.runner`, or `SHIPKIT_REVIEW_RUNNER`): [Claude Code](https://code.claude.com) by default (`claude`), or [Codex](https://developers.openai.com/codex) (`codex`). Antigravity CLI is not supported as a review runner yet (its print mode requires interactive sign-in, has an open subprocess hang issue, and has no JSON schema flag); Antigravity users can keep `claude` or `codex` as the reviewer. Then run:
+The flow needs three things on the machine that ships: `git` with the project pushed to a GitHub repository, the [GitHub CLI](https://cli.github.com) signed in (`gh auth login`), and the configured review runner (`shipkit.review.runner`, or `SHIPKIT_REVIEW_RUNNER`): [Codex](https://developers.openai.com/codex) by default (`codex`), falling back to [Claude Code](https://code.claude.com) (`claude`, configurable via `SHIPKIT_REVIEW_FALLBACK`). Antigravity CLI is not supported as a review runner yet (its print mode requires interactive sign-in, has an open subprocess hang issue, and has no JSON schema flag); Antigravity users can keep `codex` or `claude` as the reviewer. Then run:
 
 ```bash
 php artisan shipkit:doctor --fix

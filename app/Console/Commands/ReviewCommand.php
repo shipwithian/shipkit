@@ -19,7 +19,7 @@ use Symfony\Component\Process\ExecutableFinder;
 
 /**
  * Runs the `review-diff` skill on a range of commits in a fresh, read-only session (configured by
- * `shipkit.review.runner`, defaulting to Claude Code), which did not write the code. The review is
+ * `shipkit.review.runner`, defaulting to Codex with Claude Code as fallback), which did not write the code. The review is
  * feedback, not a gate: `shipkit:ship` runs it right after a push, and the findings are fixed in
  * the next small increment. With --publish it records a `shipkit/review` commit status on the
  * range's last commit and files the findings, if any, as one GitHub issue labelled `review`.

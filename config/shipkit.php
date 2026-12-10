@@ -75,7 +75,10 @@ return [
     |
     */
 
-    'agents' => [],
+    'agents' => [
+        'shipkit-standards-reviewer' => ['model' => 'sonnet', 'effort' => 'medium'],
+        'shipkit-spec-reviewer' => ['model' => 'sonnet', 'effort' => 'medium'],
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -83,23 +86,23 @@ return [
     |--------------------------------------------------------------------------
     |
     | The session `php artisan shipkit:review` starts to run review-diff on a range of commits.
-    | runner: `claude` (default) or `codex`. fallback: backup independent runner(s) to try when the
-    | primary is missing or fails (such as hitting a usage limit), defaulting to `codex`; set to
+    | runner: `codex` (default) or `claude`. fallback: backup independent runner(s) to try when the
+    | primary is missing or fails (such as hitting a usage limit), defaulting to `claude`; set to
     | `none` or `null` to disable. Accepts a single name, a comma-separated list, or an array.
-    | `claude` spawns the two reviewers pinned by their agent definitions; `codex` runs the
-    | Standards and Spec axes in parallel as two isolated, read-only `codex exec` calls
-    | (`--ignore-user-config` prevents personal `~/.codex/config.toml` defaults, MCP servers, and
-    | hooks from affecting reviews). `codex.model` and `codex.effort` override Codex's built-in
-    | defaults when set. `antigravity` is not supported yet (interactive print-mode sign-in,
-    | subprocess hang, and no output-schema flag). An authoring session never stamps its own work
-    | with `shipkit/review`: if every independent runner fails, `shipkit:review-audit` and
-    | `shipkit:doctor` remind you to backfill once a runner is available.
+    | `codex` runs the Standards and Spec axes in parallel as two isolated, read-only `codex exec`
+    | calls (`--ignore-user-config` prevents personal `~/.codex/config.toml` defaults, MCP servers,
+    | and hooks from affecting reviews); `claude` spawns the two reviewers pinned by their agent
+    | definitions. `codex.model` and `codex.effort` override Codex's built-in defaults when set.
+    | `antigravity` is not supported yet (interactive print-mode sign-in, subprocess hang, and no
+    | output-schema flag). An authoring session never stamps its own work with `shipkit/review`: if
+    | every independent runner fails, `shipkit:review-audit` and `shipkit:doctor` remind you to
+    | backfill once a runner is available.
     |
     */
 
     'review' => [
-        'runner' => env('SHIPKIT_REVIEW_RUNNER', 'claude'),
-        'fallback' => env('SHIPKIT_REVIEW_FALLBACK', 'codex'),
+        'runner' => env('SHIPKIT_REVIEW_RUNNER', 'codex'),
+        'fallback' => env('SHIPKIT_REVIEW_FALLBACK', 'claude'),
         'model' => 'sonnet',
         'effort' => 'low',
         'timeout' => 1800,

@@ -34,7 +34,7 @@ class ReviewRunners
      */
     public function configured(): ReviewRunner
     {
-        return $this->resolve(strtolower(trim((string) config('shipkit.review.runner', 'claude'))), 'shipkit.review.runner');
+        return $this->resolve(strtolower(trim((string) config('shipkit.review.runner', 'codex'))), 'shipkit.review.runner');
     }
 
     /**

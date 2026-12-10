@@ -2,6 +2,8 @@
 
 use App\Support\Review\CodexReviewRunner;
 use App\Support\Review\ReviewContract;
+use App\Support\Review\ReviewRunner;
+use App\Support\Review\ReviewRunners;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
@@ -286,4 +288,16 @@ it('deduplicates when fallback matches the primary runner and refuses unsupporte
     $this->artisan('shipkit:review')
         ->expectsOutputToContain('shipkit.review.fallback is set to `antigravity`, which is not supported yet')
         ->assertFailed();
+});
+
+it('defaults to codex primary with claude fallback in config/shipkit.php', function () {
+    $shipped = require base_path('config/shipkit.php');
+    config(['shipkit.review' => $shipped['review']]);
+
+    $names = array_map(
+        fn (ReviewRunner $runner): string => $runner->name(),
+        app(ReviewRunners::class)->chain(),
+    );
+
+    expect($names)->toBe(['codex', 'claude']);
 });

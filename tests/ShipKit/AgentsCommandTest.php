@@ -42,6 +42,15 @@ it('installs ShipKit\'s agent definitions for Claude Code', function () {
         ->and(File::get("{$basePath}/.claude/agents/shipkit-explorer.md"))->toContain("model: haiku\neffort: medium\n");
 });
 
+it('installs the default sonnet reviewer overrides from config/shipkit.php', function () {
+    $basePath = agentsInScratchProject(['claude_code']);
+
+    $this->artisan('shipkit:agents')->assertSuccessful();
+
+    expect(File::get("{$basePath}/.claude/agents/shipkit-standards-reviewer.md"))->toContain("model: sonnet\neffort: medium\n")
+        ->and(File::get("{$basePath}/.claude/agents/shipkit-spec-reviewer.md"))->toContain("model: sonnet\neffort: medium\n");
+});
+
 it('applies a project\'s override of an agent\'s model and effort', function () {
     $basePath = agentsInScratchProject(['claude_code']);
     config(['shipkit.agents' => ['shipkit-standards-reviewer' => ['model' => 'sonnet', 'effort' => 'high']]]);
