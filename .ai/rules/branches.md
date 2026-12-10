@@ -27,4 +27,4 @@ When CI goes red on the trunk or production misbehaves, fixing it comes before a
 
 ## Releases
 
-A release is a version tag on the trunk, cut by the maintainer. Nothing needs merging to release: the trunk is always what would ship.
+In a project created from ShipKit, a release is a version tag on the trunk, cut by the maintainer. Nothing needs merging to release: the trunk is always what would ship. ShipKit itself has no releases: a new project is created from its trunk, as with Laravel's starter kits.

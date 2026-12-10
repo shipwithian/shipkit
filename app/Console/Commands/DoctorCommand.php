@@ -292,11 +292,11 @@ class DoctorCommand extends Command
             );
         }
 
-        if ($trunkBranch->successful() && $trunkRules->successful() && array_diff(self::TRUNK_RULES, explode(',', trim($trunkRules->output()))) !== []) {
+        if ($trunkBranch->successful() && $trunkRules->successful() && ! $this->protectsTheTrunk($trunkRules->output())) {
             $this->problem(
                 "Nothing stops deleting or force-pushing the trunk `{$trunk}` on GitHub. A ruleset should block both, so the history CI tested, deployed, and reviewed is never rewritten.",
                 "Create a `{$trunk} (trunk)` ruleset that blocks deleting and force-pushing `{$trunk}`",
-                fn (): ?string => $this->change("gh api repos/{$repository}/rulesets --method POST --input - --silent", $this->trunkRuleset($trunk)),
+                fn (): ?string => $this->protectTheTrunk($repository, $trunk),
             );
         }
 
@@ -350,6 +350,34 @@ class DoctorCommand extends Command
                 $this->components->warn("Review issue #{$issue['number']} has been open for {$days} days. Fix its findings in the next increment, before new work.");
             }
         }
+    }
+
+    /**
+     * Whether the comma-separated rule types GitHub enforces on the trunk include every one in
+     * TRUNK_RULES.
+     */
+    private function protectsTheTrunk(string $ruleTypes): bool
+    {
+        return array_diff(self::TRUNK_RULES, explode(',', trim($ruleTypes))) === [];
+    }
+
+    /**
+     * Create the trunk's ruleset, or update one of the same name that is disabled or lacks a
+     * rule, since GitHub refuses a second ruleset with a name already taken.
+     */
+    private function protectTheTrunk(string $repository, string $trunk): ?string
+    {
+        $existing = Process::run("gh api --paginate repos/{$repository}/rulesets --jq ".escapeshellarg('.[] | select(.name == '.json_encode("{$trunk} (trunk)").') | .id'));
+
+        if ($existing->failed()) {
+            return $this->firstLine($existing->errorOutput(), 'gh could not list the rulesets.');
+        }
+
+        $id = strtok(trim($existing->output()), "\n");
+
+        return $id === false
+            ? $this->change("gh api repos/{$repository}/rulesets --method POST --input - --silent", $this->trunkRuleset($trunk))
+            : $this->change("gh api repos/{$repository}/rulesets/{$id} --method PUT --input - --silent", $this->trunkRuleset($trunk));
     }
 
     /**

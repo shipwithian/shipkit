@@ -7,7 +7,7 @@ paths:
 
 ## Version repositories with Git tags
 
-Treat this repository as a versioned product. Use semantic versioning and publish stable releases as Git tags in `vMAJOR.MINOR.PATCH` form. Every change is pushed to the trunk, `main` by default, in small increments with `php artisan shipkit:ship` (see the `branches` rule); a release is a tag on the trunk. Use Git tags as the version source of truth.
+In a project created from ShipKit, treat the repository as a versioned product: use semantic versioning and publish stable releases as Git tags in `vMAJOR.MINOR.PATCH` form. Every change is pushed to the trunk, `main` by default, in small increments with `php artisan shipkit:ship` (see the `branches` rule); a release is a tag on the trunk. Use Git tags as the version source of truth. ShipKit itself is not versioned: new projects are created from its trunk.
 
 ## Commit and ship increments
 

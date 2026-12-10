@@ -74,6 +74,7 @@ function fakePullRequestRepository(array $overrides = []): void
         'gh api repos/acme/cafe --jq .default_branch' => Process::result("staging\n"),
         'gh api repos/acme/cafe/labels/review --jq .name' => Process::result('', 'gh: Not Found (HTTP 404)', 1),
         TRUNK_RULES_LOOKUP => Process::result("\n"),
+        TRUNK_RULESET_ID_LOOKUP => Process::result("\n"),
         TRUNK_RULESET_CREATE => Process::result(),
         'gh api -X PATCH repos/acme/cafe -f default_branch=main --silent' => Process::result(),
         "gh api repos/acme/cafe/labels -f name=review -f color=d93f0b -f 'description=Findings from shipkit:review, fixed in the next increment' --silent" => Process::result(),
@@ -81,7 +82,17 @@ function fakePullRequestRepository(array $overrides = []): void
     ]);
 }
 
+/**
+ * The call that lists the rule types GitHub enforces on a branch of acme/cafe.
+ */
+function trunkRulesLookup(string $trunk): string
+{
+    return "gh api repos/acme/cafe/rules/branches/{$trunk} --jq '[.[].type] | join(\",\")'";
+}
+
 const TRUNK_RULES_LOOKUP = "gh api repos/acme/cafe/rules/branches/main --jq '[.[].type] | join(\",\")'";
+
+const TRUNK_RULESET_ID_LOOKUP = "gh api --paginate repos/acme/cafe/rulesets --jq '.[] | select(.name == \"main (trunk)\") | .id'";
 
 const TRUNK_RULESET_CREATE = 'gh api repos/acme/cafe/rulesets --method POST --input - --silent';
 
@@ -123,11 +134,12 @@ it('fails when the trunk does not exist on GitHub', function () {
     fakeGitHub([
         'gh api repos/acme/cafe --jq .default_branch' => Process::result("trunk\n"),
         'gh api repos/acme/cafe/branches/trunk --jq .name' => Process::result('', 'gh: Branch not found (HTTP 404)', 1),
-        "gh api repos/acme/cafe/rules/branches/trunk --jq '[.[].type] | join(\",\")'" => Process::result("\n"),
+        trunkRulesLookup('trunk') => Process::result("\n"),
     ]);
 
     $this->artisan('shipkit:doctor')
         ->expectsOutputToContain('SHIPKIT_TRUNK')
+        ->doesntExpectOutputToContain('Nothing stops deleting')
         ->assertFailed();
 });
 
@@ -156,6 +168,7 @@ it('fails when no ruleset protects the trunk', function (string $rules) {
 it('creates the trunk ruleset with --fix: no deletion, no force pushes, no bypass, no pull requests', function () {
     fakeGitHub([
         TRUNK_RULES_LOOKUP => Process::result("\n"),
+        TRUNK_RULESET_ID_LOOKUP => Process::result("\n"),
         TRUNK_RULESET_CREATE => Process::result(),
     ]);
 
@@ -175,6 +188,20 @@ it('creates the trunk ruleset with --fix: no deletion, no force pushes, no bypas
             'rules' => [['type' => 'deletion'], ['type' => 'non_fast_forward']],
         ];
     });
+});
+
+it('updates a disabled or partial trunk ruleset with --fix instead of creating a second one', function () {
+    fakeGitHub([
+        TRUNK_RULES_LOOKUP => Process::result("deletion\n"),
+        TRUNK_RULESET_ID_LOOKUP => Process::result("42\n"),
+        'gh api repos/acme/cafe/rulesets/42 --method PUT --input - --silent' => Process::result(),
+    ]);
+
+    $this->artisan('shipkit:doctor --fix --force --no-interaction')->assertSuccessful();
+
+    Process::assertRan(fn ($process): bool => $process->command === 'gh api repos/acme/cafe/rulesets/42 --method PUT --input - --silent'
+        && json_decode((string) $process->input, true)['rules'] === [['type' => 'deletion'], ['type' => 'non_fast_forward']]);
+    Process::assertNotRan(TRUNK_RULESET_CREATE);
 });
 
 it('fails when the review label is missing', function () {
