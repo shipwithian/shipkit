@@ -8,19 +8,33 @@ It is designed to be used as a **project template**, not installed as a Laravel 
 
 ## Quick start
 
-Create a new project with the Laravel installer:
+Create a new project with the Laravel installer. The command depends on which installer you have, so check its version first:
+
+```bash
+laravel --version
+```
+
+With the new installer (`Laravel CLI 0.x`, which asks whether you want PHP, Rust, or Go), pass `--php` to skip that question. It has no `--git` option, so start the repository yourself:
+
+```bash
+laravel new my-app --php --using=shipwithian/shipkit --npm
+```
+
+```bash
+cd my-app && git init && git add -A && git commit -m "Initial commit"
+```
+
+With the older PHP installer (`Laravel Installer 5.x`):
 
 ```bash
 laravel new my-app --using=shipwithian/shipkit --git --npm
 ```
 
-Like Laravel's own starter kits, this installs ShipKit's `main` branch. There are no releases to choose from: every push to `main` passes the same checks a new project runs, so `main` is always ready to start from. `--git` starts the project as a git repository and `--npm` installs and builds the frontend; both are optional.
-
-Move into the project:
-
 ```bash
 cd my-app
 ```
+
+Like Laravel's own starter kits, either command installs ShipKit's `main` branch. There are no releases to choose from: every push to `main` passes the same checks a new project runs, so `main` is always ready to start from. `--git` starts the project as a git repository and `--npm` installs and builds the frontend; both are optional.
 
 Seed the access-control defaults:
 
