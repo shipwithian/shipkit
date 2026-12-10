@@ -101,7 +101,7 @@ app/Domain/
 └── Authentication/   API login, two-factor, tokens, verification
 ```
 
-The shared kernel (`DomainException` and the guard traits) lives in the `shipwithian/shipkit-core` package, so projects get its fixes with `composer update`.
+The shared kernel (`DomainException` and the guard traits) started in a `shipwithian/shipkit-core` package that projects updated with Composer. From 9.0 it is part of the template, in `app/Exceptions` and `app/Concerns`, because a project should own all of its code the way it owns code from Laravel's starter kits.
 
 Each context holds its own Actions (writes), Queries (reads), Models, Policies, and Exceptions. A context's Actions, Queries, and exceptions are its **public surface**: other contexts may call them. Its models, enums, policies, and services are **internal**.
 

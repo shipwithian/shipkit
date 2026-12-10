@@ -1,6 +1,16 @@
 # Changelog
 
-ShipKit follows [semantic versioning](https://semver.org). A project created from ShipKit is a one-time copy and starts its own version sequence; the enforcement that must keep improving after creation lives in [`shipwithian/shipkit-core`](packages/shipkit-core/CHANGELOG.md), which projects update with Composer.
+ShipKit follows [semantic versioning](https://semver.org). A project created from ShipKit is a one-time copy that owns all of its code and starts its own version sequence; it never receives a later release. Until 9.0, the guards and checks lived in the `shipwithian/shipkit-core` package, which projects updated with Composer; its history is in this repository's git log under `packages/shipkit-core`.
+
+## Unreleased: 9.0
+
+ShipKit is now a starter kit with nothing behind it, like Laravel's React kit: a project owns every file, and no ShipKit package or command updates it.
+
+- **No `shipwithian/shipkit-core`:** its code is part of the template, in Laravel's folders. `DomainException` and `SystemRecordIsNotProtected` are in `app/Exceptions`; `GuardsInvariants` and `GuardsPivotInvariants` in `app/Concerns`; `SystemRole`, `SystemPermission`, and `ChannelKind` in `app/Enums`; `BootstrapAccessControlAction` in `app/Actions/AccessControl`; the `shipkit:*` and `make:feature` commands in `app/Console/Commands`; and `ProjectLayout`, `GuardedBuilder`, `GuardedModelMap`, `BulkWriteBypassesInvariants`, `GuardedModelIsMisconfigured`, `Flags`, `Flag`, `ForGuests`, and `Channel` in `app/Support`. `App\Providers\ShipKitServiceProvider` boots the guards and flags.
+- **The checks are the project's tests:** the `ShipKit` testsuite runs `tests/ShipKit`, and `shipkit:verify` requires it there. `shipkit:checks` follows a protected test that Git sees as moved instead of reporting it deleted.
+- **The guidance is the project's files:** the rules are in `.ai/rules`, the skills in `.ai/skills`, the architecture and sub-agent guidelines in `.ai/guidelines/shipkit`, and the agent definitions in `.ai/agents`.
+- **Removed:** `shipkit:upgrade`, the `upgrade` skill, `shipkit.json`, `UPGRADE.md`, and the split-core workflow. A release is now a tag on `main` once a fresh project from that commit passes `composer ci:check`.
+- **A project on 8.x or earlier:** it keeps working with the `shipkit-core` version it has installed. To own the code instead, copy `vendor/shipwithian/shipkit-core` into place following the layout above, then `composer remove shipwithian/shipkit-core`.
 
 ## Unreleased: 8.0
 

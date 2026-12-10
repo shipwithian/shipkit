@@ -14,7 +14,7 @@ Create a new project with the Laravel installer:
 laravel new my-app --using=shipwithian/shipkit --git --npm
 ```
 
-This installs the latest ShipKit release. The installer lets Composer choose development versions, so ShipKit's `composer.json` declares its `main` branch as `0.x-dev`, below every release; without that, `main`, whose `shipkit-core` cannot be updated, would win. Add a version such as `--using="shipwithian/shipkit:3.0.0"` to install an exact release. `--git` starts the project as a git repository and `--npm` installs and builds the frontend; both are optional.
+This installs the latest ShipKit release. The installer lets Composer choose development versions, so ShipKit's `composer.json` declares its `main` branch as `0.x-dev`, below every release; without that, `main`, which may hold unreleased work, would win. Add a version such as `--using="shipwithian/shipkit:3.0.0"` to install an exact release. `--git` starts the project as a git repository and `--npm` installs and builds the frontend; both are optional.
 
 Move into the project:
 
@@ -38,7 +38,7 @@ The installer copies ShipKit into `my-app`, creates `.env`, generates the applic
 
 Without the Laravel installer, `composer create-project shipwithian/shipkit my-app` does the same. To start from GitHub instead, follow [Create a project from ShipKit](#create-a-project-from-shipkit), which also covers environment configuration and the checklist to run through before building features.
 
-Every project requires [`shipwithian/shipkit-core`](https://github.com/shipwithian/shipkit-core), the package that holds ShipKit's guards and checks, from Packagist. The rest of the code is yours to change. [Updating a project](#updating-a-project) explains what updates and how.
+Like Laravel's own starter kits, ShipKit is copied into your project once and is then yours: the guards, the architecture checks, the `shipkit:*` commands, and the agent rules and skills are all ordinary code in the project, with no ShipKit package behind them. [Your project is yours](#your-project-is-yours) explains what that means for updates.
 
 ShipKit ships as a single template: web authentication, roles and permissions, a versioned API, and an OAuth server are all included.
 
@@ -233,13 +233,13 @@ Responsibilities are intentionally separated:
 
 There are no repositories, mappers, or separate domain entities: Fortify, Passport, Spatie Permission, and the Gate all work with Eloquent models, and so does ShipKit.
 
-The rules are checked by `vendor/shipwithian/shipkit-core/tests/ArchitectureTest.php`, including that each class sits in its standard folder, and each feature's vocabulary and invariants are documented for agents in `.ai/rules/features/`. For the complete architecture guidance, see [`vendor/shipwithian/shipkit-core/resources/boost/guidelines/architecture.md`](vendor/shipwithian/shipkit-core/resources/boost/guidelines/architecture.md).
+The rules are checked by `tests/ShipKit/ArchitectureTest.php`, including that each class sits in its standard folder, and each feature's vocabulary and invariants are documented for agents in `.ai/rules/features/`. For the complete architecture guidance, see [`.ai/guidelines/shipkit/architecture.md`](.ai/guidelines/shipkit/architecture.md).
 
 For the story of how this architecture was chosen, and how it was evaluated by letting agents build real features unaided, see [How ShipKit was built](docs/how-shipkit-was-built.md).
 
 ## Agent skills
 
-ShipKit's shared skills, path rules, and architecture guideline ship with `shipkit-core` (`vendor/shipwithian/shipkit-core/resources/`), so `composer update` brings their improvements; project-specific skills live in `.ai/skills/`. `php artisan boost:update` syncs both to Claude Code and Codex alongside Laravel Boost's package skills. `composer setup` runs it, so a fresh clone gets the skills along with the committed `boost.json`, `.mcp.json`, `CLAUDE.md`, and `AGENTS.md`. After editing `.ai/guidelines`, run `php artisan boost:update` and commit the regenerated `CLAUDE.md` and `AGENTS.md`; `AgentToolingTest` fails until you do.
+ShipKit's skills live in `.ai/skills/`, its path rules in `.ai/rules/`, and its architecture guideline in `.ai/guidelines/shipkit/`, all the project's own to change. `php artisan boost:update` syncs them to Claude Code and Codex alongside Laravel Boost's package skills. `composer setup` runs it, so a fresh clone gets the skills along with the committed `boost.json`, `.mcp.json`, `CLAUDE.md`, and `AGENTS.md`. After editing `.ai/guidelines`, run `php artisan boost:update` and commit the regenerated `CLAUDE.md` and `AGENTS.md`; `AgentToolingTest` fails until you do.
 
 | Skill                                | Use it to                                                                                      |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------- |
@@ -299,7 +299,7 @@ System users, roles, and permissions may be marked as protected. Protection is a
 - A protected role keeps its protected permissions, and the last Super Admin cannot lose the role.
 - The protected marker never changes after a record is created, in either direction.
 
-Only `shipkit-core`'s access-control bootstrap, which the access-control seeder calls, creates protected records. Seeding:
+Only the access-control bootstrap (`BootstrapAccessControlAction`), which the access-control seeder calls, creates protected records. Seeding:
 
 - Creates the missing system permissions, the Super Admin role, and the Super Admin account, protected from the start
 - Gives the Super Admin role its system permissions and the account its role, keeping any other permissions the role holds
@@ -323,7 +323,7 @@ export type NavigationAbilities = {
 };
 ```
 
-These types are generated from the PHP props classes by `composer types:generate`. A page shows a control only when its `can` says so, such as `can.create` or `role.can.update`; `shipkit-core`'s `FrontendAbilitiesTest` fails on a permission-name check like `permissions.includes('...')`. The abilities improve the interface; backend policies remain the authoritative security boundary.
+These types are generated from the PHP props classes by `composer types:generate`. A page shows a control only when its `can` says so, such as `can.create` or `role.can.update`; `FrontendAbilitiesTest` fails on a permission-name check like `permissions.includes('...')`. The abilities improve the interface; backend policies remain the authoritative security boundary.
 
 ## Create a project from ShipKit
 
@@ -340,7 +340,7 @@ git clone --branch v3.0.0 --depth 1 https://github.com/shipwithian/shipkit.git Y
 cd YOUR_PROJECT
 ```
 
-Clone a release tag, not `main`, and do not use GitHub's **Use this template** button, which copies `main`. `main` is ShipKit's development branch: it builds `shipkit-core` from the copy in `packages/` instead of requiring the published package, so a project started from it cannot update its guards and checks with Composer.
+Clone a release tag, not `main`, and do not use GitHub's **Use this template** button, which copies `main`. `main` is ShipKit's development branch and may hold unreleased work; a release tag is what the fresh-project check has proven.
 
 Remove the template Git history, initialize the project's own repository, and push it to the empty remote:
 
@@ -400,7 +400,7 @@ composer dev
 
 The development command starts the configured Laravel and frontend development processes.
 
-Local mail goes to [Mailpit](https://mailpit.axllent.org) on `127.0.0.1:1025`. When the `mailpit` binary is installed (`brew install mailpit`), `composer dev` runs it as the `mail` process (registered by `shipkit-core`; set `dev.mailpit` to `false` in `config/shipkit.php` to turn it off), and verification, password reset, and other emails land in the inbox at http://localhost:8025. Without Mailpit, set `MAIL_MAILER=log` to write emails to `storage/logs/laravel.log` instead. Tests always use the `array` mailer.
+Local mail goes to [Mailpit](https://mailpit.axllent.org) on `127.0.0.1:1025`. When the `mailpit` binary is installed (`brew install mailpit`), `composer dev` runs it as the `mail` process (registered by `App\Providers\ShipKitServiceProvider`; set `dev.mailpit` to `false` in `config/shipkit.php` to turn it off), and verification, password reset, and other emails land in the inbox at http://localhost:8025. Without Mailpit, set `MAIL_MAILER=log` to write emails to `storage/logs/laravel.log` instead. Tests always use the `array` mailer.
 
 ## Trunk and deploys
 
@@ -479,7 +479,7 @@ php artisan shipkit:ship
 
 ### Unfinished work
 
-Work that is not ready for users ships switched off, behind a flag, instead of waiting on a branch. A flag is a [Laravel Pennant](https://laravel.com/docs/pennant) class in `app/Flags` that extends `ShipKit\Core\Flags\Flag`, and it starts off:
+Work that is not ready for users ships switched off, behind a flag, instead of waiting on a branch. A flag is a [Laravel Pennant](https://laravel.com/docs/pennant) class in `app/Flags` that extends `App\Support\Flags\Flag`, and it starts off:
 
 ```php
 #[Name('new-checkout')]
@@ -577,7 +577,7 @@ When working on a focused change, run the narrowest relevant Pest tests first, t
 
 ## Extending a generated project
 
-Start with the application's business capabilities rather than adding more foundation layers. Give each capability with its own vocabulary and invariants a feature with `php artisan make:feature {Name}`: its Actions in `app/Actions/{Feature}`, its Queries in `app/Queries/{Feature}`, and a rule file in `.ai/rules/features/`. `shipkit-core`'s architecture checks discover every feature and cover it without changes.
+Start with the application's business capabilities rather than adding more foundation layers. Give each capability with its own vocabulary and invariants a feature with `php artisan make:feature {Name}`: its Actions in `app/Actions/{Feature}`, its Queries in `app/Queries/{Feature}`, and a rule file in `.ai/rules/features/`. The architecture checks in `tests/ShipKit` discover every feature and cover it without changes.
 
 For example, an ecommerce project might add products, orders, payments, and inventory. A community-management project might add residents, households, certificates, and programs. Those features belong to their individual applications, not to ShipKit.
 
@@ -613,39 +613,17 @@ ShipKit itself remains a starter application. Consider extracting a Laravel pack
 
 Do not introduce a package solely to avoid keeping application-level code in the application.
 
-## Updating a project
+## Your project is yours
 
-A project created from ShipKit gets two kinds of updates, in two different ways.
+ShipKit works like Laravel's React starter kit: `laravel new` copies it into your project once, and from then on every file is yours. There is no ShipKit package to update and no command that pulls later ShipKit changes into your code, so a new ShipKit release never changes or breaks an existing project.
 
-**`shipkit-core`: guards, checks, rules, and skills.** These come from Composer:
+That includes the guardrails. The architecture checks in `tests/ShipKit`, the guard traits and builder in `app/Concerns` and `app/Support/Eloquent`, the `shipkit:*` commands in `app/Console/Commands`, and the rules and skills in `.ai` are the project's own code. Change them like any other code: deliberately, with the reason in the commit message. `shipkit:checks` still refuses a commit that removes or skips a test listed in `.ai/rules/enforcement.md` unless it carries a `Weakens-check: <TestName> <reason>` trailer, so an agent cannot quietly loosen a check to get a change through.
 
-```bash
-composer update shipwithian/shipkit-core
-```
-
-```bash
-composer ci:check
-```
-
-`composer update` also runs `php artisan boost:update`, so the refreshed agent rules and skills arrive with the package. The project's constraint, such as `^3.0`, keeps it within one major version, and a minor or patch release never makes a passing project fail. A new major version tightens a guard, so moving to it is a deliberate step: require it with `composer require shipwithian/shipkit-core:^4.0`, then follow its section in the package's [`UPGRADE.md`](packages/shipkit-core/UPGRADE.md), which names each check that may now fail and the fix.
-
-**Template code: controllers, Actions, Queries, models, pages, and configuration.** The project copied it once and owns it. `shipkit:upgrade` brings a newer release's changes into it as a three-way merge, keeping the project's own edits. Update `shipkit-core` first, since the command moves the template files to the installed core version, then read the report:
-
-```bash
-php artisan shipkit:upgrade
-```
-
-It lists every template file that changed and what applying does to it (updates, merges cleanly, conflicts, new, removed), followed by the upgrade notes. Nothing changes until you apply:
-
-```bash
-php artisan shipkit:upgrade --apply
-```
-
-It writes the changes and records the new version in `shipkit.json`, without staging or committing, so `git diff` shows exactly what it did. Resolve the conflicts it lists, then run `composer update`, `npm install`, `php artisan migrate`, and `composer ci:check`. A project created before 6.0 passes `--from=<the release it was created from>` the first time. To skip files you have replaced entirely, list them under `exclude` in `shipkit.json`.
+When a later ShipKit release has something you want, such as a new check or a fix, read its changelog and copy the change across by hand, the same way you would adopt a change from Laravel's starter kits.
 
 ## Bringing improvements back to ShipKit
 
-Projects created from ShipKit do not receive later template changes; only `shipkit-core` updates, as [Updating a project](#updating-a-project) describes. They are independent repositories by design.
+Projects created from ShipKit do not receive later changes, as [Your project is yours](#your-project-is-yours) describes. They are independent repositories by design.
 
 When a downstream project discovers a better pattern:
 
