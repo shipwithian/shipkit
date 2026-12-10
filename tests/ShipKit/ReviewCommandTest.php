@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\ReviewCommand;
 use App\Support\Review\CodexReviewRunner;
 use App\Support\Review\ReviewContract;
 use Illuminate\Foundation\Testing\TestCase;
@@ -309,24 +310,36 @@ it('annotates the commit status without filing an issue when the spec is unreada
         && str_contains($process->command, 'Reviewed: no findings (spec #41 unreadable)'));
 });
 
-it('caps the commit status description at GitHub\'s 140-character limit', function () {
-    $longIssue = str_repeat('9', 150);
-
-    fakeReview([], [
-        "gh issue view '{$longIssue}' --json title,body,comments" => Process::result('', 'Not found', 1),
+it('caps the commit status description at GitHub\'s 140-character limit while preserving the unreadable-spec suffix', function (string $issue, bool $keepsSuffix) {
+    fakeReview([
+        ['severity' => 'fix-first', 'summary' => 'a'],
+        ['severity' => 'fix-next', 'summary' => 'b'],
+        ['severity' => 'note', 'summary' => 'c'],
+    ], [
+        "gh issue view '{$issue}' --json title,body,comments" => Process::result('', 'Not found', 1),
     ]);
 
-    expect(Artisan::call('shipkit:review', ['--issue' => $longIssue, '--publish' => true]))->toBe(0);
+    expect(Artisan::call('shipkit:review', ['--issue' => $issue, '--publish' => true]))->toBe(0);
 
-    Process::assertRan(function ($process): bool {
+    Process::assertRan(function ($process) use ($issue, $keepsSuffix): bool {
         if (! str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END)) {
             return false;
         }
 
-        return preg_match("/-f 'description=([^']+)'/", $process->command, $match) === 1
-            && strlen($match[1]) <= 140;
+        if (preg_match("/-f 'description=([^']+)'/", $process->command, $match) !== 1) {
+            return false;
+        }
+
+        $description = $match[1];
+
+        return mb_strlen($description) <= ReviewCommand::STATUS_DESCRIPTION_LIMIT
+            && str_contains($description, '...')
+            && (! $keepsSuffix || str_ends_with($description, " (spec #{$issue} unreadable)"));
     });
-});
+})->with([
+    'summary truncated to preserve suffix' => [str_repeat('9', 95), true],
+    'extreme issue identifier still capped' => [str_repeat('9', 150), false],
+]);
 
 it('refuses a range with no commits, or one it cannot read', function (string $arguments, Closure $overrides, string $message) {
     fakeReview(overrides: $overrides());

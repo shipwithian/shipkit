@@ -33,6 +33,8 @@ class ReviewCommand extends Command
 
     public const string STATUS_CONTEXT = 'shipkit/review';
 
+    public const int STATUS_DESCRIPTION_LIMIT = 140;
+
     public const string ISSUE_MARKER = '<!-- shipkit:review -->';
 
     /**
@@ -248,14 +250,7 @@ class ReviewCommand extends Command
         }
 
         $state = $fixFirst ? 'failure' : 'success';
-        $description = $this->summary($review['findings']);
-
-        if ($unreadableIssue !== null) {
-            $description .= " (spec #{$unreadableIssue} unreadable)";
-        }
-
-        $rawDescription = "Reviewed: {$description}";
-        $statusDescription = mb_strlen($rawDescription) > 140 ? mb_substr($rawDescription, 0, 137).'...' : $rawDescription;
+        $statusDescription = $this->statusDescription($this->summary($review['findings']), $unreadableIssue);
 
         $this->gh("gh api repos/{$repository}/statuses/{$end} -f state={$state} -f context=".self::STATUS_CONTEXT.' -f '.escapeshellarg("description={$statusDescription}").($issueUrl === null ? '' : ' -f '.escapeshellarg("target_url={$issueUrl}")), 'setting the '.self::STATUS_CONTEXT.' status');
 
@@ -264,6 +259,27 @@ class ReviewCommand extends Command
         }
 
         return $issueUrl;
+    }
+
+    private function statusDescription(string $summary, ?string $unreadableIssue): string
+    {
+        $prefix = 'Reviewed: ';
+        $suffix = $unreadableIssue === null ? '' : " (spec #{$unreadableIssue} unreadable)";
+        $available = self::STATUS_DESCRIPTION_LIMIT - mb_strlen($prefix) - mb_strlen($suffix);
+
+        if ($available <= 3) {
+            $full = "{$prefix}{$summary}{$suffix}";
+
+            return mb_strlen($full) > self::STATUS_DESCRIPTION_LIMIT
+                ? mb_substr($full, 0, self::STATUS_DESCRIPTION_LIMIT - 3).'...'
+                : $full;
+        }
+
+        if (mb_strlen($summary) > $available) {
+            $summary = mb_substr($summary, 0, $available - 3).'...';
+        }
+
+        return "{$prefix}{$summary}{$suffix}";
     }
 
     private function unreadableSpecWarning(string $issue, ?string $reason = null): string
