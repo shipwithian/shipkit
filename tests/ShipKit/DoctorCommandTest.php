@@ -46,6 +46,7 @@ function fakeGitHub(array $overrides = []): void
         'gh api repos/acme/cafe/labels/review --jq .name' => Process::result("review\n"),
         'gh api repos/acme/cafe/branches/staging --jq .name' => Process::result('', 'gh: Branch not found (HTTP 404)', 1),
         'gh issue list *' => Process::result("[]\n"),
+        'git rev-parse --verify *' => Process::result('', '', 1),
         "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result("LARAVEL_CLOUD_DEPLOY_HOOK\n"),
         ...$overrides,
     ]);
@@ -514,4 +515,22 @@ it('checks the team API key secret instead of a local runner binary when reviews
     'claude missing secret' => ['claude', 'ANTHROPIC_API_KEY', false],
     'codex with secret' => ['codex', 'OPENAI_API_KEY', true],
     'codex missing secret' => ['codex', 'OPENAI_API_KEY', false],
+]);
+
+it('warns without failing when origin/main is past the grace window and lacks a shipkit/review status', function (bool $reviewed) {
+    $sha = '4a3821c0d5e1f2a3b4c5d6e7f8091a2b3c4d5e6f';
+    fakeGitHub([
+        'git rev-parse --verify *' => Process::result("{$sha}\n"),
+        "git show -s --format=%ct '{$sha}'" => Process::result((now()->getTimestamp() - 90 * 60)."\n"),
+        "gh api repos/acme/cafe/commits/{$sha}/statuses --jq '[.[] | select(.context == \"shipkit/review\")] | length'" => Process::result($reviewed ? "1\n" : "0\n"),
+    ]);
+
+    $command = $this->artisan('shipkit:doctor');
+    $reviewed
+        ? $command->doesntExpectOutputToContain('has no shipkit/review status')
+        : $command->expectsOutputToContain('The tip of origin/main (4a3821c) is 90 minutes old and has no shipkit/review status');
+    $command->assertSuccessful()->run();
+})->with([
+    'unreviewed' => [false],
+    'reviewed' => [true],
 ]);

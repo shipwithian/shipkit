@@ -7,6 +7,7 @@ use App\Console\Commands\Concerns\RunsGit;
 use App\Support\Agents\AgentDefinitions;
 use App\Support\Flags\Flags;
 use App\Support\Review\ReviewRunners;
+use App\Support\Review\ReviewStatus;
 use Closure;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -68,11 +69,11 @@ class DoctorCommand extends Command
      */
     public const string DEPLOY_HOOK_SECRET = 'LARAVEL_CLOUD_DEPLOY_HOOK';
 
-    public function handle(ExecutableFinder $executables, AgentDefinitions $agents, Flags $flags, ReviewRunners $runners): int
+    public function handle(ExecutableFinder $executables, AgentDefinitions $agents, Flags $flags, ReviewRunners $runners, ReviewStatus $reviewStatus): int
     {
         $this->checkAgents($agents);
         $this->checkReviewRunner($executables, $runners);
-        $this->checkGitHub($executables, $runners);
+        $this->checkGitHub($executables, $runners, $reviewStatus);
         $this->warnAboutStaleFlags($flags);
 
         foreach ($this->passed as $line) {
@@ -247,7 +248,7 @@ class DoctorCommand extends Command
         );
     }
 
-    private function checkGitHub(ExecutableFinder $executables, ReviewRunners $runners): void
+    private function checkGitHub(ExecutableFinder $executables, ReviewRunners $runners, ReviewStatus $reviewStatus): void
     {
         $trunk = $this->trunk();
         $repository = $this->repository = $this->gitHubRepository();
@@ -327,7 +328,46 @@ class DoctorCommand extends Command
         }
 
         $this->warnAboutStaleReviewIssues($repository);
+        $this->warnAboutUnreviewedTrunk($repository, $trunk, $reviewStatus);
         $this->checkRepositorySecrets($repository, $runners);
+    }
+
+    /**
+     * Warn when the tip of `origin/<trunk>` is past the review grace window and has no
+     * `shipkit/review` commit status (e.g. pushed directly without `shipkit:ship`). A warning,
+     * never a failure.
+     */
+    private function warnAboutUnreviewedTrunk(string $repository, string $trunk, ReviewStatus $reviewStatus): void
+    {
+        $sha = $this->gitOrNull('rev-parse --verify '.escapeshellarg("origin/{$trunk}^{commit}"));
+
+        if ($sha === null || trim($sha) === '') {
+            return;
+        }
+
+        $sha = trim($sha);
+        $committedAt = $this->gitOrNull('show -s --format=%ct '.escapeshellarg($sha));
+
+        if ($committedAt === null || ! ctype_digit(trim($committedAt))) {
+            return;
+        }
+
+        $ageMinutes = max(0, intdiv(now()->getTimestamp() - (int) trim($committedAt), 60));
+
+        if ($ageMinutes < ReviewAuditCommand::DEFAULT_GRACE_MINUTES) {
+            return;
+        }
+
+        try {
+            if ($reviewStatus->exists($repository, $sha)) {
+                return;
+            }
+        } catch (RuntimeException) {
+            return;
+        }
+
+        $short = substr($sha, 0, 7);
+        $this->components->warn("The tip of origin/{$trunk} ({$short}) is {$ageMinutes} minutes old and has no ".ReviewCommand::STATUS_CONTEXT." status. Backfill it with: php artisan shipkit:review <base>..{$sha} --publish");
     }
 
     /**
