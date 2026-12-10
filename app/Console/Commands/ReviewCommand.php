@@ -170,7 +170,7 @@ class ReviewCommand extends Command
         ];
 
         if ($issue !== null) {
-            $files['spec.md'] = Process::run('gh issue view '.escapeshellarg($issue).' --comments')->output() ?: "Issue #{$issue} could not be read.\n";
+            $files['spec.md'] = $this->fetchIssueSpec($issue);
         }
 
         $directory = storage_path(ReviewContract::MATERIAL_DIRECTORY);
@@ -196,6 +196,52 @@ class ReviewCommand extends Command
         }
 
         @rmdir($directory);
+    }
+
+    /**
+     * Fetch a GitHub issue as JSON and render it as markdown. Using `--json` avoids `gh issue view
+     * --comments`, which silently writes empty output when stdout is not a TTY.
+     */
+    private function fetchIssueSpec(string $issue): string
+    {
+        $result = Process::run('gh issue view '.escapeshellarg($issue).' --json number,title,body,comments');
+        $data = $result->successful() ? json_decode($result->output(), true) : null;
+
+        if (! is_array($data) || ! is_string($data['title'] ?? null)) {
+            return "Issue #{$issue} could not be read.\n";
+        }
+
+        $sections = [
+            "# #{$issue}: {$data['title']}",
+            trim((string) ($data['body'] ?? '')),
+        ];
+
+        $comments = is_array($data['comments'] ?? null) ? $data['comments'] : [];
+
+        if ($comments !== []) {
+            $rendered = [];
+
+            foreach ($comments as $comment) {
+                if (! is_array($comment)) {
+                    continue;
+                }
+
+                $author = is_array($comment['author'] ?? null) && is_string($comment['author']['login'] ?? null)
+                    ? $comment['author']['login']
+                    : 'unknown';
+                $body = trim((string) ($comment['body'] ?? ''));
+
+                if ($body !== '') {
+                    $rendered[] = "**@{$author}:**\n\n{$body}";
+                }
+            }
+
+            if ($rendered !== []) {
+                $sections[] = "## Comments\n\n".implode("\n\n---\n\n", $rendered);
+            }
+        }
+
+        return implode("\n\n", array_filter($sections, fn (string $section): bool => $section !== ''))."\n";
     }
 
     /**

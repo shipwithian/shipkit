@@ -42,7 +42,7 @@ class ReviewRunners
         $supported = implode(', ', array_keys(self::RUNNERS));
 
         if (isset(self::UNSUPPORTED[$runner])) {
-            throw new RuntimeException("shipkit.review.runner is set to `{$runner}`, which is not supported yet (".self::UNSUPPORTED[$runner]."). Use {$supported} for automated reviews instead.");
+            throw new RuntimeException("shipkit.review.runner is set to `{$runner}`, which is not supported yet (".self::UNSUPPORTED[$runner]."). Use one of: {$supported}.");
         }
 
         throw new RuntimeException("Unsupported shipkit.review.runner `{$runner}`. Supported runners are: {$supported}.");

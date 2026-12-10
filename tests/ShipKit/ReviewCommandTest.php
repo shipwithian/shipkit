@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\Review\CodexReviewRunner;
+use App\Support\Review\ReviewContract;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Process\FakeProcessResult;
 use Illuminate\Support\Facades\Artisan;
@@ -55,7 +56,7 @@ function reviewerFinds(array $findings, string $report = "## Standards\n\nThe re
  * session that finds the given findings.
  *
  * @param  list<array{severity: string, summary: string}>  $findings
- * @param  array<string, FakeProcessResult>  $overrides
+ * @param  array<string, FakeProcessResult|Closure>  $overrides
  */
 function fakeReview(array $findings = [], array $overrides = []): void
 {
@@ -71,7 +72,12 @@ function fakeReview(array $findings = [], array $overrides = []): void
         'git diff '.REVIEW_BASE.' '.REVIEW_END => Process::result("diff --git a/app/Models/Order.php b/app/Models/Order.php\n+// a change\n"),
         "git log --format='%h %s%n%n%b' {$range}" => Process::result("4a3821c Add the order total\n\nRefs #41\n"),
         'git diff --name-only '.REVIEW_BASE.' '.REVIEW_END => Process::result("app/Models/Order.php\n"),
-        "gh issue view '41' --comments" => Process::result("title: the spec\n"),
+        "gh issue view '41' --json number,title,body,comments" => Process::result((string) json_encode([
+            'number' => 41,
+            'title' => 'the spec',
+            'body' => 'Implement the order total.',
+            'comments' => [],
+        ])),
         'claude -p *' => reviewerFinds($findings),
         'git remote get-url origin' => Process::result("git@github.com:acme/cafe.git\n"),
         'gh issue create *' => Process::result("https://github.com/acme/cafe/issues/90\n"),
@@ -172,11 +178,47 @@ it('refuses a range whose start is not an ancestor of its end, whose diff would 
 });
 
 it('reviews against the issue it is given', function () {
-    fakeReview(overrides: ["gh issue view '7' --comments" => Process::result("title: another spec\n")]);
+    fakeReview(overrides: [
+        "gh issue view '7' --json number,title,body,comments" => Process::result((string) json_encode([
+            'number' => 7,
+            'title' => 'another spec',
+            'body' => 'Body of #7.',
+            'comments' => [],
+        ])),
+    ]);
 
     $this->artisan('shipkit:review --issue=7')->assertSuccessful();
 
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p ') && str_contains($process->command, '#7'));
+});
+
+it('fetches the spec issue as JSON so non-TTY gh calls populate spec.md with title, body, and comments', function () {
+    $specContents = null;
+
+    fakeReview(overrides: [
+        "gh issue view '41' --json number,title,body,comments" => Process::result((string) json_encode([
+            'number' => 41,
+            'title' => 'Order total spec',
+            'body' => 'Add an Order::total() method.',
+            'comments' => [
+                ['author' => ['login' => 'alice'], 'body' => 'Also cover zero-line orders.'],
+            ],
+        ])),
+        'claude -p *' => function () use (&$specContents) {
+            $specContents = (string) file_get_contents(storage_path(ReviewContract::MATERIAL_DIRECTORY.'/spec.md'));
+
+            return reviewerFinds([]);
+        },
+    ]);
+
+    $this->artisan('shipkit:review')->assertSuccessful();
+
+    expect($specContents)
+        ->toContain('# #41: Order total spec')
+        ->toContain('Add an Order::total() method.')
+        ->toContain('## Comments')
+        ->toContain('**@alice:**')
+        ->toContain('Also cover zero-line orders.');
 });
 
 it('refuses a range with no commits, or one it cannot read', function (string $arguments, Closure $overrides, string $message) {
@@ -378,9 +420,9 @@ it('stops the codex review, running nothing, when a reviewer brief is missing', 
     Process::fake();
 
     $material = [
-        'diff.patch' => 'storage/framework/cache/shipkit-review/diff.patch',
-        'commits.txt' => 'storage/framework/cache/shipkit-review/commits.txt',
-        'changed-files.txt' => 'storage/framework/cache/shipkit-review/changed-files.txt',
+        'diff.patch' => 'storage/'.ReviewContract::MATERIAL_DIRECTORY.'/diff.patch',
+        'commits.txt' => 'storage/'.ReviewContract::MATERIAL_DIRECTORY.'/commits.txt',
+        'changed-files.txt' => 'storage/'.ReviewContract::MATERIAL_DIRECTORY.'/changed-files.txt',
     ];
 
     try {
