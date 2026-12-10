@@ -387,18 +387,39 @@ it('leaves the review for later when asked', function () {
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
 });
 
-it('skips local runner preflight and local review when reviews run in CI', function () {
+it('skips local runner preflight and local review when reviews run in CI, after verifying the team API key secret', function () {
     config(['shipkit.ship.review' => 'ci']);
     shipWithout('claude', 'codex');
-    fakeShip();
+    fakeShip([
+        "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result("ANTHROPIC_API_KEY\n"),
+    ]);
 
     $this->artisan('shipkit:ship')
         ->expectsOutputToContain('GitHub Actions will review '.SHIP_BASE.'..'.SHIP_END)
         ->assertSuccessful();
 
+    Process::assertRan("gh secret list --repo 'acme/cafe' --json name --jq '.[].name'");
     Process::assertRan("git push --quiet origin 'HEAD:main'");
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p ') || str_starts_with($process->command, 'codex exec '));
 });
+
+it('refuses to ship in CI review mode when the runner API key secret is missing or unreadable', function (Closure $secretResult, string $expectedMessage) {
+    config(['shipkit.ship.review' => 'ci']);
+    shipWithout('claude');
+    fakeShip([
+        "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => $secretResult(),
+    ]);
+
+    $this->artisan('shipkit:ship')
+        ->expectsOutputToContain($expectedMessage)
+        ->assertFailed();
+
+    Process::assertNotRan('composer ci:check');
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
+})->with([
+    'missing secret' => [fn (): FakeProcessResult => Process::result("LARAVEL_CLOUD_DEPLOY_HOOK\n"), 'has no ANTHROPIC_API_KEY secret'],
+    'secret list fails' => [fn (): FakeProcessResult => Process::result('', 'HTTP 403', 1), 'Could not verify the ANTHROPIC_API_KEY repository secret'],
+]);
 
 it('keeps the push, and succeeds, when the review finds problems or does not finish', function (Closure $overrides) {
     fakeShip($overrides());

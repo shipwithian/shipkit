@@ -25,26 +25,45 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      SHIPKIT_REVIEW_RUNNER: ${{ vars.SHIPKIT_REVIEW_RUNNER || 'claude' }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       GH_TOKEN: ${{ github.token }}
 
     steps:
-      - name: Check whether CI reviews are configured
-        id: gate
+      - name: Check whether any review API key secret is configured
+        id: keys
         run: |
-          if [ "$SHIPKIT_REVIEW_RUNNER" = "codex" ] && [ -n "$OPENAI_API_KEY" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          elif [ "$SHIPKIT_REVIEW_RUNNER" = "claude" ] && [ -n "$ANTHROPIC_API_KEY" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
+          if [ -n "$ANTHROPIC_API_KEY" ] || [ -n "$OPENAI_API_KEY" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::No API key secret configured for SHIPKIT_REVIEW_RUNNER=${SHIPKIT_REVIEW_RUNNER}; skipping CI review (reviews run locally via shipkit:ship)."
-            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No ANTHROPIC_API_KEY or OPENAI_API_KEY secret is configured; skipping CI review."
+            echo "present=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Resolve commit range and check for existing review status
-        if: steps.gate.outputs.run == 'true'
+      - name: Checkout code
+        if: steps.keys.outputs.present == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup PHP
+        if: steps.keys.outputs.present == 'true'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Install Composer dependencies
+        if: steps.keys.outputs.present == 'true'
+        run: |
+          composer install --no-interaction --prefer-dist
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Resolve review mode, runner, and commit range
+        if: steps.keys.outputs.present == 'true'
         id: target
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -52,72 +71,81 @@ jobs:
           PUSH_AFTER: ${{ github.sha }}
           INPUT_RANGE: ${{ inputs.range }}
           REPOSITORY: ${{ github.repository }}
+          VAR_SHIP_REVIEW: ${{ vars.SHIPKIT_SHIP_REVIEW }}
+          VAR_REVIEW_RUNNER: ${{ vars.SHIPKIT_REVIEW_RUNNER }}
         run: |
+          if [ -n "$VAR_SHIP_REVIEW" ]; then
+            export SHIPKIT_SHIP_REVIEW="$VAR_SHIP_REVIEW"
+          fi
+          if [ -n "$VAR_REVIEW_RUNNER" ]; then
+            export SHIPKIT_REVIEW_RUNNER="$VAR_REVIEW_RUNNER"
+          fi
+
+          mode=$(php -r "require 'vendor/autoload.php'; \$app = require 'bootstrap/app.php'; \$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo (string) config('shipkit.ship.review', 'now');")
+          runner=$(php -r "require 'vendor/autoload.php'; \$app = require 'bootstrap/app.php'; \$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo (string) config('shipkit.review.runner', 'claude');")
+
+          echo "runner=${runner}" >> "$GITHUB_OUTPUT"
+
+          if [ "$EVENT_NAME" = "push" ] && [ "$mode" != "ci" ]; then
+            echo "::notice::shipkit.ship.review is '${mode}', not 'ci'; skipping CI review so local reviews are not duplicated."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$runner" = "codex" ] && [ -z "$OPENAI_API_KEY" ]; then
+            echo "::error::shipkit.review.runner is 'codex' but OPENAI_API_KEY is not set."
+            exit 1
+          fi
+
+          if [ "$runner" = "claude" ] && [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::shipkit.review.runner is 'claude' but ANTHROPIC_API_KEY is not set."
+            exit 1
+          fi
+
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             echo "range=${INPUT_RANGE}" >> "$GITHUB_OUTPUT"
-            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           if [ "$PUSH_BEFORE" = "0000000000000000000000000000000000000000" ]; then
             echo "::notice::Initial push has no base commit; skipping CI review."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "run=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           existing=$(gh api "repos/${REPOSITORY}/commits/${PUSH_AFTER}/statuses" --jq '[.[] | select(.context == "shipkit/review")] | length')
           if [ "$existing" != "0" ]; then
             echo "::notice::${PUSH_AFTER} already has a shipkit/review status; skipping duplicate review."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "run=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           echo "range=${PUSH_BEFORE}..${PUSH_AFTER}" >> "$GITHUB_OUTPUT"
-          echo "skip=false" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout code
-        if: steps.gate.outputs.run == 'true' && steps.target.outputs.skip == 'false'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-
-      - name: Setup PHP
-        if: steps.gate.outputs.run == 'true' && steps.target.outputs.skip == 'false'
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
-        with:
-          php-version: '8.4'
-          tools: composer:v2
-          coverage: none
+          echo "run=true" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node
-        if: steps.gate.outputs.run == 'true' && steps.target.outputs.skip == 'false'
+        if: steps.target.outputs.run == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
 
       - name: Install review runner CLI
-        if: steps.gate.outputs.run == 'true' && steps.target.outputs.skip == 'false'
+        if: steps.target.outputs.run == 'true'
+        env:
+          REVIEW_RUNNER: ${{ steps.target.outputs.runner }}
         run: |
-          if [ "$SHIPKIT_REVIEW_RUNNER" = "codex" ]; then
+          if [ "$REVIEW_RUNNER" = "codex" ]; then
             npm install -g @openai/codex
           else
             npm install -g @anthropic-ai/claude-code
-          fi
-
-      - name: Install Composer dependencies
-        if: steps.gate.outputs.run == 'true' && steps.target.outputs.skip == 'false'
-        run: |
-          composer install --no-interaction --prefer-dist
-          cp .env.example .env
-          php artisan key:generate
-          if [ "$SHIPKIT_REVIEW_RUNNER" = "claude" ]; then
             php artisan shipkit:agents
           fi
 
       - name: Run ShipKit review
-        if: steps.gate.outputs.run == 'true' && steps.target.outputs.skip == 'false'
+        if: steps.target.outputs.run == 'true'
         env:
+          SHIPKIT_REVIEW_RUNNER: ${{ steps.target.outputs.runner }}
           REVIEW_RANGE: ${{ steps.target.outputs.range }}
           REVIEW_ISSUE: ${{ inputs.issue }}
         run: |

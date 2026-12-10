@@ -62,8 +62,8 @@ class ShipCommand extends Command
 
             $branch = $this->ensureReady();
 
-            if ($review === 'now') {
-                $this->ensureTheReviewCanRun($executables, $runners);
+            if ($review !== 'later') {
+                $this->ensureTheReviewCanRun($executables, $runners, $review);
             }
             $this->rebase($trunk);
 
@@ -153,17 +153,29 @@ class ShipCommand extends Command
      *
      * @throws RuntimeException naming what is missing, and how to set it up
      */
-    private function ensureTheReviewCanRun(ExecutableFinder $executables, ReviewRunners $runners): void
+    private function ensureTheReviewCanRun(ExecutableFinder $executables, ReviewRunners $runners, string $review): void
     {
         $runner = $runners->configured();
+        $repository = $this->gitHubRepository();
 
         $missing = match (true) {
-            $executables->find($runner->binary()) === null => "{$runner->binary()} is not installed ({$runner->installSite()}).",
+            $review === 'now' && $executables->find($runner->binary()) === null => "{$runner->binary()} is not installed ({$runner->installSite()}).",
             $executables->find('gh') === null => 'gh is not installed (https://cli.github.com).',
-            $this->gitHubRepository() === null => 'The origin remote is not on GitHub, so there is nowhere to publish the review.',
+            $repository === null => 'The origin remote is not on GitHub, so there is nowhere to publish the review.',
             Process::run('gh auth status')->failed() => 'gh is not signed in: run `gh auth login`.',
             default => null,
         };
+
+        if ($missing === null && $review === 'ci') {
+            $secret = $runner->apiKeySecret();
+            $secrets = Process::run('gh secret list --repo '.escapeshellarg($repository).' --json name --jq '.escapeshellarg('.[].name'));
+
+            if ($secrets->failed()) {
+                $missing = "Could not verify the {$secret} repository secret on {$repository} for CI reviews.";
+            } elseif (! in_array($secret, explode("\n", trim($secrets->output())), true)) {
+                $missing = "{$repository} has no {$secret} secret for {$runner->label()} CI reviews (add it with `gh secret set {$secret}`).";
+            }
+        }
 
         if ($missing !== null) {
             throw new RuntimeException("{$missing} The review after the push needs it, so nothing was checked or pushed. Set the project up with `php artisan shipkit:doctor --fix`, or ship with --review=later and review afterwards.");
