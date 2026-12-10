@@ -81,8 +81,7 @@ jobs:
             export SHIPKIT_REVIEW_RUNNER="$VAR_REVIEW_RUNNER"
           fi
 
-          mode=$(php -r "require 'vendor/autoload.php'; \$app = require 'bootstrap/app.php'; \$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo (string) config('shipkit.ship.review', 'now');")
-          runner=$(php -r "require 'vendor/autoload.php'; \$app = require 'bootstrap/app.php'; \$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo (string) config('shipkit.review.runner', 'claude');")
+          read -r mode runner < <(php -r "require 'vendor/autoload.php'; \$app = require 'bootstrap/app.php'; \$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo config('shipkit.ship.review', 'now').' '.config('shipkit.review.runner', 'claude');")
 
           echo "runner=${runner}" >> "$GITHUB_OUTPUT"
 
