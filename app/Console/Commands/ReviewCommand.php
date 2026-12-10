@@ -240,8 +240,11 @@ class ReviewCommand extends Command
             $file = tempnam(sys_get_temp_dir(), 'shipkit-review-');
             file_put_contents((string) $file, $body);
 
+            $assignee = $this->resolveAssignee($repository, $end);
+            $createCommand = 'gh issue create --repo '.escapeshellarg($repository).' --label '.self::ISSUE_LABEL.' --title '.escapeshellarg("Review findings for {$short}").' --body-file '.escapeshellarg((string) $file);
+
             try {
-                $issueUrl = trim($this->gh('gh issue create --repo '.escapeshellarg($repository).' --label '.self::ISSUE_LABEL.' --title '.escapeshellarg("Review findings for {$short}").' --body-file '.escapeshellarg((string) $file), 'filing the review issue'));
+                $issueUrl = $this->createReviewIssue($createCommand, $assignee);
             } catch (RuntimeException $exception) {
                 $issueRefused = $exception;
             } finally {
@@ -301,6 +304,44 @@ class ReviewCommand extends Command
         $counts = array_count_values(array_column($findings, 'severity'));
 
         return implode(', ', array_map(fn (string $severity): string => "{$counts[$severity]} {$severity}", array_keys($counts)));
+    }
+
+    /**
+     * Resolve who should own the review issue: the pushed commit's GitHub author first (works
+     * locally and in CI), falling back to `@me` locally when the commit email is unlinked.
+     */
+    private function resolveAssignee(string $repository, string $end): ?string
+    {
+        $author = Process::run("gh api repos/{$repository}/commits/{$end} --jq .author.login");
+
+        if ($author->successful()) {
+            $login = trim($author->output());
+
+            if ($login !== '' && $login !== 'null') {
+                return $login;
+            }
+        }
+
+        return getenv('GITHUB_ACTIONS') === false ? '@me' : null;
+    }
+
+    private function createReviewIssue(string $baseCommand, ?string $assignee): string
+    {
+        if ($assignee === null) {
+            return trim($this->gh($baseCommand, 'filing the review issue'));
+        }
+
+        try {
+            return trim($this->gh($baseCommand.' --assignee '.escapeshellarg($assignee), 'filing the review issue'));
+        } catch (RuntimeException $exception) {
+            if (! str_contains(strtolower($exception->getMessage()), 'assignee') && ! str_contains(strtolower($exception->getMessage()), 'could not assign')) {
+                throw $exception;
+            }
+
+            $this->components->warn("Could not assign the review issue to {$assignee}; filing it unassigned.");
+
+            return trim($this->gh($baseCommand, 'filing the review issue'));
+        }
     }
 
     /**

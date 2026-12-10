@@ -11,7 +11,7 @@ Implement the work described by the user in the spec or tickets.
 
 Before new work, fix the open review findings: `gh issue list --label review --state open`. Each one is fixed in its own increment, `fix-first` findings before any other, and closed from the commit that fixes it ("Fixes #90").
 
-If the user passes a ticket reference, fetch it with `gh issue view <number> --comments` (see `.ai/issue-tracker.md`) and state its title before starting. If the reference is ambiguous, ask.
+If the user passes a ticket reference, fetch it with `gh issue view <number> --json title,body,comments` (see `.ai/issue-tracker.md`) and state its title before starting. If the reference is ambiguous, ask.
 
 Before writing code, open `.ai/rules/index.md` and read every rule file whose globs match the files you will touch, including the feature rule file in `.ai/rules/features/`. If the work needs a new feature, run `php artisan make:feature {Name}` first.
 

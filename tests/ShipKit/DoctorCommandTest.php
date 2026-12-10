@@ -434,21 +434,22 @@ it('warns about a flag added long ago, without failing', function (int $daysOld,
     'a week' => [7, false],
 ]);
 
-it('warns about a review issue left open too long, without failing', function (int $daysOld, bool $warns) {
+it('warns about a review issue left open too long, without failing', function (int $daysOld, bool $warns, array $assignees, string $expected) {
     fakeGitHub(['gh issue list *' => Process::result((string) json_encode([
-        ['number' => 90, 'createdAt' => now()->subDays($daysOld)->toIso8601String()],
+        ['number' => 90, 'createdAt' => now()->subDays($daysOld)->toIso8601String(), 'assignees' => $assignees],
     ]))]);
 
     $command = $this->artisan('shipkit:doctor');
     $warns
-        ? $command->expectsOutputToContain("Review issue #90 has been open for {$daysOld} days")
+        ? $command->expectsOutputToContain($expected)
         : $command->doesntExpectOutputToContain('Review issue #90');
     $command->assertSuccessful()->run();
 
-    Process::assertRan("gh issue list --repo 'acme/cafe' --label 'review' --state open --json number,createdAt");
+    Process::assertRan("gh issue list --repo 'acme/cafe' --label 'review' --state open --json number,createdAt,assignees");
 })->with([
-    'five days' => [5, true],
-    'one day' => [1, false],
+    'five days unassigned' => [5, true, [], 'Review issue #90 has been open for 5 days'],
+    'five days assigned' => [5, true, [['login' => 'alice']], 'Review issue #90 (assigned to @alice) has been open for 5 days'],
+    'one day' => [1, false, [['login' => 'alice']], ''],
 ]);
 
 it('never looks for stale review issues when review_issue_days is 0', function () {

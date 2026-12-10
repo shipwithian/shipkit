@@ -104,6 +104,7 @@ function fakeReview(array $findings = [], array $overrides = []): void
         "gh issue view '41' --json title,body,comments" => fakeIssueSpec('the spec', 'Implement the order total.'),
         'claude -p *' => reviewerFinds($findings),
         'git remote get-url origin' => Process::result("git@github.com:acme/cafe.git\n"),
+        'gh api repos/acme/cafe/commits/'.REVIEW_END.' --jq .author.login' => Process::result("alice\n"),
         'gh issue create *' => Process::result("https://github.com/acme/cafe/issues/90\n"),
         'gh api repos/acme/cafe/statuses/*' => Process::result(),
         ...$overrides,
@@ -155,10 +156,60 @@ it('files the findings as one review issue and fails the status when a check was
 
     expect($issueBody)->not->toContain('could not be read');
 
-    Process::assertRan(fn ($process) => str_starts_with($process->command, "gh issue create --repo 'acme/cafe' --label review "));
+    Process::assertRan(fn ($process) => str_starts_with($process->command, "gh issue create --repo 'acme/cafe' --label review ")
+        && str_contains($process->command, "--assignee 'alice'"));
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END.' -f state=failure -f context=shipkit/review ')
         && str_contains($process->command, 'target_url=https://github.com/acme/cafe/issues/90')
         && ! str_contains($process->command, 'unreadable'));
+});
+
+it('falls back to @me locally when the commit author has no GitHub login, and leaves unassigned in CI', function (bool $inCi, ?string $expectedAssignee) {
+    $previous = getenv('GITHUB_ACTIONS');
+    putenv($inCi ? 'GITHUB_ACTIONS=true' : 'GITHUB_ACTIONS');
+
+    try {
+        fakeReview([
+            ['severity' => 'fix-next', 'summary' => 'app/Models/Order.php: missing ensure method'],
+        ], [
+            'gh api repos/acme/cafe/commits/'.REVIEW_END.' --jq .author.login' => Process::result("null\n"),
+        ]);
+
+        $this->artisan('shipkit:review --publish')->assertSuccessful();
+
+        Process::assertRan(function ($process) use ($expectedAssignee): bool {
+            if (! str_starts_with($process->command, "gh issue create --repo 'acme/cafe' --label review ")) {
+                return false;
+            }
+
+            return $expectedAssignee === null
+                ? ! str_contains($process->command, '--assignee ')
+                : str_contains($process->command, "--assignee '{$expectedAssignee}'");
+        });
+    } finally {
+        putenv($previous === false ? 'GITHUB_ACTIONS' : "GITHUB_ACTIONS={$previous}");
+    }
+})->with([
+    'local run falls back to @me' => [false, '@me'],
+    'CI run leaves issue unassigned' => [true, null],
+]);
+
+it('retries filing the review issue unassigned when GitHub rejects the assignee', function () {
+    fakeReview([
+        ['severity' => 'fix-next', 'summary' => 'app/Models/Order.php: missing ensure method'],
+    ], [
+        'gh issue create *' => fn ($process) => str_contains($process->command, '--assignee')
+            ? Process::result('', "could not assign 'alice' to issue", 1)
+            : Process::result("https://github.com/acme/cafe/issues/90\n"),
+    ]);
+
+    expect(Artisan::call('shipkit:review', ['--publish' => true]))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('Could not assign the review issue to alice; filing it unassigned.');
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, "gh issue create --repo 'acme/cafe' --label review ")
+        && str_contains($process->command, "--assignee 'alice'"));
+    Process::assertRan(fn ($process) => str_starts_with($process->command, "gh issue create --repo 'acme/cafe' --label review ")
+        && ! str_contains($process->command, '--assignee '));
 });
 
 it('files nothing, and passes the status, when there is nothing to change', function (array $findings) {

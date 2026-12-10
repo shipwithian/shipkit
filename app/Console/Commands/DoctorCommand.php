@@ -378,7 +378,7 @@ class DoctorCommand extends Command
             return;
         }
 
-        $result = Process::run('gh issue list --repo '.escapeshellarg($repository).' --label '.escapeshellarg(ReviewCommand::ISSUE_LABEL).' --state open --json number,createdAt');
+        $result = Process::run('gh issue list --repo '.escapeshellarg($repository).' --label '.escapeshellarg(ReviewCommand::ISSUE_LABEL).' --state open --json number,createdAt,assignees');
         $issues = $result->successful() ? json_decode($result->output(), true) : null;
 
         if (! is_array($issues)) {
@@ -393,7 +393,18 @@ class DoctorCommand extends Command
             $days = (int) Carbon::parse($issue['createdAt'])->diffInDays(now());
 
             if ($days >= $limit) {
-                $this->components->warn("Review issue #{$issue['number']} has been open for {$days} days. Fix its findings in the next increment, before new work.");
+                $assignees = [];
+
+                if (is_array($issue['assignees'] ?? null)) {
+                    foreach ($issue['assignees'] as $assignee) {
+                        if (is_array($assignee) && is_string($assignee['login'] ?? null) && $assignee['login'] !== '') {
+                            $assignees[] = '@'.$assignee['login'];
+                        }
+                    }
+                }
+
+                $owner = $assignees === [] ? '' : ' (assigned to '.implode(', ', $assignees).')';
+                $this->components->warn("Review issue #{$issue['number']}{$owner} has been open for {$days} days. Fix its findings in the next increment, before new work.");
             }
         }
     }

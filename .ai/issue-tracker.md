@@ -14,7 +14,7 @@ Create a missing label before using it (`php artisan shipkit:doctor --fix` creat
 
 ## Operations
 
-- **Read an issue:** `gh issue view <number> --comments`
+- **Read an issue:** `gh issue view <number> --json title,body,comments` (avoid `--comments` without `--json`, which silently writes empty output in non-TTY agent shells).
 - **Create an issue:** `gh issue create --title "<title>" --body-file <file> --label ready-for-agent`. Write the body to a temporary file first so Markdown survives shell quoting.
 - **Find references in commits:** `#123` or `Closes #123` in `git log` messages.
 - **Make a ticket a sub-issue of a parent:** `gh api repos/{owner}/{repo}/issues/<parent>/sub_issues -X POST -F sub_issue_id=<child issue id>`, where the child id comes from `gh api repos/{owner}/{repo}/issues/<child> --jq .id`.
