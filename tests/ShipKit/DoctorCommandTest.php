@@ -119,7 +119,11 @@ beforeEach(function () {
     ghInstalled(true);
     config([
         'shipkit.workflow.trunk' => 'main',
+        'shipkit.workflow.require_approval' => false,
+        'shipkit.workflow.approvals' => 1,
+        'shipkit.workflow.approval_bypass_actors' => [],
         'shipkit.review.runner' => 'claude',
+        'shipkit.ship.review' => 'now',
     ]);
 });
 
@@ -534,3 +538,44 @@ it('warns without failing when origin/main is past the grace window and lacks a 
     'unreviewed' => [false],
     'reviewed' => [true],
 ]);
+
+it('requires pull request approval and status checks on the trunk ruleset when require_approval is true', function () {
+    $bypass = [['actor_id' => 5, 'actor_type' => 'RepositoryRole', 'bypass_mode' => 'always']];
+
+    config([
+        'shipkit.workflow.require_approval' => true,
+        'shipkit.workflow.approvals' => 2,
+        'shipkit.workflow.approval_bypass_actors' => $bypass,
+    ]);
+
+    fakeGitHub([
+        TRUNK_RULES_LOOKUP => Process::result("deletion,non_fast_forward\n"),
+        TRUNK_RULESET_ID_LOOKUP => Process::result("\n"),
+        TRUNK_RULESET_CREATE => Process::result(),
+    ]);
+
+    $this->artisan('shipkit:doctor --fix --force --no-interaction')->assertSuccessful();
+
+    Process::assertRan(function ($process) use ($bypass): bool {
+        if ($process->command !== TRUNK_RULESET_CREATE) {
+            return false;
+        }
+
+        $payload = json_decode((string) $process->input, true);
+
+        return is_array($payload)
+            && $payload['bypass_actors'] === $bypass
+            && array_column($payload['rules'], 'type') === ['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks']
+            && $payload['rules'][2]['parameters']['required_approving_review_count'] === 2
+            && array_column($payload['rules'][3]['parameters']['required_status_checks'], 'context') === ['ci', 'flags-on', 'concurrency (mysql)', 'concurrency (pgsql)'];
+    });
+});
+
+it('passes when require_approval is true and all approval rules are active on the trunk', function () {
+    config(['shipkit.workflow.require_approval' => true]);
+    fakeGitHub([
+        TRUNK_RULES_LOOKUP => Process::result("deletion,non_fast_forward,pull_request,required_status_checks\n"),
+    ]);
+
+    $this->artisan('shipkit:doctor')->assertSuccessful();
+});

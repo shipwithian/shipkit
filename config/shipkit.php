@@ -43,15 +43,25 @@ return [
     |--------------------------------------------------------------------------
     |
     | trunk: the one branch every change is pushed to, with `php artisan shipkit:ship`, read by the
-    | `branches` rule, the skills, `shipkit:ship`, `shipkit:review` and `shipkit:doctor`. There are
-    | no pull requests: each small increment is checked before the push, reviewed after it, and
-    | deployed once CI passes on the trunk. `php artisan shipkit:doctor --fix` makes it GitHub's
-    | default branch.
+    | `branches` rule, the skills, `shipkit:ship`, `shipkit:review` and `shipkit:doctor`. By default
+    | there are no pull requests: each small increment is checked before the push, reviewed after
+    | it, and deployed once CI passes on the trunk. `php artisan shipkit:doctor --fix` makes it
+    | GitHub's default branch.
+    |
+    | require_approval: opt into pre-merge human approval (for compliance or onboarding juniors).
+    | When true, `shipkit:doctor --fix` requires pull request approvals and passing CI checks on the
+    | trunk, and `shipkit:ship` pushes a topic branch and opens or updates a pull request.
+    | approvals: required approving review count when `require_approval` is true.
+    | approval_bypass_actors: optional GitHub ruleset bypass_actors entries (e.g. maintainers who
+    | may still push directly to the trunk while others go through pull request approval).
     |
     */
 
     'workflow' => [
         'trunk' => env('SHIPKIT_TRUNK', 'main'),
+        'require_approval' => (bool) env('SHIPKIT_REQUIRE_APPROVAL', false),
+        'approvals' => (int) env('SHIPKIT_APPROVALS', 1),
+        'approval_bypass_actors' => [],
     ],
 
     /*

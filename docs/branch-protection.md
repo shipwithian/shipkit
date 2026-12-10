@@ -1,10 +1,12 @@
-# Branch protection
+# Branch protection and team workflows
 
-ShipKit works on one branch, the trunk (`main`), with no pull requests. Every change is pushed with `php artisan shipkit:ship`, which pushes only when `composer ci:check` passes. CI then runs on the trunk, and its `deploy` job deploys only when every check passed. The review runs after the push and files findings as `review` issues; it never blocks.
+By default, ShipKit works on one branch, the trunk (`main`), with no pull requests. Every change is pushed with `php artisan shipkit:ship`, which pushes only when `composer ci:check` and `shipkit:checks` pass. CI then runs on the trunk, and its `deploy` job deploys only when every check passes. The review runs after the push and files findings as `review` issues assigned to the commit author; it never blocks.
 
-So the trunk needs little protection: its history must never be rewritten, and it must never be deleted. Only a repository admin can apply the ruleset. `php artisan shipkit:doctor --fix` creates it, in ShipKit and in every project created from it; this file explains it and gives the manual command.
+For larger teams, compliance requirements, or open-source repositories accepting outside contributions, ShipKit also supports team-funded CI reviews, unreviewed-push auditing, external pull requests, and an opt-in pre-merge human approval mode.
 
-## The ruleset
+## Default trunk ruleset
+
+With `shipkit.workflow.require_approval` set to `false` (the default), the trunk needs little protection: its history must never be rewritten, and it must never be deleted. Only a repository admin can apply the ruleset. `php artisan shipkit:doctor --fix` creates it in ShipKit and in every project created from it.
 
 | Setting               | Value             | Why                                                                                                                       |
 | --------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -30,9 +32,36 @@ gh api repos/shipwithian/shipkit/rulesets --method POST --input - <<'EOF'
 EOF
 ```
 
+## Team-funded CI reviews
+
+By default (`SHIPKIT_SHIP_REVIEW=now`), `shipkit:ship` runs `shipkit:review` locally using each developer's `claude` or `codex` account. Teams that prefer centralized billing can switch to CI-hosted reviews:
+
+1. Set `SHIPKIT_SHIP_REVIEW=ci` (in `.env` or as a repository variable `gh variable set SHIPKIT_SHIP_REVIEW --body ci`).
+2. Add the team API key secret for the configured runner (`gh secret set ANTHROPIC_API_KEY` for `claude`, or `gh secret set OPENAI_API_KEY` for `codex`).
+3. `.github/workflows/review.yml` runs `php artisan shipkit:review` on pushes to the trunk, sets the `shipkit/review` status, and assigns any filed `review` issue to the commit author.
+
+## Auditing unreviewed pushes
+
+If a teammate runs a plain `git push` instead of `php artisan shipkit:ship` (or forgets a `--review=later` backfill), `.github/workflows/review-audit.yml` runs `php artisan shipkit:review-audit` on `github.event.before` (on each push) and on the configured trunk hourly, flagging any commit past the 45-minute grace window that lacks a `shipkit/review` commit status without blocking deploys. `php artisan shipkit:doctor` also prints a non-blocking warning if `origin/<trunk>` is unreviewed past the grace window.
+
+## Opt-in pre-merge human approval
+
+Teams that require human approval before code lands (for compliance or while onboarding junior developers) can opt in without losing ShipKit's checks:
+
+1. Set `SHIPKIT_REQUIRE_APPROVAL=true` (and optionally `SHIPKIT_APPROVALS=1` and `shipkit.workflow.approval_bypass_actors` in `config/shipkit.php` so trusted maintainers can bypass while others go through approval).
+2. Run `php artisan shipkit:doctor --fix` to update the trunk ruleset with `pull_request` approval and `required_status_checks` (`ci`, `flags-on`, `concurrency (mysql)`, `concurrency (pgsql)`).
+3. Developers commit on a short-lived local branch and run `php artisan shipkit:ship` (or `--pr`), which rebases onto the trunk, runs `composer ci:check` and `shipkit:checks`, pushes the branch, opens or updates a pull request, and runs `php artisan shipkit:review --pr=<number> --publish`.
+
+## Outside contributors
+
+Contributors without push access to the trunk open pull requests from a fork:
+
+- `.github/workflows/tests.yml` runs `composer ci:check`, `flags-on`, `concurrency`, and `shipkit:checks` on `pull_request` events so external PRs cannot weaken protected tests.
+- Repository API key secrets are never exposed to fork workflows automatically. Maintainers review external PRs locally with `php artisan shipkit:review --pr=<number> --publish`, which fetches the PR commits, posts actionable findings as a PR comment, and sets the `shipkit/review` commit status on the PR head commit.
+
 ## Check that it works
 
 1. Commit a one-line change on `main` and run `php artisan shipkit:ship`. It pushes, and the `tests` workflow runs on `main`.
-2. `shipkit:ship` reviews the push and sets the `shipkit/review` status on the commit. A finding opens an issue labelled `review`.
-3. With the deploy hook set, the `deploy` job runs only after `ci` and both `concurrency` jobs pass.
+2. `shipkit:ship` reviews the push and sets the `shipkit/review` status on the commit. A finding opens an issue labelled `review` assigned to the commit author.
+3. With the deploy hook set, the `deploy` job runs only after `ci`, `flags-on`, and both `concurrency` jobs pass.
 4. Try `git push --force origin main`. GitHub rejects it.

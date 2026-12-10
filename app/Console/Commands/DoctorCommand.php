@@ -51,6 +51,20 @@ class DoctorCommand extends Command
     private const array TRUNK_RULES = ['deletion', 'non_fast_forward'];
 
     /**
+     * Additional rule types enforced when `shipkit.workflow.require_approval` is enabled.
+     *
+     * @var list<string>
+     */
+    private const array APPROVAL_RULES = ['pull_request', 'required_status_checks'];
+
+    /**
+     * Required status check contexts when `shipkit.workflow.require_approval` is enabled.
+     *
+     * @var list<string>
+     */
+    private const array REQUIRED_STATUS_CHECKS = ['ci', 'flags-on', 'concurrency (mysql)', 'concurrency (pgsql)'];
+
+    /**
      * What is wrong, each with the change that would fix it when the command can make it.
      *
      * @var list<array{message: string, fix: ?string, run: ?Closure(): ?string, onGitHub: bool}>
@@ -304,9 +318,14 @@ class DoctorCommand extends Command
         }
 
         if ($trunkBranch->successful() && $trunkRules->successful() && ! $this->protectsTheTrunk($trunkRules->output())) {
+            $approval = $this->requiresApproval();
             $this->problem(
-                "Nothing stops deleting or force-pushing the trunk `{$trunk}` on GitHub. A ruleset should block both, so the history CI tested, deployed, and reviewed is never rewritten.",
-                "Create a `{$trunk} (trunk)` ruleset that blocks deleting and force-pushing `{$trunk}`",
+                $approval
+                    ? "The trunk `{$trunk}` on GitHub does not enforce all required approval rules (no deletion, no force pushes, pull request approval, and CI status checks)."
+                    : "Nothing stops deleting or force-pushing the trunk `{$trunk}` on GitHub. A ruleset should block both, so the history CI tested, deployed, and reviewed is never rewritten.",
+                $approval
+                    ? "Create or update a `{$trunk} (trunk)` ruleset that blocks deleting/force-pushing and requires pull request approval and CI checks on `{$trunk}`"
+                    : "Create a `{$trunk} (trunk)` ruleset that blocks deleting and force-pushing `{$trunk}`",
                 fn (): ?string => $this->protectTheTrunk($repository, $trunk),
             );
         }
@@ -473,12 +492,15 @@ class DoctorCommand extends Command
     }
 
     /**
-     * Whether the comma-separated rule types GitHub enforces on the trunk include every one in
-     * TRUNK_RULES.
+     * Whether the comma-separated rule types GitHub enforces on the trunk include every required rule.
      */
     private function protectsTheTrunk(string $ruleTypes): bool
     {
-        return array_diff(self::TRUNK_RULES, explode(',', trim($ruleTypes))) === [];
+        $required = $this->requiresApproval()
+            ? [...self::TRUNK_RULES, ...self::APPROVAL_RULES]
+            : self::TRUNK_RULES;
+
+        return array_diff($required, explode(',', trim($ruleTypes))) === [];
     }
 
     /**
@@ -501,19 +523,52 @@ class DoctorCommand extends Command
     }
 
     /**
-     * The ruleset the `branches` rule asks for: the trunk can be neither deleted nor force-pushed,
-     * by anyone. It requires no pull request, because every change is pushed with `shipkit:ship`.
+     * The ruleset the `branches` rule asks for: the trunk can be neither deleted nor force-pushed.
+     * By default it requires no pull request; when `shipkit.workflow.require_approval` is true, it
+     * also requires pull request approval and passing CI checks, with optional bypass actors.
      */
     private function trunkRuleset(string $trunk): string
     {
+        $rules = array_map(fn (string $type): array => ['type' => $type], self::TRUNK_RULES);
+        $bypassActors = [];
+
+        if ($this->requiresApproval()) {
+            $rules[] = [
+                'type' => 'pull_request',
+                'parameters' => [
+                    'required_approving_review_count' => max(1, (int) config('shipkit.workflow.approvals', 1)),
+                    'dismiss_stale_reviews_on_push' => true,
+                    'require_code_owner_review' => false,
+                    'require_last_push_approval' => false,
+                    'required_review_thread_resolution' => false,
+                ],
+            ];
+            $rules[] = [
+                'type' => 'required_status_checks',
+                'parameters' => [
+                    'strict_required_status_checks_policy' => false,
+                    'required_status_checks' => array_map(
+                        fn (string $context): array => ['context' => $context],
+                        self::REQUIRED_STATUS_CHECKS,
+                    ),
+                ],
+            ];
+            $bypassActors = array_values((array) config('shipkit.workflow.approval_bypass_actors', []));
+        }
+
         return (string) json_encode([
             'name' => "{$trunk} (trunk)",
             'target' => 'branch',
             'enforcement' => 'active',
             'conditions' => ['ref_name' => ['include' => ["refs/heads/{$trunk}"], 'exclude' => []]],
-            'bypass_actors' => [],
-            'rules' => array_map(fn (string $type): array => ['type' => $type], self::TRUNK_RULES),
+            'bypass_actors' => $bypassActors,
+            'rules' => $rules,
         ], JSON_UNESCAPED_SLASHES);
+    }
+
+    private function requiresApproval(): bool
+    {
+        return (bool) config('shipkit.workflow.require_approval', false);
     }
 
     /**

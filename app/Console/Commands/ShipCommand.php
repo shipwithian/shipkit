@@ -24,7 +24,8 @@ use Symfony\Component\Process\ExecutableFinder;
  * and its findings are fixed in the next increment. CI on the trunk then decides the deploy.
  */
 #[Signature('shipkit:ship
-    {--review= : now reviews locally right after the push, ci leaves it to GitHub Actions, later leaves it to shipkit:review; shipkit.ship.review by default}')]
+    {--review= : now reviews locally right after the push, ci leaves it to GitHub Actions, later leaves it to shipkit:review; shipkit.ship.review by default}
+    {--pr : Push the current topic branch and open or update a pull request instead of pushing to the trunk (enabled automatically when shipkit.workflow.require_approval is true)}')]
 #[Description('Rebase onto the trunk, run every check, push, and review what was pushed')]
 class ShipCommand extends Command
 {
@@ -54,6 +55,7 @@ class ShipCommand extends Command
     {
         $trunk = (string) config('shipkit.workflow.trunk', 'main');
         $review = $this->stringOption('review') ?? (string) config('shipkit.ship.review', 'now');
+        $usePullRequest = (bool) $this->option('pr') || (bool) config('shipkit.workflow.require_approval', false);
 
         try {
             if (! in_array($review, ['now', 'ci', 'later'], true)) {
@@ -62,9 +64,16 @@ class ShipCommand extends Command
 
             $branch = $this->ensureReady();
 
+            if ($usePullRequest && $branch === $trunk) {
+                throw new RuntimeException("Pull request mode requires a topic branch, not `{$trunk}`. Cut a short-lived branch (`git checkout -b <name>`) and run shipkit:ship again.");
+            }
+
             if ($review !== 'later') {
                 $this->ensureTheReviewCanRun($executables, $runners, $review);
+            } elseif ($usePullRequest) {
+                $this->ensureGitHubReady($executables);
             }
+
             $this->rebase($trunk);
 
             $count = (int) trim($this->git('rev-list --count '.escapeshellarg("origin/{$trunk}..HEAD"), 'counting the commits'));
@@ -79,6 +88,10 @@ class ShipCommand extends Command
             $this->warnAboutAge($trunk);
             $this->warnAboutDestructiveMigrations($trunk);
             $this->check($trunk);
+
+            if ($usePullRequest) {
+                return $this->shipPullRequest($trunk, $branch, $count, $review);
+            }
 
             $base = trim($this->git('rev-parse '.escapeshellarg("origin/{$trunk}"), "reading origin/{$trunk}"));
 
@@ -125,6 +138,82 @@ class ShipCommand extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Push a short-lived topic branch, open or reuse its GitHub pull request, and run or point to
+     * its PR review.
+     */
+    private function shipPullRequest(string $trunk, string $branch, int $count, string $review): int
+    {
+        $repository = $this->gitHubRepository() ?? throw new RuntimeException('The origin remote is not on GitHub, so a pull request cannot be opened.');
+
+        $push = Process::run('git push --quiet --force-with-lease -u origin '.escapeshellarg($branch));
+
+        if ($push->failed()) {
+            throw new RuntimeException("The push of branch `{$branch}` failed: ".trim($push->errorOutput()));
+        }
+
+        [$prNumber, $prUrl, $created] = $this->openOrFindPullRequest($repository, $trunk, $branch);
+
+        $action = $created ? 'opened' : 'updated';
+        $this->components->info("Pushed {$count} ".($count === 1 ? 'commit' : 'commits')." to `{$branch}` and {$action} pull request #{$prNumber}: {$prUrl}");
+
+        if ($review !== 'now') {
+            $this->components->info("Review the pull request when ready: php artisan shipkit:review --pr={$prNumber} --publish");
+
+            return self::SUCCESS;
+        }
+
+        if ($this->call('shipkit:review', ['--pr' => (string) $prNumber, '--publish' => true]) !== self::SUCCESS) {
+            $this->components->warn("The pull request stands, but the review did not finish. Run it again: php artisan shipkit:review --pr={$prNumber} --publish");
+        }
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * @return array{0: int, 1: string, 2: bool} [number, url, created]
+     */
+    private function openOrFindPullRequest(string $repository, string $trunk, string $branch): array
+    {
+        $existing = Process::run('gh pr view '.escapeshellarg($branch).' --repo '.escapeshellarg($repository).' --json number,url');
+
+        if ($existing->successful()) {
+            $decoded = json_decode($existing->output(), true);
+
+            if (is_array($decoded) && is_int($decoded['number'] ?? null) && is_string($decoded['url'] ?? null) && $decoded['url'] !== '') {
+                return [$decoded['number'], $decoded['url'], false];
+            }
+        }
+
+        $created = Process::run('gh pr create --repo '.escapeshellarg($repository).' --base '.escapeshellarg($trunk).' --head '.escapeshellarg($branch).' --fill');
+
+        if ($created->failed()) {
+            throw new RuntimeException("Could not open a pull request for `{$branch}`: ".trim($created->errorOutput()));
+        }
+
+        $url = trim($created->output());
+
+        if (preg_match('/\/pull\/(\d+)\b/', $url, $match) === 1) {
+            return [(int) $match[1], $url, true];
+        }
+
+        throw new RuntimeException("GitHub created a pull request for `{$branch}`, but its number could not be read from: {$url}");
+    }
+
+    private function ensureGitHubReady(ExecutableFinder $executables): void
+    {
+        $missing = match (true) {
+            $executables->find('gh') === null => 'gh is not installed (https://cli.github.com).',
+            $this->gitHubRepository() === null => 'The origin remote is not on GitHub, so a pull request cannot be opened.',
+            Process::run('gh auth status')->failed() => 'gh is not signed in: run `gh auth login`.',
+            default => null,
+        };
+
+        if ($missing !== null) {
+            throw new RuntimeException("{$missing} Opening a pull request needs it, so nothing was checked or pushed.");
+        }
     }
 
     /**
