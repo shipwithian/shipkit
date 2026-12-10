@@ -2,7 +2,6 @@
 
 namespace App\Support\Review;
 
-use App\Console\Commands\ReviewCommand;
 use Illuminate\Support\Facades\Process;
 use RuntimeException;
 
@@ -12,6 +11,14 @@ use RuntimeException;
  */
 class ClaudeReviewRunner implements ReviewRunner
 {
+    /**
+     * What the reviewer session may do: read files and spawn the two reviewers. The command gathers
+     * the diff, the commits, and the spec itself and hands them over as files, so neither the
+     * session nor its reviewers needs a shell, which sub-agents of a headless session are not
+     * reliably allowed.
+     */
+    public const string ALLOWED_TOOLS = 'Read Glob Grep Agent Skill';
+
     public function name(): string
     {
         return 'claude';
@@ -56,7 +63,7 @@ class ClaudeReviewRunner implements ReviewRunner
             '--output-format json',
             '--json-schema '.escapeshellarg(ReviewContract::schemaJson()),
             '--permission-mode dontAsk',
-            '--allowedTools '.escapeshellarg(ReviewCommand::ALLOWED_TOOLS),
+            '--allowedTools '.escapeshellarg(self::ALLOWED_TOOLS),
             '--model '.escapeshellarg((string) config('shipkit.review.model', 'sonnet')),
             '--effort '.escapeshellarg((string) config('shipkit.review.effort', 'low')),
             '--no-session-persistence',

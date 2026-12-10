@@ -2,7 +2,6 @@
 
 namespace App\Support\Review;
 
-use App\Console\Commands\ReviewCommand;
 use App\Support\Agents\AgentDefinitions;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Process\Pool;
@@ -15,6 +14,11 @@ use RuntimeException;
  */
 class CodexReviewRunner implements ReviewRunner
 {
+    /**
+     * @param  string  $agentsDirectory  where the reviewers' briefs live, ShipKit's `.ai/agents`
+     */
+    public function __construct(private readonly string $agentsDirectory = AgentDefinitions::SOURCE_DIRECTORY) {}
+
     public function name(): string
     {
         return 'codex';
@@ -41,17 +45,20 @@ class CodexReviewRunner implements ReviewRunner
      */
     public function review(string $base, string $end, ?string $issue, array $material, int $timeout): array
     {
-        $directory = storage_path(ReviewCommand::MATERIAL_DIRECTORY);
+        $standardsBrief = $this->agentBrief('shipkit-standards-reviewer.md');
+        $specBrief = $this->agentBrief('shipkit-spec-reviewer.md');
+
+        $directory = storage_path(ReviewContract::MATERIAL_DIRECTORY);
         $schemaPath = "{$directory}/output-schema.json";
         file_put_contents($schemaPath, ReviewContract::schemaJson());
 
         $axes = [
             'standards' => [
-                'prompt' => $this->standardsPrompt($base, $end, $material),
+                'prompt' => $this->standardsPrompt($standardsBrief, $base, $end, $material),
                 'output' => "{$directory}/standards-output.json",
             ],
             'spec' => [
-                'prompt' => $this->specPrompt($base, $end, $issue, $material),
+                'prompt' => $this->specPrompt($specBrief, $base, $end, $issue, $material),
                 'output' => "{$directory}/spec-output.json",
             ],
         ];
@@ -114,52 +121,55 @@ class CodexReviewRunner implements ReviewRunner
     /**
      * @param  array<string, string>  $material
      */
-    private function standardsPrompt(string $base, string $end, array $material): string
+    private function standardsPrompt(string $brief, string $base, string $end, array $material): string
     {
-        return implode("\n\n", array_filter([
-            $this->agentBrief('shipkit-standards-reviewer.md'),
+        return implode("\n\n", [
+            $brief,
             implode(' ', [
                 "Review the commits {$base}..{$end} on the Standards axis.",
                 "The material is already gathered, so read these files instead of running git or gh commands: diff in {$material['diff.patch']}, commits in {$material['commits.txt']}, changed files in {$material['changed-files.txt']}.",
                 'Consult .ai/guidelines/shipkit/architecture.md, .ai/skills/review-diff/CHECKLIST.md, the smell baseline in .ai/skills/review-diff/SKILL.md, .ai/rules/index.md (and every rule file matching the changed files), and .ai/rules/enforcement.md (skipping anything composer ci:check already enforces).',
                 ...ReviewContract::sharedRules('your Standards axis report'),
             ]),
-        ]));
+        ]);
     }
 
     /**
      * @param  array<string, string>  $material
      */
-    private function specPrompt(string $base, string $end, ?string $issue, array $material): string
+    private function specPrompt(string $brief, string $base, string $end, ?string $issue, array $material): string
     {
         $target = $issue === null
             ? "There is no GitHub spec issue; review the commits {$base}..{$end} on the Spec axis against the commit messages in {$material['commits.txt']} to check whether the diff faithfully implements what the commits claim, with no missing pieces or unintended scope creep."
             : "Review the commits {$base}..{$end} on the Spec axis against GitHub issue #{$issue}, saved in {$material['spec.md']}.";
 
-        return implode("\n\n", array_filter([
-            $this->agentBrief('shipkit-spec-reviewer.md'),
+        return implode("\n\n", [
+            $brief,
             implode(' ', [
                 $target,
                 "The material is already gathered, so read these files instead of running git or gh commands: diff in {$material['diff.patch']}, commits in {$material['commits.txt']}, changed files in {$material['changed-files.txt']}".($issue === null ? '.' : ", and the spec in {$material['spec.md']}."),
                 ...ReviewContract::sharedRules('your Spec axis report'),
             ]),
-        ]));
+        ]);
     }
 
     /**
-     * Read an agent brief from `.ai/agents/`, stripping YAML frontmatter.
+     * Read an agent brief from `.ai/agents/`, stripping YAML frontmatter. A reviewer without its
+     * brief would review without its checklist, so a missing or empty brief stops the review.
+     *
+     * @throws RuntimeException when the brief is missing or empty
      */
     private function agentBrief(string $file): string
     {
-        $path = AgentDefinitions::SOURCE_DIRECTORY."/{$file}";
+        $path = "{$this->agentsDirectory}/{$file}";
+        $contents = is_file($path) ? (string) file_get_contents($path) : '';
+        $brief = trim((string) preg_replace('/\A---\R.*?\R---\R?/s', '', $contents, 1));
 
-        if (! is_file($path)) {
-            return '';
+        if ($brief === '') {
+            throw new RuntimeException("The Codex reviewers need their brief, but .ai/agents/{$file} is missing or empty. Restore it from ShipKit, then run the review again.");
         }
 
-        $contents = (string) file_get_contents($path);
-
-        return trim((string) preg_replace('/\A---\R.*?\R---\R?/s', '', $contents, 1));
+        return $brief;
     }
 
     /**

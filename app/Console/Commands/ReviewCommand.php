@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Console\Commands\Concerns\ReadsGitHubRepository;
 use App\Console\Commands\Concerns\ReadsStringOptions;
 use App\Console\Commands\Concerns\RunsGit;
+use App\Support\Review\ReviewContract;
 use App\Support\Review\ReviewRunners;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -37,25 +38,6 @@ class ReviewCommand extends Command
      * The label of the issues the findings are filed in; `shipkit:doctor --fix` creates it.
      */
     public const string ISSUE_LABEL = 'review';
-
-    /**
-     * How much a finding matters. `fix-first` is a weakened or removed check, test, or guidance,
-     * or a broken invariant: the next increment fixes or reverts it before anything else.
-     */
-    public const array SEVERITIES = ['fix-first', 'fix-next', 'note'];
-
-    /**
-     * What the reviewer session may do: read files and spawn the two reviewers. The command gathers
-     * the diff, the commits, and the spec itself and hands them over as files, so neither the
-     * session nor its reviewers needs a shell, which sub-agents of a headless session are not
-     * reliably allowed.
-     */
-    public const string ALLOWED_TOOLS = 'Read Glob Grep Agent Skill';
-
-    /**
-     * Where the material for one review is written, inside the project's gitignored cache.
-     */
-    public const string MATERIAL_DIRECTORY = 'framework/cache/shipkit-review';
 
     public function handle(ExecutableFinder $executables, ReviewRunners $runners): int
     {
@@ -191,7 +173,7 @@ class ReviewCommand extends Command
             $files['spec.md'] = Process::run('gh issue view '.escapeshellarg($issue).' --comments')->output() ?: "Issue #{$issue} could not be read.\n";
         }
 
-        $directory = storage_path(self::MATERIAL_DIRECTORY);
+        $directory = storage_path(ReviewContract::MATERIAL_DIRECTORY);
         $this->clearMaterial();
         mkdir($directory, 0755, true);
 
@@ -207,7 +189,7 @@ class ReviewCommand extends Command
 
     private function clearMaterial(): void
     {
-        $directory = storage_path(self::MATERIAL_DIRECTORY);
+        $directory = storage_path(ReviewContract::MATERIAL_DIRECTORY);
 
         foreach (glob("{$directory}/*") ?: [] as $file) {
             @unlink($file);

@@ -10,7 +10,7 @@ use Symfony\Component\Process\ExecutableFinder;
 uses(TestCase::class);
 
 /**
- * Pretend `gh` and `claude` are installed or not.
+ * Pretend `gh`, `claude`, and `codex` are installed or not.
  */
 function ghInstalled(bool $installed, bool $claude = true, bool $codex = true): void
 {

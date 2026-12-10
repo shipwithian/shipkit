@@ -2,14 +2,23 @@
 
 namespace App\Support\Review;
 
-use App\Console\Commands\ReviewCommand;
-
 /**
  * Shared contract for every review runner: the strict output schema, findings normalization, and
  * common review instructions so Claude and Codex produce the same shape and follow the same rules.
  */
 class ReviewContract
 {
+    /**
+     * How much a finding matters. `fix-first` is a weakened or removed check, test, or guidance,
+     * or a broken invariant: the next increment fixes or reverts it before anything else.
+     */
+    public const array SEVERITIES = ['fix-first', 'fix-next', 'note'];
+
+    /**
+     * Where the material for one review is written, inside the project's gitignored cache.
+     */
+    public const string MATERIAL_DIRECTORY = 'framework/cache/shipkit-review';
+
     /**
      * Strict JSON Schema for a review result (`additionalProperties: false` on every object).
      *
@@ -27,7 +36,7 @@ class ReviewContract
                         'type' => 'object',
                         'additionalProperties' => false,
                         'properties' => [
-                            'severity' => ['type' => 'string', 'enum' => ReviewCommand::SEVERITIES],
+                            'severity' => ['type' => 'string', 'enum' => self::SEVERITIES],
                             'summary' => ['type' => 'string'],
                         ],
                         'required' => ['severity', 'summary'],
@@ -58,7 +67,7 @@ class ReviewContract
         $findings = [];
 
         foreach ($decoded['findings'] as $finding) {
-            if (is_array($finding) && in_array($finding['severity'] ?? null, ReviewCommand::SEVERITIES, true) && is_string($finding['summary'] ?? null)) {
+            if (is_array($finding) && in_array($finding['severity'] ?? null, self::SEVERITIES, true) && is_string($finding['summary'] ?? null)) {
                 $findings[] = ['severity' => (string) $finding['severity'], 'summary' => $finding['summary']];
             }
         }

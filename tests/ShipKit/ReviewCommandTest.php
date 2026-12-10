@@ -1,8 +1,10 @@
 <?php
 
+use App\Support\Review\CodexReviewRunner;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Process\FakeProcessResult;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Symfony\Component\Process\ExecutableFinder;
 
@@ -352,6 +354,37 @@ it('runs the Spec codex exec call against commit messages when no spec issue is 
     Process::assertRanTimes(fn ($process) => str_starts_with($process->command, 'codex exec '), 2);
     Process::assertRan(fn ($process) => str_contains($process->command, 'spec-output.json')
         && str_contains((string) $process->input, 'storage/framework/cache/shipkit-review/commits.txt'));
+});
+
+it('has the Claude Spec reviewer compare against the commit messages when no spec issue is referenced', function () {
+    fakeReview(overrides: [
+        'git log --format=%B '.REVIEW_BASE.'..'.REVIEW_END => Process::result("Tidy order formatting\n"),
+    ]);
+
+    $this->artisan('shipkit:review')->assertSuccessful();
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p ')
+        && str_contains($process->command, 'There is no spec issue')
+        && str_contains($process->command, 'commit messages in storage/framework/cache/shipkit-review/commits.txt')
+        && ! str_contains($process->command, 'spec.md'));
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue view'));
+});
+
+it('stops the codex review, running nothing, when a reviewer brief is missing', function () {
+    $agents = storage_path('framework/testing/review-agents');
+    File::ensureDirectoryExists($agents);
+    File::put("{$agents}/shipkit-spec-reviewer.md", "---\nname: shipkit-spec-reviewer\n---\nThe spec brief.\n");
+    File::delete("{$agents}/shipkit-standards-reviewer.md");
+    Process::fake();
+
+    try {
+        expect(fn () => (new CodexReviewRunner($agents))->review(REVIEW_BASE, REVIEW_END, null, [], 60))
+            ->toThrow(RuntimeException::class, '.ai/agents/shipkit-standards-reviewer.md is missing or empty');
+    } finally {
+        File::deleteDirectory($agents);
+    }
+
+    Process::assertNothingRan();
 });
 
 it('passes codex model and reasoning effort overrides only when configured', function () {
