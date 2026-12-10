@@ -39,6 +39,11 @@ class CodexReviewRunner implements ReviewRunner
         return 'https://developers.openai.com/codex';
     }
 
+    public function apiKeySecret(): string
+    {
+        return 'OPENAI_API_KEY';
+    }
+
     /**
      * @param  array<string, string>  $material
      * @return array{findings: list<array{severity: string, summary: string}>, report: string}

@@ -487,3 +487,31 @@ it('fails with guidance when an unsupported review runner like antigravity is co
         ->expectsOutputToContain('not supported yet')
         ->assertFailed();
 });
+
+it('checks the team API key secret instead of a local runner binary when reviews run in CI', function (string $runner, string $secret, bool $hasSecret) {
+    config([
+        'shipkit.ship.review' => 'ci',
+        'shipkit.review.runner' => $runner,
+    ]);
+    ghInstalled(true, claude: false, codex: false);
+    fakeGitHub([
+        "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result(
+            "LARAVEL_CLOUD_DEPLOY_HOOK\n".($hasSecret ? "{$secret}\n" : ''),
+        ),
+    ]);
+
+    $command = $this->artisan('shipkit:doctor');
+
+    if ($hasSecret) {
+        $command->assertSuccessful()->run();
+    } else {
+        $command->expectsOutputToContain("has no {$secret} secret")
+            ->assertFailed()
+            ->run();
+    }
+})->with([
+    'claude with secret' => ['claude', 'ANTHROPIC_API_KEY', true],
+    'claude missing secret' => ['claude', 'ANTHROPIC_API_KEY', false],
+    'codex with secret' => ['codex', 'OPENAI_API_KEY', true],
+    'codex missing secret' => ['codex', 'OPENAI_API_KEY', false],
+]);

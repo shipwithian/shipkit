@@ -72,7 +72,7 @@ class DoctorCommand extends Command
     {
         $this->checkAgents($agents);
         $this->checkReviewRunner($executables, $runners);
-        $this->checkGitHub($executables);
+        $this->checkGitHub($executables, $runners);
         $this->warnAboutStaleFlags($flags);
 
         foreach ($this->passed as $line) {
@@ -247,7 +247,7 @@ class DoctorCommand extends Command
         );
     }
 
-    private function checkGitHub(ExecutableFinder $executables): void
+    private function checkGitHub(ExecutableFinder $executables, ReviewRunners $runners): void
     {
         $trunk = $this->trunk();
         $repository = $this->repository = $this->gitHubRepository();
@@ -327,12 +327,12 @@ class DoctorCommand extends Command
         }
 
         $this->warnAboutStaleReviewIssues($repository);
-        $this->warnAboutDeployHook($repository);
+        $this->checkRepositorySecrets($repository, $runners);
     }
 
     /**
      * `shipkit:ship` reviews every push with the configured review runner (`shipkit.review.runner`),
-     * so its binary must be on the PATH.
+     * so its binary must be on the PATH when reviews run locally (`shipkit.ship.review` is `now`).
      */
     private function checkReviewRunner(ExecutableFinder $executables, ReviewRunners $runners): void
     {
@@ -344,25 +344,48 @@ class DoctorCommand extends Command
             return;
         }
 
+        if ((string) config('shipkit.ship.review', 'now') === 'ci') {
+            return;
+        }
+
         if ($executables->find($runner->binary()) === null) {
             $this->problem("{$runner->binary()} is not installed, so `shipkit:ship` cannot review what it pushes. Install {$runner->label()} from {$runner->installSite()}.");
         }
     }
 
     /**
-     * Warn when the repository has no deploy hook secret: CI then tests every push but deploys
-     * nothing. A warning, never a failure, since a project may deploy another way; a secret list
-     * gh cannot read is ignored.
+     * Check repository secrets: warn when no deploy hook secret is configured, and fail when CI
+     * reviews (`shipkit.ship.review = ci`) lack the configured runner's API key secret.
      */
-    private function warnAboutDeployHook(string $repository): void
+    private function checkRepositorySecrets(string $repository, ReviewRunners $runners): void
     {
         $secrets = Process::run('gh secret list --repo '.escapeshellarg($repository).' --json name --jq '.escapeshellarg('.[].name'));
 
-        if ($secrets->failed() || in_array(self::DEPLOY_HOOK_SECRET, explode("\n", trim($secrets->output())), true)) {
+        if ($secrets->failed()) {
             return;
         }
 
-        $this->components->warn('The repository has no '.self::DEPLOY_HOOK_SECRET.' secret, so CI deploys nothing. If the app deploys with Laravel Cloud, copy the environment\'s deploy hook URL into it: gh secret set '.self::DEPLOY_HOOK_SECRET.'. If it deploys another way, call that host from the deploy job in .github/workflows/tests.yml.');
+        $names = explode("\n", trim($secrets->output()));
+
+        if (! in_array(self::DEPLOY_HOOK_SECRET, $names, true)) {
+            $this->components->warn('The repository has no '.self::DEPLOY_HOOK_SECRET.' secret, so CI deploys nothing. If the app deploys with Laravel Cloud, copy the environment\'s deploy hook URL into it: gh secret set '.self::DEPLOY_HOOK_SECRET.'. If it deploys another way, call that host from the deploy job in .github/workflows/tests.yml.');
+        }
+
+        if ((string) config('shipkit.ship.review', 'now') !== 'ci') {
+            return;
+        }
+
+        try {
+            $runner = $runners->configured();
+        } catch (RuntimeException) {
+            return;
+        }
+
+        $secret = $runner->apiKeySecret();
+
+        if (! in_array($secret, $names, true)) {
+            $this->problem("shipkit.ship.review is set to `ci`, but {$repository} has no {$secret} secret for {$runner->label()} reviews. Add it with: gh secret set {$secret}");
+        }
     }
 
     /**

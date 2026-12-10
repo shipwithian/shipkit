@@ -18,6 +18,11 @@ interface ReviewRunner
     public function installSite(): string;
 
     /**
+     * The repository secret name that funds this runner in GitHub Actions (when `shipkit.ship.review` is `ci`).
+     */
+    public function apiKeySecret(): string;
+
+    /**
      * Run the review on the gathered material and return the normalized findings and markdown report.
      *
      * @param  array<string, string>  $material

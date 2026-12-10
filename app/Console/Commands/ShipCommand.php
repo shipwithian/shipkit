@@ -24,7 +24,7 @@ use Symfony\Component\Process\ExecutableFinder;
  * and its findings are fixed in the next increment. CI on the trunk then decides the deploy.
  */
 #[Signature('shipkit:ship
-    {--review= : now reviews right after the push, later leaves it to shipkit:review; shipkit.ship.review by default}')]
+    {--review= : now reviews locally right after the push, ci leaves it to GitHub Actions, later leaves it to shipkit:review; shipkit.ship.review by default}')]
 #[Description('Rebase onto the trunk, run every check, push, and review what was pushed')]
 class ShipCommand extends Command
 {
@@ -56,8 +56,8 @@ class ShipCommand extends Command
         $review = $this->stringOption('review') ?? (string) config('shipkit.ship.review', 'now');
 
         try {
-            if (! in_array($review, ['now', 'later'], true)) {
-                throw new RuntimeException("--review takes now or later; got \"{$review}\".");
+            if (! in_array($review, ['now', 'ci', 'later'], true)) {
+                throw new RuntimeException("--review takes now, ci, or later; got \"{$review}\".");
             }
 
             $branch = $this->ensureReady();
@@ -106,6 +106,12 @@ class ShipCommand extends Command
 
         if ($branch !== $trunk) {
             $this->catchUpTrunk($trunk, $branch);
+        }
+
+        if ($review === 'ci') {
+            $this->components->info("GitHub Actions will review {$base}..{$end} and publish the findings.");
+
+            return self::SUCCESS;
         }
 
         if ($review === 'later') {

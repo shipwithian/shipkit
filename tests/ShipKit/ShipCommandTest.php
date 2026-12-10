@@ -52,6 +52,7 @@ function fakeShip(array $overrides = []): void
         'claude -p *' => Process::result((string) json_encode(['structured_output' => ['findings' => [], 'report' => 'Consistent with the rules.']])),
         'git remote get-url origin' => Process::result("git@github.com:acme/cafe.git\n"),
         'gh auth status' => Process::result(),
+        'gh api repos/acme/cafe/commits/'.SHIP_END.' --jq .author.login' => Process::result("alice\n"),
         'gh api repos/acme/cafe/statuses/*' => Process::result(),
         'git rebase --abort' => Process::result(),
         ...$overrides,
@@ -386,6 +387,19 @@ it('leaves the review for later when asked', function () {
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
 });
 
+it('skips local runner preflight and local review when reviews run in CI', function () {
+    config(['shipkit.ship.review' => 'ci']);
+    shipWithout('claude', 'codex');
+    fakeShip();
+
+    $this->artisan('shipkit:ship')
+        ->expectsOutputToContain('GitHub Actions will review '.SHIP_BASE.'..'.SHIP_END)
+        ->assertSuccessful();
+
+    Process::assertRan("git push --quiet origin 'HEAD:main'");
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p ') || str_starts_with($process->command, 'codex exec '));
+});
+
 it('keeps the push, and succeeds, when the review finds problems or does not finish', function (Closure $overrides) {
     fakeShip($overrides());
 
@@ -404,7 +418,7 @@ it('refuses a review option it does not know', function () {
     fakeShip();
 
     $this->artisan('shipkit:ship --review=never')
-        ->expectsOutputToContain('--review takes now or later')
+        ->expectsOutputToContain('--review takes now, ci, or later')
         ->assertFailed();
 });
 

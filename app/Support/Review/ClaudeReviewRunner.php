@@ -39,6 +39,11 @@ class ClaudeReviewRunner implements ReviewRunner
         return 'https://code.claude.com';
     }
 
+    public function apiKeySecret(): string
+    {
+        return 'ANTHROPIC_API_KEY';
+    }
+
     /**
      * @param  array<string, string>  $material
      * @return array{findings: list<array{severity: string, summary: string}>, report: string}
