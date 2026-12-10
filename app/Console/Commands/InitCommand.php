@@ -56,7 +56,7 @@ class InitCommand extends Command
             $this->validateInputs($name, $package, $url, $db);
 
             $this->updateComposer($composer, $package, $description);
-            $this->updateEnvironment($name, $url, $db, $slug);
+            $this->updateEnvironment($name, $package, $url, $db, $slug);
         } catch (RuntimeException $exception) {
             $this->components->error($exception->getMessage());
 
@@ -169,7 +169,7 @@ class InitCommand extends Command
         File::put(base_path('composer.json'), $encoded."\n");
     }
 
-    private function updateEnvironment(string $name, string $url, string $db, string $slug): void
+    private function updateEnvironment(string $name, string $package, string $url, string $db, string $slug): void
     {
         $envPath = base_path('.env');
         $examplePath = base_path('.env.example');
@@ -206,17 +206,25 @@ class InitCommand extends Command
                 $env = $this->commentEnvKey($env, $key);
             }
         } else {
-            $database = str_replace('-', '_', $slug);
-            $defaults = $db === 'pgsql'
-                ? ['DB_HOST' => '127.0.0.1', 'DB_PORT' => '5432', 'DB_DATABASE' => $database, 'DB_USERNAME' => 'postgres', 'DB_PASSWORD' => '']
-                : ['DB_HOST' => '127.0.0.1', 'DB_PORT' => '3306', 'DB_DATABASE' => $database, 'DB_USERNAME' => 'root', 'DB_PASSWORD' => ''];
-
-            foreach ($defaults as $key => $value) {
+            foreach ($this->databaseDefaults($db, $package, $slug) as $key => $value) {
                 $env = $this->setEnvKey($env, $key, $value, uncomment: true);
             }
         }
 
         File::put($envPath, $env);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function databaseDefaults(string $db, string $package, string $slug): array
+    {
+        $projectSegment = Str::slug(Str::after($package, '/'), '_');
+        $database = $projectSegment !== '' ? $projectSegment : str_replace('-', '_', $slug);
+
+        return $db === 'pgsql'
+            ? ['DB_HOST' => '127.0.0.1', 'DB_PORT' => '5432', 'DB_DATABASE' => $database, 'DB_USERNAME' => 'postgres', 'DB_PASSWORD' => '']
+            : ['DB_HOST' => '127.0.0.1', 'DB_PORT' => '3306', 'DB_DATABASE' => $database, 'DB_USERNAME' => 'root', 'DB_PASSWORD' => ''];
     }
 
     private function readEnvValue(string $key): ?string
@@ -229,7 +237,13 @@ class InitCommand extends Command
             $contents = (string) file_get_contents($path);
 
             if (preg_match('/^'.preg_quote($key, '/').'=(.*)$/m', $contents, $match) === 1) {
-                return trim($match[1], " \t\n\r\0\x0B\"'");
+                $raw = trim($match[1]);
+
+                if (strlen($raw) >= 2 && $raw[0] === '"' && str_ends_with($raw, '"')) {
+                    return str_replace(['\\$', '\\"', '\\\\'], ['$', '"', '\\'], substr($raw, 1, -1));
+                }
+
+                return trim($raw, "'");
             }
         }
 
@@ -238,8 +252,8 @@ class InitCommand extends Command
 
     private function formatEnvValue(string $value): string
     {
-        if (preg_match('/[\s#"\']/', $value) === 1) {
-            return '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $value).'"';
+        if (preg_match('/[\s#"\'\\\\$]/', $value) === 1) {
+            return '"'.str_replace(['\\', '"', '$'], ['\\\\', '\\"', '\\$'], $value).'"';
         }
 
         return $value;
@@ -251,7 +265,7 @@ class InitCommand extends Command
         $pattern = $uncomment ? '/^(?:#\s*)?'.$quoted.'=.*$/m' : '/^'.$quoted.'=.*$/m';
 
         if (preg_match($pattern, $contents) === 1) {
-            return (string) preg_replace($pattern, "{$key}={$value}", $contents, 1);
+            return (string) preg_replace_callback($pattern, fn (): string => "{$key}={$value}", $contents, 1);
         }
 
         return rtrim($contents, "\n")."\n{$key}={$value}\n";
