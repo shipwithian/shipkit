@@ -101,7 +101,8 @@ it('reviews the unpushed commits against their spec and prints the result withou
         && str_contains($process->command, REVIEW_BASE.'..'.REVIEW_END)
         && str_contains($process->command, '#41')
         && str_contains($process->command, '--permission-mode dontAsk')
-        && str_contains($process->command, '--json-schema'));
+        && str_contains($process->command, '--json-schema')
+        && str_contains($process->command, '"additionalProperties":false'));
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue create') || str_contains($process->command, '/statuses/'));
 });
 
@@ -309,6 +310,8 @@ it('runs Standards and Spec as two read-only codex exec calls when codex is conf
         ->toContain('1 fix-next, 1 note');
 
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'codex exec ')
+        && str_contains($process->command, '--ignore-user-config')
+        && str_contains($process->command, '--ignore-rules')
         && str_contains($process->command, '--sandbox read-only')
         && str_contains($process->command, '--ephemeral')
         && str_contains($process->command, '--output-schema ')
@@ -317,6 +320,7 @@ it('runs Standards and Spec as two read-only codex exec calls when codex is conf
         && str_contains((string) $process->input, 'storage/framework/cache/shipkit-review/diff.patch'));
 
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'codex exec ')
+        && str_contains($process->command, '--ignore-user-config')
         && str_contains($process->command, 'spec-output.json')
         && str_contains((string) $process->input, 'storage/framework/cache/shipkit-review/spec.md')
         && str_contains((string) $process->input, '#41'));
@@ -324,7 +328,7 @@ it('runs Standards and Spec as two read-only codex exec calls when codex is conf
     expect(is_dir(storage_path('framework/cache/shipkit-review')))->toBeFalse();
 });
 
-it('skips the Spec codex exec call when no spec issue is referenced', function () {
+it('runs the Spec codex exec call against commit messages when no spec issue is referenced', function () {
     config(['shipkit.review.runner' => 'codex']);
     programsInstalled(['codex']);
 
@@ -334,15 +338,20 @@ it('skips the Spec codex exec call when no spec issue is referenced', function (
             'findings' => [],
             'report' => 'No standards issues.',
         ])),
+        'codex exec *spec-output.json*' => Process::result((string) json_encode([
+            'findings' => [],
+            'report' => 'Matches commit messages.',
+        ])),
     ]);
 
     expect(Artisan::call('shipkit:review'))->toBe(0)
         ->and(Artisan::output())
         ->toContain('No standards issues.')
-        ->toContain('Spec axis skipped');
+        ->toContain('Matches commit messages.');
 
-    Process::assertRanTimes(fn ($process) => str_starts_with($process->command, 'codex exec '), 1);
-    Process::assertNotRan(fn ($process) => str_contains($process->command, 'spec-output.json'));
+    Process::assertRanTimes(fn ($process) => str_starts_with($process->command, 'codex exec '), 2);
+    Process::assertRan(fn ($process) => str_contains($process->command, 'spec-output.json')
+        && str_contains((string) $process->input, 'storage/framework/cache/shipkit-review/commits.txt'));
 });
 
 it('passes codex model and reasoning effort overrides only when configured', function () {
@@ -387,18 +396,30 @@ it('refuses unsupported review runners including antigravity with clear guidance
     'unknown' => ['mystery', 'Unsupported shipkit.review.runner'],
 ]);
 
-it('publishes nothing when a codex axis returns no result', function () {
+it('publishes nothing when a codex axis returns no result, and reports the ERROR line instead of the banner', function () {
     config(['shipkit.review.runner' => 'codex']);
     programsInstalled(['gh', 'codex']);
 
+    $codexStderr = implode("\n", [
+        'OpenAI Codex v0.160.1',
+        '--------',
+        'workdir: /tmp/shipkit',
+        'model: gpt-6.2-sol',
+        '--------',
+        '2026-12-10T11:46:57.705422Z ERROR rmcp::transport::worker: worker quit with fatal',
+        'ERROR: {"type":"error","status":400,"error":{"type":"invalid_request_error","message":"The \'gpt-6.2-sol\' model is not supported when using Codex with a ChatGPT account."}}',
+    ]);
+
     fakeReview(overrides: [
-        'codex exec *standards-output.json*' => Process::result('', 'codex: auth expired', 1),
+        'codex exec *standards-output.json*' => Process::result('', $codexStderr, 1),
         'codex exec *spec-output.json*' => Process::result((string) json_encode(['findings' => [], 'report' => 'OK.'])),
     ]);
 
-    $this->artisan('shipkit:review --publish')
-        ->expectsOutputToContain('The Standards reviewer gave no result')
-        ->assertFailed();
+    expect(Artisan::call('shipkit:review', ['--publish' => true]))->toBe(1)
+        ->and(Artisan::output())
+        ->toContain('The Standards reviewer gave no result')
+        ->toContain("The 'gpt-6.2-sol' model is not supported when using Codex with a ChatGPT account.")
+        ->not->toContain('OpenAI Codex v0.160.1');
 
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue create') || str_contains($process->command, '/statuses/'));
 });

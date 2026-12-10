@@ -74,9 +74,11 @@ return [
     |
     | The session `php artisan shipkit:review` starts to run review-diff on a range of commits.
     | runner: `claude` (default) or `codex`. `claude` spawns the two reviewers pinned by their
-    | agent definitions; `codex` runs the Standards and Spec axes as two read-only `codex exec`
-    | calls. `antigravity` is not supported yet (interactive print-mode sign-in, subprocess hang,
-    | and no output-schema flag).
+    | agent definitions; `codex` runs the Standards and Spec axes in parallel as two isolated,
+    | read-only `codex exec` calls (`--ignore-user-config` prevents personal `~/.codex/config.toml`
+    | defaults, MCP servers, and hooks from affecting reviews). `codex.model` and `codex.effort`
+    | override Codex's built-in defaults when set. `antigravity` is not supported yet (interactive
+    | print-mode sign-in, subprocess hang, and no output-schema flag).
     |
     */
 

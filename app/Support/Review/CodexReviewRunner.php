@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Process;
 use RuntimeException;
 
 /**
- * Runs ShipKit's two review axes (Standards and Spec) as two read-only `codex exec` calls with
- * JSON-schema-constrained output, instead of relying on sub-agents.
+ * Runs ShipKit's two review axes (Standards and Spec) in parallel as two isolated, read-only
+ * `codex exec` calls with JSON-schema-constrained output, instead of relying on sub-agents.
  */
 class CodexReviewRunner implements ReviewRunner
 {
@@ -43,21 +43,18 @@ class CodexReviewRunner implements ReviewRunner
     {
         $directory = storage_path(ReviewCommand::MATERIAL_DIRECTORY);
         $schemaPath = "{$directory}/output-schema.json";
-        file_put_contents($schemaPath, $this->schema());
+        file_put_contents($schemaPath, ReviewContract::schemaJson());
 
         $axes = [
             'standards' => [
                 'prompt' => $this->standardsPrompt($base, $end, $material),
                 'output' => "{$directory}/standards-output.json",
             ],
-        ];
-
-        if ($issue !== null) {
-            $axes['spec'] = [
+            'spec' => [
                 'prompt' => $this->specPrompt($base, $end, $issue, $material),
                 'output' => "{$directory}/spec-output.json",
-            ];
-        }
+            ],
+        ];
 
         $model = config('shipkit.review.codex.model');
         $effort = config('shipkit.review.codex.effort');
@@ -74,9 +71,7 @@ class CodexReviewRunner implements ReviewRunner
         })->wait()->collect();
 
         $standards = $this->parseAxisResult('Standards', $results->get('standards'), $axes['standards']['output']);
-        $spec = $issue === null
-            ? ['findings' => [], 'report' => 'No spec issue was referenced in these commits; Spec axis skipped.']
-            : $this->parseAxisResult('Spec', $results->get('spec'), $axes['spec']['output']);
+        $spec = $this->parseAxisResult('Spec', $results->get('spec'), $axes['spec']['output']);
 
         $report = implode("\n\n", [
             '## Standards',
@@ -95,6 +90,8 @@ class CodexReviewRunner implements ReviewRunner
     {
         $parts = [
             'codex exec',
+            '--ignore-user-config',
+            '--ignore-rules',
             '--sandbox read-only',
             '--ephemeral',
             '--output-schema '.escapeshellarg($schemaPath),
@@ -114,30 +111,6 @@ class CodexReviewRunner implements ReviewRunner
         return implode(' ', $parts);
     }
 
-    private function schema(): string
-    {
-        return (string) json_encode([
-            'type' => 'object',
-            'additionalProperties' => false,
-            'properties' => [
-                'findings' => [
-                    'type' => 'array',
-                    'items' => [
-                        'type' => 'object',
-                        'additionalProperties' => false,
-                        'properties' => [
-                            'severity' => ['type' => 'string', 'enum' => ReviewCommand::SEVERITIES],
-                            'summary' => ['type' => 'string'],
-                        ],
-                        'required' => ['severity', 'summary'],
-                    ],
-                ],
-                'report' => ['type' => 'string'],
-            ],
-            'required' => ['findings', 'report'],
-        ]);
-    }
-
     /**
      * @param  array<string, string>  $material
      */
@@ -149,9 +122,7 @@ class CodexReviewRunner implements ReviewRunner
                 "Review the commits {$base}..{$end} on the Standards axis.",
                 "The material is already gathered, so read these files instead of running git or gh commands: diff in {$material['diff.patch']}, commits in {$material['commits.txt']}, changed files in {$material['changed-files.txt']}.",
                 'Consult .ai/guidelines/shipkit/architecture.md, .ai/skills/review-diff/CHECKLIST.md, the smell baseline in .ai/skills/review-diff/SKILL.md, .ai/rules/index.md (and every rule file matching the changed files), and .ai/rules/enforcement.md (skipping anything composer ci:check already enforces).',
-                'You are the independent review: you did not write this code. The review is feedback, not approval: it never blocks a push, and the tests prove correctness.',
-                'Do not edit, stage, commit, push, or comment; this command publishes your result.',
-                'Return your Standards axis report as markdown in `report`, and every finding in `findings`, each with a one-line `summary` that names the file, and a `severity`: fix-first for a weakened or removed check, test, or guidance, or a broken invariant; fix-next for anything else to change; note for a remark that needs no change. An empty `findings` means nothing to change.',
+                ...ReviewContract::sharedRules('your Standards axis report'),
             ]),
         ]));
     }
@@ -159,16 +130,18 @@ class CodexReviewRunner implements ReviewRunner
     /**
      * @param  array<string, string>  $material
      */
-    private function specPrompt(string $base, string $end, string $issue, array $material): string
+    private function specPrompt(string $base, string $end, ?string $issue, array $material): string
     {
+        $target = $issue === null
+            ? "There is no GitHub spec issue; review the commits {$base}..{$end} on the Spec axis against the commit messages in {$material['commits.txt']} to check whether the diff faithfully implements what the commits claim, with no missing pieces or unintended scope creep."
+            : "Review the commits {$base}..{$end} on the Spec axis against GitHub issue #{$issue}, saved in {$material['spec.md']}.";
+
         return implode("\n\n", array_filter([
             $this->agentBrief('shipkit-spec-reviewer.md'),
             implode(' ', [
-                "Review the commits {$base}..{$end} on the Spec axis against GitHub issue #{$issue}.",
-                "The material is already gathered, so read these files instead of running git or gh commands: diff in {$material['diff.patch']}, commits in {$material['commits.txt']}, changed files in {$material['changed-files.txt']}, and the spec in {$material['spec.md']}.",
-                'You are the independent review: you did not write this code. The review is feedback, not approval: it never blocks a push, and the tests prove correctness.',
-                'Do not edit, stage, commit, push, or comment; this command publishes your result.',
-                'Return your Spec axis report as markdown in `report`, and every finding in `findings`, each with a one-line `summary` that names the file, and a `severity`: fix-first for a weakened or removed check, test, or guidance, or a broken invariant; fix-next for anything else to change; note for a remark that needs no change. An empty `findings` means nothing to change.',
+                $target,
+                "The material is already gathered, so read these files instead of running git or gh commands: diff in {$material['diff.patch']}, commits in {$material['commits.txt']}, changed files in {$material['changed-files.txt']}".($issue === null ? '.' : ", and the spec in {$material['spec.md']}."),
+                ...ReviewContract::sharedRules('your Spec axis report'),
             ]),
         ]));
     }
@@ -204,22 +177,40 @@ class CodexReviewRunner implements ReviewRunner
             $raw = trim($result->output());
         }
 
-        $review = json_decode($raw, true);
+        $review = $result->failed() ? null : ReviewContract::parse(json_decode($raw, true));
 
-        if ($result->failed() || ! is_array($review) || ! is_array($review['findings'] ?? null) || ! is_string($review['report'] ?? null)) {
-            $reason = trim($result->errorOutput());
-
-            throw new RuntimeException("The {$axis} reviewer gave no result. ".($reason === '' ? 'Run it again.' : $reason));
+        if ($review === null) {
+            throw new RuntimeException("The {$axis} reviewer gave no result. ".$this->extractError($result->errorOutput()));
         }
 
-        $findings = [];
+        return $review;
+    }
 
-        foreach ($review['findings'] as $finding) {
-            if (is_array($finding) && in_array($finding['severity'] ?? null, ReviewCommand::SEVERITIES, true) && is_string($finding['summary'] ?? null)) {
-                $findings[] = ['severity' => (string) $finding['severity'], 'summary' => $finding['summary']];
+    /**
+     * Pull Codex's actual `ERROR:` line out of stderr, skipping its startup banner and background
+     * tracing noise. When the error payload is JSON, return its human-readable message.
+     */
+    private function extractError(string $errorOutput): string
+    {
+        if (preg_match_all('/^ERROR:\s*(.+)$/m', $errorOutput, $matches) > 0) {
+            $raw = trim((string) end($matches[1]));
+            $decoded = json_decode($raw, true);
+
+            if (is_array($decoded)) {
+                $message = $decoded['error']['message'] ?? $decoded['message'] ?? $decoded['detail'] ?? null;
+
+                if (is_string($message) && $message !== '') {
+                    return $message;
+                }
+            }
+
+            if ($raw !== '') {
+                return $raw;
             }
         }
 
-        return ['findings' => $findings, 'report' => $review['report']];
+        $lines = array_values(array_filter(array_map(trim(...), explode("\n", $errorOutput)), fn (string $line): bool => $line !== ''));
+
+        return $lines === [] ? 'Run it again.' : end($lines);
     }
 }
