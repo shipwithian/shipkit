@@ -30,38 +30,6 @@ gh api repos/shipwithian/shipkit/rulesets --method POST --input - <<'EOF'
 EOF
 ```
 
-## Moving from the pull request workflow
-
-A repository set up for ShipKit 6 has a `staging` branch, a `staging` ruleset, a `main (releases)` ruleset that requires pull requests, and a `SHIPKIT_INTEGRATION_BRANCH` variable. In this order:
-
-1. **Bring `staging` into `main`.** Merge or close every open pull request, then open the last release pull request from `staging` into `main` and merge it, so `main` holds everything.
-2. **Make `main` the default branch, and create the `review` label:** `php artisan shipkit:doctor --fix`.
-3. **Replace the rulesets.** List them, delete both, then create the one above:
-
-    ```bash
-    gh api repos/shipwithian/shipkit/rulesets --jq '.[] | "\(.id) \(.name)"'
-    ```
-
-    ```bash
-    gh api -X DELETE repos/shipwithian/shipkit/rulesets/<id>
-    ```
-
-4. **Remove what only pull requests used:**
-
-    ```bash
-    gh variable delete SHIPKIT_INTEGRATION_BRANCH
-    ```
-
-    ```bash
-    git push origin --delete staging
-    ```
-
-5. **On the host, gate the deploy on CI.** In Laravel Cloud, open the production environment's Settings → Deployments, turn off push to deploy, turn on the deploy hook, and store its URL as a repository secret:
-
-    ```bash
-    gh secret set LARAVEL_CLOUD_DEPLOY_HOOK
-    ```
-
 ## Check that it works
 
 1. Commit a one-line change on `main` and run `php artisan shipkit:ship`. It pushes, and the `tests` workflow runs on `main`.

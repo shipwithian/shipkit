@@ -6,7 +6,7 @@
 #
 # Usage: .github/scripts/fresh-project.sh [project-directory]
 # SHIPKIT_ARCHIVE_REF picks the commit to archive (default HEAD); `git stash create` archives
-# uncommitted changes to tracked files. For a release, it is the commit being tagged.
+# uncommitted changes to tracked files.
 
 set -euo pipefail
 

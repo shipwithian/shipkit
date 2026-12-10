@@ -1,9 +1,9 @@
 <?php
 
-it('ranks main below every release, so the Laravel installer installs a release', function () {
+it('declares no branch alias, so the Laravel installer installs main', function () {
     $composer = json_decode((string) file_get_contents(base_path('composer.json')), true);
 
-    expect($composer['extra']['branch-alias']['dev-main'] ?? null)->toBe('0.x-dev', 'The Laravel installer runs create-project with --stability=dev and no version, so without this alias Composer ranks main, which may hold unreleased work, above every tested release.');
+    expect(array_key_exists('branch-alias', $composer['extra'] ?? []))->toBeFalse('Like Laravel\'s starter kits, ShipKit installs from main. Without an alias Composer ranks the default branch as 9999999-dev, above the old tags; an alias would rank main below them and install a stale release.');
 });
 
 it('requires no ShipKit package, since a project owns all of its code', function () {

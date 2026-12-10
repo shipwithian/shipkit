@@ -14,7 +14,7 @@ Create a new project with the Laravel installer:
 laravel new my-app --using=shipwithian/shipkit --git --npm
 ```
 
-This installs the latest ShipKit release. The installer lets Composer choose development versions, so ShipKit's `composer.json` declares its `main` branch as `0.x-dev`, below every release; without that, `main`, which may hold unreleased work, would win. Add a version such as `--using="shipwithian/shipkit:3.0.0"` to install an exact release. `--git` starts the project as a git repository and `--npm` installs and builds the frontend; both are optional.
+Like Laravel's own starter kits, this installs ShipKit's `main` branch. There are no releases to choose from: every push to `main` passes the same checks a new project runs, so `main` is always ready to start from. `--git` starts the project as a git repository and `--npm` installs and builds the frontend; both are optional.
 
 Move into the project:
 
@@ -36,7 +36,7 @@ composer dev
 
 The installer copies ShipKit into `my-app`, creates `.env`, generates the application key, and runs the migrations. It also generates the agent skills for Claude Code and Codex into `.claude/skills` and `.agents/skills`. Boost detects the React skill only once `node_modules` exists, so run `php artisan boost:update` once after the first `npm install`; `composer setup` does it in that order for you. Seeding adds the protected access-control defaults and a local Super Admin account.
 
-Without the Laravel installer, `composer create-project shipwithian/shipkit my-app` does the same. To start from GitHub instead, follow [Create a project from ShipKit](#create-a-project-from-shipkit), which also covers environment configuration and the checklist to run through before building features.
+Without the Laravel installer, `composer create-project shipwithian/shipkit:dev-main my-app` does the same. To start from GitHub instead, follow [Create a project from ShipKit](#create-a-project-from-shipkit), which also covers environment configuration and the checklist to run through before building features.
 
 Like Laravel's own starter kits, ShipKit is copied into your project once and is then yours: the guards, the architecture checks, the `shipkit:*` commands, and the agent rules and skills are all ordinary code in the project, with no ShipKit package behind them. [Your project is yours](#your-project-is-yours) explains what that means for updates.
 
@@ -333,14 +333,12 @@ The Laravel installer flow in [Quick start](#quick-start) is the shortest path. 
 
 Create an empty repository for the new project on GitHub. Do not fork ShipKit or initialize the new repository with a README, license, or `.gitignore`.
 
-Clone the latest ShipKit release. Use the newest tag from the [releases page](https://github.com/shipwithian/shipkit/releases) in place of `v3.0.0`:
+Clone ShipKit's `main` branch, or use GitHub's **Use this template** button, which copies it:
 
 ```bash
-git clone --branch v3.0.0 --depth 1 https://github.com/shipwithian/shipkit.git YOUR_PROJECT
+git clone --depth 1 https://github.com/shipwithian/shipkit.git YOUR_PROJECT
 cd YOUR_PROJECT
 ```
-
-Clone a release tag, not `main`, and do not use GitHub's **Use this template** button, which copies `main`. `main` is ShipKit's development branch and may hold unreleased work; a release tag is what the fresh-project check has proven.
 
 Remove the template Git history, initialize the project's own repository, and push it to the empty remote:
 
@@ -506,7 +504,7 @@ A release is a version tag on `main`. There is nothing to merge: `main` is alway
 
 Before starting business features:
 
-- [ ] Create the project with the Laravel installer, or initialize an empty repository from a ShipKit release tag.
+- [ ] Create the project with the Laravel installer, or initialize an empty repository from ShipKit's `main`.
 - [ ] Run `php artisan shipkit:doctor --fix`, and make CI decide the deploy with the host's deploy hook ([Trunk and deploys](#trunk-and-deploys)).
 - [ ] Update `APP_NAME`, `APP_URL`, and project branding.
 - [ ] Update the root package name, description, and keywords in `composer.json`.
@@ -619,7 +617,7 @@ ShipKit works like Laravel's React starter kit: `laravel new` copies it into you
 
 That includes the guardrails. The architecture checks in `tests/ShipKit`, the guard traits and builder in `app/Concerns` and `app/Support/Eloquent`, the `shipkit:*` commands in `app/Console/Commands`, and the rules and skills in `.ai` are the project's own code. Change them like any other code: deliberately, with the reason in the commit message. `shipkit:checks` still refuses a commit that removes or skips a test listed in `.ai/rules/enforcement.md` unless it carries a `Weakens-check: <TestName> <reason>` trailer, so an agent cannot quietly loosen a check to get a change through.
 
-When a later ShipKit release has something you want, such as a new check or a fix, read its changelog and copy the change across by hand, the same way you would adopt a change from Laravel's starter kits.
+ShipKit has no releases to track. When something newer on ShipKit's `main` is worth having, such as a new check or a fix, read its commit and copy the change across by hand, the same way you would adopt a change from Laravel's starter kits.
 
 ## Bringing improvements back to ShipKit
 

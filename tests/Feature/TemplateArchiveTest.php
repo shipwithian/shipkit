@@ -12,13 +12,10 @@ use Symfony\Component\Process\Process;
  */
 const ARCHIVE_EXCLUDED = [
     'README.md' => 'the template README; a new project writes its own',
-    'CHANGELOG.md' => 'the template changelog; a new project starts its own',
     '.github/workflows/fresh-project.yml' => 'a workflow for the template itself',
     '.github/scripts/fresh-project.sh' => 'the script behind the template\'s fresh-project workflow',
-    '.github/workflows/release.yml' => 'tags the template; a new project releases nothing',
-    'docs/releasing.md' => 'the template maintainer\'s release runbook',
     'docs/how-shipkit-was-built.md' => 'ShipKit\'s own story, not a new project\'s',
-    'tests/Feature/ReleasePreparationTest.php' => 'tests how the template is released, which a new project does not do',
+    'tests/Feature/TemplatePackageTest.php' => 'tests how the template is packaged, which a new project is not',
     'docs/branch-protection.md' => 'the template maintainer\'s runbook for protecting its main branch',
 ];
 
