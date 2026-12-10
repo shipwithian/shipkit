@@ -217,7 +217,7 @@ class ReviewCommand extends Command
      * @param  array{findings: list<array{severity: string, summary: string}>, report: string}  $review
      * @return string|null the issue's URL, or null when there was nothing to file
      */
-    private function publish(string $repository, string $base, string $end, array $review, ?string $unreadableIssue = null): ?string
+    private function publish(string $repository, string $base, string $end, array $review, ?string $unreadableIssue): ?string
     {
         $toChange = array_values(array_filter($review['findings'], fn (array $finding): bool => $finding['severity'] !== 'note'));
         $fixFirst = array_filter($toChange, fn (array $finding): bool => $finding['severity'] === 'fix-first') !== [];
@@ -254,7 +254,10 @@ class ReviewCommand extends Command
             $description .= " (spec #{$unreadableIssue} unreadable)";
         }
 
-        $this->gh("gh api repos/{$repository}/statuses/{$end} -f state={$state} -f context=".self::STATUS_CONTEXT.' -f '.escapeshellarg("description=Reviewed: {$description}").($issueUrl === null ? '' : ' -f '.escapeshellarg("target_url={$issueUrl}")), 'setting the '.self::STATUS_CONTEXT.' status');
+        $rawDescription = "Reviewed: {$description}";
+        $statusDescription = mb_strlen($rawDescription) > 140 ? mb_substr($rawDescription, 0, 137).'...' : $rawDescription;
+
+        $this->gh("gh api repos/{$repository}/statuses/{$end} -f state={$state} -f context=".self::STATUS_CONTEXT.' -f '.escapeshellarg("description={$statusDescription}").($issueUrl === null ? '' : ' -f '.escapeshellarg("target_url={$issueUrl}")), 'setting the '.self::STATUS_CONTEXT.' status');
 
         if ($issueRefused !== null) {
             throw $issueRefused;

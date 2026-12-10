@@ -46,7 +46,7 @@ class IssueSpec
         ];
     }
 
-    public function render(string $issue, mixed $decoded): ?string
+    private function render(string $issue, mixed $decoded): ?string
     {
         if (! is_array($decoded) || ! is_string($decoded['title'] ?? null)) {
             return null;

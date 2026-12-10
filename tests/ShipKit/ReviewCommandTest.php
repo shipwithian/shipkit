@@ -66,6 +66,20 @@ function fakeIssueSpec(string $title, string $body = '', array $comments = []): 
 }
 
 /**
+ * Fake `gh issue create` while capturing the markdown written to its `--body-file`.
+ */
+function captureIssueBody(?string &$body): Closure
+{
+    return function ($process) use (&$body): FakeProcessResult {
+        if (preg_match("/--body-file '([^']+)'/", $process->command, $match)) {
+            $body = (string) file_get_contents($match[1]);
+        }
+
+        return Process::result("https://github.com/acme/cafe/issues/90\n");
+    };
+}
+
+/**
  * Fake two unpushed commits on the trunk `main`, whose messages refer to spec #41, reviewed by a
  * session that finds the given findings.
  *
@@ -130,13 +144,7 @@ it('files the findings as one review issue and fails the status when a check was
         ['severity' => 'fix-first', 'summary' => 'tests/Feature/OrderTest.php: the invariant test was deleted'],
         ['severity' => 'note', 'summary' => 'app/Models/Order.php: a remark'],
     ], [
-        'gh issue create *' => function ($process) use (&$issueBody) {
-            if (preg_match("/--body-file '([^']+)'/", $process->command, $match)) {
-                $issueBody = (string) file_get_contents($match[1]);
-            }
-
-            return Process::result("https://github.com/acme/cafe/issues/90\n");
-        },
+        'gh issue create *' => captureIssueBody($issueBody),
     ]);
 
     expect(Artisan::call('shipkit:review', ['--publish' => true]))->toBe(0)
@@ -271,13 +279,7 @@ it('warns and annotates the published review issue and commit status when the sp
         ['severity' => 'fix-next', 'summary' => 'app/Models/Order.php: missing ensure method'],
     ], [
         "gh issue view '41' --json title,body,comments" => Process::result('', 'GraphQL: Could not resolve to an Issue', 1),
-        'gh issue create *' => function ($process) use (&$issueBody) {
-            if (preg_match("/--body-file '([^']+)'/", $process->command, $match)) {
-                $issueBody = (string) file_get_contents($match[1]);
-            }
-
-            return Process::result("https://github.com/acme/cafe/issues/90\n");
-        },
+        'gh issue create *' => captureIssueBody($issueBody),
     ]);
 
     expect(Artisan::call('shipkit:review', ['--publish' => true]))->toBe(0)
@@ -305,6 +307,25 @@ it('annotates the commit status without filing an issue when the spec is unreada
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue create'));
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END.' -f state=success -f context=shipkit/review ')
         && str_contains($process->command, 'Reviewed: no findings (spec #41 unreadable)'));
+});
+
+it('caps the commit status description at GitHub\'s 140-character limit', function () {
+    $longIssue = str_repeat('9', 150);
+
+    fakeReview([], [
+        "gh issue view '{$longIssue}' --json title,body,comments" => Process::result('', 'Not found', 1),
+    ]);
+
+    expect(Artisan::call('shipkit:review', ['--issue' => $longIssue, '--publish' => true]))->toBe(0);
+
+    Process::assertRan(function ($process): bool {
+        if (! str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END)) {
+            return false;
+        }
+
+        return preg_match("/-f 'description=([^']+)'/", $process->command, $match) === 1
+            && strlen($match[1]) <= 140;
+    });
 });
 
 it('refuses a range with no commits, or one it cannot read', function (string $arguments, Closure $overrides, string $message) {
