@@ -1,5 +1,6 @@
 <?php
 
+use Dotenv\Dotenv;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Facades\File;
 
@@ -157,7 +158,17 @@ it('preserves dollar signs, quotes, and backslashes when writing APP_NAME to .en
     $expected = 'APP_NAME="Shop \$1 \"Roasters\" \\\\ Co"';
 
     expect($env)->toContain($expected)
-        ->and($example)->toContain($expected);
+        ->and($example)->toContain($expected)
+        ->and(Dotenv::parse($env)['APP_NAME'])->toBe('Shop $1 "Roasters" \\ Co');
+
+    // Re-running without --name preserves the existing APP_NAME through readEnvValue() unescaping.
+    $this->artisan('shipkit:init', [
+        '--db' => 'sqlite',
+        '--no-interaction' => true,
+    ])->assertSuccessful();
+
+    expect(File::get("{$project}/.env"))->toContain($expected)
+        ->and(Dotenv::parse(File::get("{$project}/.env"))['APP_NAME'])->toBe('Shop $1 "Roasters" \\ Co');
 });
 
 it('refuses invalid options without modifying composer.json or .env', function (array $options, string $error) {

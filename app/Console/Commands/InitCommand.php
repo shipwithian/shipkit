@@ -37,7 +37,10 @@ class InitCommand extends Command
             $composer = $this->readComposer();
             $slug = Str::slug(basename(base_path())) ?: 'app';
 
-            $defaultName = Str::headline($slug);
+            $currentName = $this->readEnvValue('APP_NAME');
+            $defaultName = $currentName !== null && $currentName !== '' && $currentName !== 'Shipkit'
+                ? $currentName
+                : Str::headline($slug);
             $currentPackage = is_string($composer['name'] ?? null) ? $composer['name'] : '';
             $defaultPackage = $currentPackage !== '' && $currentPackage !== 'shipwithian/shipkit'
                 ? $currentPackage
