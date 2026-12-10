@@ -92,7 +92,9 @@ return [
     | `codex` runs the Standards and Spec axes in parallel as two isolated, read-only `codex exec`
     | calls (`--ignore-user-config` prevents personal `~/.codex/config.toml` defaults, MCP servers,
     | and hooks from affecting reviews); `claude` spawns the two reviewers pinned by their agent
-    | definitions. `codex.model` and `codex.effort` override Codex's built-in defaults when set.
+    | definitions. `codex.model` and `codex.effort` default to `gpt-6-luna` at `medium` effort
+    | (`SHIPKIT_REVIEW_CODEX_MODEL` / `SHIPKIT_REVIEW_CODEX_EFFORT`; set to `null` or `""` to use
+    | Codex's built-in defaults).
     | `antigravity` is not supported yet (interactive print-mode sign-in, subprocess hang, and no
     | output-schema flag). An authoring session never stamps its own work with `shipkit/review`: if
     | every independent runner fails, `shipkit:review-audit` and `shipkit:doctor` remind you to
@@ -107,8 +109,8 @@ return [
         'effort' => 'low',
         'timeout' => 1800,
         'codex' => [
-            'model' => null,
-            'effort' => null,
+            'model' => env('SHIPKIT_REVIEW_CODEX_MODEL', 'gpt-6-luna'),
+            'effort' => env('SHIPKIT_REVIEW_CODEX_EFFORT', 'medium'),
         ],
     ],
 

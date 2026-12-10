@@ -301,3 +301,25 @@ it('defaults to codex primary with claude fallback in config/shipkit.php', funct
 
     expect($names)->toBe(['codex', 'claude']);
 });
+
+it('pins codex reviews to gpt-6-luna at medium effort by default in config/shipkit.php', function () {
+    $shipped = require base_path('config/shipkit.php');
+    config(['shipkit.review' => $shipped['review']]);
+    programsInstalled(['codex']);
+
+    fakeReview(overrides: [
+        'git log --format=%B '.REVIEW_BASE.'..'.REVIEW_END => Process::result("Tidy order formatting\n"),
+        'codex exec *' => Process::result((string) json_encode(['findings' => [], 'report' => 'Clean.'])),
+    ]);
+
+    $this->artisan('shipkit:review')->assertSuccessful();
+
+    expect($shipped['review']['codex'])->toBe([
+        'model' => 'gpt-6-luna',
+        'effort' => 'medium',
+    ]);
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'codex exec ')
+        && str_contains($process->command, "--model 'gpt-6-luna'")
+        && str_contains($process->command, "-c 'model_reasoning_effort=\"medium\"'"));
+});
