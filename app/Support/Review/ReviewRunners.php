@@ -20,6 +20,15 @@ class ReviewRunners
     ];
 
     /**
+     * Known runners that are not supported yet, with the reason shown when configured.
+     *
+     * @var array<string, string>
+     */
+    public const array UNSUPPORTED = [
+        'antigravity' => 'Antigravity headless print mode requires interactive sign-in, has a known subprocess hang, and has no JSON schema flag',
+    ];
+
+    /**
      * @throws RuntimeException when the configured runner is unsupported
      */
     public function configured(): ReviewRunner
@@ -27,12 +36,15 @@ class ReviewRunners
         $runner = strtolower(trim((string) config('shipkit.review.runner', 'claude')));
 
         if (isset(self::RUNNERS[$runner])) {
-            return new (self::RUNNERS[$runner]);
+            return app()->make(self::RUNNERS[$runner]);
         }
 
-        return match ($runner) {
-            'antigravity' => throw new RuntimeException('shipkit.review.runner is set to `antigravity`, which is not supported yet (Antigravity headless print mode requires interactive sign-in, has a known subprocess hang, and has no JSON schema flag). Use `claude` or `codex` for automated reviews instead.'),
-            default => throw new RuntimeException("Unsupported shipkit.review.runner `{$runner}`. Supported runners are: ".implode(', ', array_keys(self::RUNNERS)).'.'),
-        };
+        $supported = implode(', ', array_keys(self::RUNNERS));
+
+        if (isset(self::UNSUPPORTED[$runner])) {
+            throw new RuntimeException("shipkit.review.runner is set to `{$runner}`, which is not supported yet (".self::UNSUPPORTED[$runner]."). Use {$supported} for automated reviews instead.");
+        }
+
+        throw new RuntimeException("Unsupported shipkit.review.runner `{$runner}`. Supported runners are: {$supported}.");
     }
 }

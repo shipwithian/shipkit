@@ -377,8 +377,14 @@ it('stops the codex review, running nothing, when a reviewer brief is missing', 
     File::delete("{$agents}/shipkit-standards-reviewer.md");
     Process::fake();
 
+    $material = [
+        'diff.patch' => 'storage/framework/cache/shipkit-review/diff.patch',
+        'commits.txt' => 'storage/framework/cache/shipkit-review/commits.txt',
+        'changed-files.txt' => 'storage/framework/cache/shipkit-review/changed-files.txt',
+    ];
+
     try {
-        expect(fn () => (new CodexReviewRunner($agents))->review(REVIEW_BASE, REVIEW_END, null, [], 60))
+        expect(fn () => (new CodexReviewRunner($agents))->review(REVIEW_BASE, REVIEW_END, null, $material, 60))
             ->toThrow(RuntimeException::class, '.ai/agents/shipkit-standards-reviewer.md is missing or empty');
     } finally {
         File::deleteDirectory($agents);
