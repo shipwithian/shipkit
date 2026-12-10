@@ -120,7 +120,7 @@ class ReviewCommand extends Command
         return self::SUCCESS;
     }
 
-    private function pullRequestOption(): ?string
+    private function pullRequestOption(): ?int
     {
         $pr = $this->stringOption('pr');
 
@@ -136,7 +136,7 @@ class ReviewCommand extends Command
             throw new RuntimeException("--pr must be a pull request number; got \"{$pr}\".");
         }
 
-        return $pr;
+        return (int) $pr;
     }
 
     /**
@@ -145,9 +145,9 @@ class ReviewCommand extends Command
      *
      * @return array{0: string, 1: string}
      */
-    private function pullRequestRange(string $repository, string $pr): array
+    private function pullRequestRange(string $repository, int $pr): array
     {
-        $raw = $this->gh('gh pr view '.escapeshellarg($pr).' --repo '.escapeshellarg($repository).' --json baseRefOid,headRefOid', "reading pull request #{$pr}");
+        $raw = $this->gh('gh pr view '.escapeshellarg((string) $pr).' --repo '.escapeshellarg($repository).' --json baseRefOid,headRefOid', "reading pull request #{$pr}");
         $decoded = json_decode($raw, true);
 
         if (! is_array($decoded) || ! is_string($decoded['baseRefOid'] ?? null) || ! is_string($decoded['headRefOid'] ?? null) || $decoded['baseRefOid'] === '' || $decoded['headRefOid'] === '') {
@@ -285,7 +285,7 @@ class ReviewCommand extends Command
      * @param  array{findings: list<array{severity: string, summary: string}>, report: string}  $review
      * @return string|null the issue or comment URL, or null when there was nothing to file
      */
-    private function publish(string $repository, string $base, string $end, array $review, ?string $unreadableIssue, ?string $pullRequest): ?string
+    private function publish(string $repository, string $base, string $end, array $review, ?string $unreadableIssue, ?int $pullRequest): ?string
     {
         $toChange = array_values(array_filter($review['findings'], fn (array $finding): bool => $finding['severity'] !== 'note'));
         $fixFirst = array_filter($toChange, fn (array $finding): bool => $finding['severity'] === 'fix-first') !== [];
@@ -315,7 +315,7 @@ class ReviewCommand extends Command
 
             try {
                 if ($pullRequest !== null) {
-                    $publishedUrl = trim($this->gh('gh pr comment '.escapeshellarg($pullRequest).' --repo '.escapeshellarg($repository).' --body-file '.escapeshellarg((string) $file), "commenting on pull request #{$pullRequest}"));
+                    $publishedUrl = trim($this->gh('gh pr comment '.escapeshellarg((string) $pullRequest).' --repo '.escapeshellarg($repository).' --body-file '.escapeshellarg((string) $file), "commenting on pull request #{$pullRequest}"));
                 } else {
                     $assignee = $this->resolveAssignee($repository, $end);
                     $createCommand = 'gh issue create --repo '.escapeshellarg($repository).' --label '.self::ISSUE_LABEL.' --title '.escapeshellarg("Review findings for {$short}").' --body-file '.escapeshellarg((string) $file);
@@ -331,6 +331,8 @@ class ReviewCommand extends Command
         $state = $fixFirst ? 'failure' : 'success';
         $statusDescription = $this->statusDescription($this->summary($review['findings']), $unreadableIssue);
 
+        // GitHub mirrors PR head commits (including forks) under refs/pull/{n}/head in the base
+        // repository and displays statuses posted there; maintainers cannot write to a fork repo.
         $this->gh("gh api repos/{$repository}/statuses/{$end} -f state={$state} -f context=".self::STATUS_CONTEXT.' -f '.escapeshellarg("description={$statusDescription}").($publishedUrl === null ? '' : ' -f '.escapeshellarg("target_url={$publishedUrl}")), 'setting the '.self::STATUS_CONTEXT.' status');
 
         if ($publishRefused !== null) {

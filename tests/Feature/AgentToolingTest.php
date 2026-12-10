@@ -77,11 +77,21 @@ it('describes the trunk workflow, not pull requests', function () {
     $leftovers = [];
 
     foreach (agentDocuments() as $document) {
-        foreach (file($document) ?: [] as $number => $line) {
-            $line = preg_replace('/\b(?:no|without) pull requests\b/i', '', $line) ?? $line;
+        $relative = Str::after($document, base_path().'/');
+        $inOptInSection = false;
 
-            if (preg_match('/\bPRs?\b|pull requests?|merge requests?|CODEOWNERS|GitLab/i', $line) === 1) {
-                $leftovers[] = Str::after($document, base_path().'/').':'.($number + 1).': '.trim($line);
+        foreach (file($document) ?: [] as $number => $line) {
+            if ($relative === '.ai/rules/branches.md' && preg_match('/^## /', $line) === 1) {
+                $inOptInSection = str_starts_with(trim($line), '## Outside contributors and opt-in approval');
+            }
+
+            $checked = preg_replace('/\b(?:no|without) pull requests\b/i', '', $line) ?? $line;
+            $pattern = $inOptInSection
+                ? '/merge requests?|CODEOWNERS|GitLab/i'
+                : '/\bPRs?\b|pull requests?|merge requests?|CODEOWNERS|GitLab/i';
+
+            if (preg_match($pattern, $checked) === 1) {
+                $leftovers[] = "{$relative}:".($number + 1).': '.trim($line);
             }
         }
     }
