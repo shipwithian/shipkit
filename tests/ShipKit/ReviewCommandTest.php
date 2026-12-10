@@ -124,18 +124,32 @@ it('reviews the unpushed commits against their spec and prints the result withou
 });
 
 it('files the findings as one review issue and fails the status when a check was weakened', function () {
+    $issueBody = null;
+
     fakeReview([
         ['severity' => 'fix-first', 'summary' => 'tests/Feature/OrderTest.php: the invariant test was deleted'],
         ['severity' => 'note', 'summary' => 'app/Models/Order.php: a remark'],
+    ], [
+        'gh issue create *' => function ($process) use (&$issueBody) {
+            if (preg_match("/--body-file '([^']+)'/", $process->command, $match)) {
+                $issueBody = (string) file_get_contents($match[1]);
+            }
+
+            return Process::result("https://github.com/acme/cafe/issues/90\n");
+        },
     ]);
 
-    $this->artisan('shipkit:review --publish')
-        ->expectsOutputToContain('issues/90')
-        ->assertSuccessful();
+    expect(Artisan::call('shipkit:review', ['--publish' => true]))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('issues/90')
+        ->not->toContain('could not be read');
+
+    expect($issueBody)->not->toContain('could not be read');
 
     Process::assertRan(fn ($process) => str_starts_with($process->command, "gh issue create --repo 'acme/cafe' --label review "));
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END.' -f state=failure -f context=shipkit/review ')
-        && str_contains($process->command, 'target_url=https://github.com/acme/cafe/issues/90'));
+        && str_contains($process->command, 'target_url=https://github.com/acme/cafe/issues/90')
+        && ! str_contains($process->command, 'unreadable'));
 });
 
 it('files nothing, and passes the status, when there is nothing to change', function (array $findings) {
@@ -222,7 +236,7 @@ it('fetches the spec issue as JSON so non-TTY gh calls populate spec.md with tit
         ->toContain('Also cover zero-line orders.');
 });
 
-it('writes the unreadable fallback to spec.md when gh issue view fails or returns invalid JSON', function (Closure $ghResult) {
+it('writes the unreadable fallback to spec.md and warns when gh issue view fails or returns invalid JSON', function (Closure $ghResult, string $expectedReason) {
     $specContents = null;
 
     fakeReview(overrides: [
@@ -234,13 +248,64 @@ it('writes the unreadable fallback to spec.md when gh issue view fails or return
         },
     ]);
 
-    $this->artisan('shipkit:review')->assertSuccessful();
+    expect(Artisan::call('shipkit:review'))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain("Spec issue #41 could not be read ({$expectedReason}); this review checked commit messages instead of the spec.");
 
     expect($specContents)->toBe("Issue #41 could not be read.\n");
 })->with([
-    'gh fails' => [fn (): FakeProcessResult => Process::result('', 'GraphQL: Could not resolve to an Issue', 1)],
-    'invalid json' => [fn (): FakeProcessResult => Process::result('not json')],
+    'gh fails' => [
+        fn (): FakeProcessResult => Process::result('', "GraphQL: Could not resolve to an Issue\nmore details", 1),
+        'GraphQL: Could not resolve to an Issue',
+    ],
+    'invalid json' => [
+        fn (): FakeProcessResult => Process::result('not json'),
+        'gh returned unexpected JSON',
+    ],
 ]);
+
+it('warns and annotates the published review issue and commit status when the spec issue cannot be read', function () {
+    $issueBody = null;
+
+    fakeReview([
+        ['severity' => 'fix-next', 'summary' => 'app/Models/Order.php: missing ensure method'],
+    ], [
+        "gh issue view '41' --json title,body,comments" => Process::result('', 'GraphQL: Could not resolve to an Issue', 1),
+        'gh issue create *' => function ($process) use (&$issueBody) {
+            if (preg_match("/--body-file '([^']+)'/", $process->command, $match)) {
+                $issueBody = (string) file_get_contents($match[1]);
+            }
+
+            return Process::result("https://github.com/acme/cafe/issues/90\n");
+        },
+    ]);
+
+    expect(Artisan::call('shipkit:review', ['--publish' => true]))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('Spec issue #41 could not be read (GraphQL: Could not resolve to an Issue); this review checked commit messages instead of the spec.');
+
+    expect($issueBody)
+        ->toContain('> [!WARNING]')
+        ->toContain('Spec issue #41 could not be read; this review checked commit messages instead of the spec.')
+        ->not->toContain('GraphQL: Could not resolve to an Issue');
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END.' -f state=success -f context=shipkit/review ')
+        && str_contains($process->command, 'Reviewed: 1 fix-next (spec #41 unreadable)'));
+});
+
+it('annotates the commit status without filing an issue when the spec is unreadable and there are no actionable findings', function () {
+    fakeReview([], [
+        "gh issue view '41' --json title,body,comments" => Process::result('', 'GraphQL: Could not resolve to an Issue', 1),
+    ]);
+
+    expect(Artisan::call('shipkit:review', ['--publish' => true]))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('Spec issue #41 could not be read (GraphQL: Could not resolve to an Issue); this review checked commit messages instead of the spec.');
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue create'));
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END.' -f state=success -f context=shipkit/review ')
+        && str_contains($process->command, 'Reviewed: no findings (spec #41 unreadable)'));
+});
 
 it('refuses a range with no commits, or one it cannot read', function (string $arguments, Closure $overrides, string $message) {
     fakeReview(overrides: $overrides());

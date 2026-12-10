@@ -11,21 +11,45 @@ use Illuminate\Support\Facades\Process;
  */
 class IssueSpec
 {
-    public function fetch(string $issue): string
+    /**
+     * Fetch and render the spec issue, reporting whether it could be read so the caller can warn
+     * instead of silently falling back to commit messages.
+     *
+     * @return array{contents: string, readable: bool, reason: ?string}
+     */
+    public function fetch(string $issue): array
     {
         $result = Process::run('gh issue view '.escapeshellarg($issue).' --json title,body,comments');
 
         if ($result->failed()) {
-            return $this->unreadable($issue);
+            return [
+                'contents' => $this->unreadable($issue),
+                'readable' => false,
+                'reason' => $this->firstLine($result->errorOutput()),
+            ];
         }
 
-        return $this->render($issue, json_decode($result->output(), true));
+        $rendered = $this->render($issue, json_decode($result->output(), true));
+
+        if ($rendered === null) {
+            return [
+                'contents' => $this->unreadable($issue),
+                'readable' => false,
+                'reason' => 'gh returned unexpected JSON',
+            ];
+        }
+
+        return [
+            'contents' => $rendered,
+            'readable' => true,
+            'reason' => null,
+        ];
     }
 
-    public function render(string $issue, mixed $decoded): string
+    public function render(string $issue, mixed $decoded): ?string
     {
         if (! is_array($decoded) || ! is_string($decoded['title'] ?? null)) {
-            return $this->unreadable($issue);
+            return null;
         }
 
         $sections = [
@@ -66,6 +90,19 @@ class IssueSpec
         }
 
         return implode("\n\n---\n\n", $rendered);
+    }
+
+    private function firstLine(string $text): ?string
+    {
+        foreach (preg_split('/\R/', $text) ?: [] as $line) {
+            $trimmed = trim($line);
+
+            if ($trimmed !== '') {
+                return $trimmed;
+            }
+        }
+
+        return null;
     }
 
     private function unreadable(string $issue): string

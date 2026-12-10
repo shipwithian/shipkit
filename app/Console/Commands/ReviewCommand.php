@@ -58,7 +58,7 @@ class ReviewCommand extends Command
 
             [$base, $end] = $this->range();
             $issue = $this->stringOption('issue') ?? $this->specIssue($this->git("log --format=%B {$base}..{$end}", 'reading the commit messages'));
-            $material = $this->gatherMaterial($base, $end, $issue, $issues);
+            ['paths' => $material, 'unreadableSpec' => $unreadableSpec] = $this->gatherMaterial($base, $end, $issue, $issues);
 
             try {
                 $this->components->info('Reviewing in a fresh read-only session. This takes a few minutes.');
@@ -76,6 +76,10 @@ class ReviewCommand extends Command
         $this->line($review['report']);
         $this->newLine();
 
+        if ($unreadableSpec !== null) {
+            $this->components->warn($this->unreadableSpecWarning($unreadableSpec['issue'], $unreadableSpec['reason']));
+        }
+
         $summary = $this->summary($review['findings']);
 
         if ($repository === null) {
@@ -85,7 +89,7 @@ class ReviewCommand extends Command
         }
 
         try {
-            $issueUrl = $this->publish($repository, $base, $end, $review);
+            $issueUrl = $this->publish($repository, $base, $end, $review, $unreadableSpec['issue'] ?? null);
         } catch (RuntimeException $exception) {
             $this->components->error('Not published: '.$exception->getMessage()." The review found {$summary}; run it again with --publish.");
 
@@ -160,7 +164,7 @@ class ReviewCommand extends Command
      * Write the diff, the commits with their messages, the changed files, and the spec where the
      * reviewers can read them, so they need no shell.
      *
-     * @return array<string, string> file name => path relative to the project
+     * @return array{paths: array<string, string>, unreadableSpec: ?array{issue: string, reason: ?string}}
      */
     private function gatherMaterial(string $base, string $end, ?string $issue, IssueSpec $issues): array
     {
@@ -170,8 +174,15 @@ class ReviewCommand extends Command
             'changed-files.txt' => $this->git("diff --name-only {$base} {$end}", 'listing the changed files'),
         ];
 
+        $unreadableSpec = null;
+
         if ($issue !== null) {
-            $files['spec.md'] = $issues->fetch($issue);
+            $spec = $issues->fetch($issue);
+            $files['spec.md'] = $spec['contents'];
+
+            if (! $spec['readable']) {
+                $unreadableSpec = ['issue' => $issue, 'reason' => $spec['reason']];
+            }
         }
 
         $directory = storage_path(ReviewContract::MATERIAL_DIRECTORY);
@@ -185,7 +196,7 @@ class ReviewCommand extends Command
             $paths[$name] = substr("{$directory}/{$name}", strlen(base_path()) + 1);
         }
 
-        return $paths;
+        return ['paths' => $paths, 'unreadableSpec' => $unreadableSpec];
     }
 
     private function clearMaterial(): void
@@ -206,7 +217,7 @@ class ReviewCommand extends Command
      * @param  array{findings: list<array{severity: string, summary: string}>, report: string}  $review
      * @return string|null the issue's URL, or null when there was nothing to file
      */
-    private function publish(string $repository, string $base, string $end, array $review): ?string
+    private function publish(string $repository, string $base, string $end, array $review, ?string $unreadableIssue = null): ?string
     {
         $toChange = array_values(array_filter($review['findings'], fn (array $finding): bool => $finding['severity'] !== 'note'));
         $fixFirst = array_filter($toChange, fn (array $finding): bool => $finding['severity'] === 'fix-first') !== [];
@@ -215,13 +226,14 @@ class ReviewCommand extends Command
 
         if ($toChange !== []) {
             $short = substr($end, 0, 7);
-            $body = implode("\n\n", [
+            $body = implode("\n\n", array_filter([
                 self::ISSUE_MARKER,
                 'Findings from reviewing `'.substr($base, 0, 7)."..{$short}` in a fresh session that did not write the code. Fix them in the next increment, before new work, and close this issue from that commit (\"Fixes #<this issue>\").",
+                $unreadableIssue === null ? null : "> [!WARNING]\n> ".$this->unreadableSpecWarning($unreadableIssue),
                 implode("\n", array_map(fn (array $finding): string => "- [ ] **{$finding['severity']}:** {$finding['summary']}", $toChange)),
                 "<details><summary>Full report</summary>\n\n{$review['report']}\n\n</details>",
                 '_Filed by `php artisan shipkit:review --publish`._',
-            ]);
+            ]));
 
             $file = tempnam(sys_get_temp_dir(), 'shipkit-review-');
             file_put_contents((string) $file, $body);
@@ -238,6 +250,10 @@ class ReviewCommand extends Command
         $state = $fixFirst ? 'failure' : 'success';
         $description = $this->summary($review['findings']);
 
+        if ($unreadableIssue !== null) {
+            $description .= " (spec #{$unreadableIssue} unreadable)";
+        }
+
         $this->gh("gh api repos/{$repository}/statuses/{$end} -f state={$state} -f context=".self::STATUS_CONTEXT.' -f '.escapeshellarg("description=Reviewed: {$description}").($issueUrl === null ? '' : ' -f '.escapeshellarg("target_url={$issueUrl}")), 'setting the '.self::STATUS_CONTEXT.' status');
 
         if ($issueRefused !== null) {
@@ -245,6 +261,13 @@ class ReviewCommand extends Command
         }
 
         return $issueUrl;
+    }
+
+    private function unreadableSpecWarning(string $issue, ?string $reason = null): string
+    {
+        $detail = $reason === null ? '' : " ({$reason})";
+
+        return "Spec issue #{$issue} could not be read{$detail}; this review checked commit messages instead of the spec.";
     }
 
     /**
