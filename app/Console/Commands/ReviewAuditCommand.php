@@ -5,7 +5,7 @@ namespace App\Console\Commands;
 use App\Console\Commands\Concerns\ReadsGitHubRepository;
 use App\Console\Commands\Concerns\ReadsStringOptions;
 use App\Console\Commands\Concerns\RunsGit;
-use App\Support\Review\ReviewStatus;
+use App\Support\Review\TrunkReviewAudit;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -27,7 +27,7 @@ class ReviewAuditCommand extends Command
 
     public const int DEFAULT_GRACE_MINUTES = 45;
 
-    public function handle(ExecutableFinder $executables, ReviewStatus $reviewStatus): int
+    public function handle(ExecutableFinder $executables, TrunkReviewAudit $audit): int
     {
         try {
             if ($executables->find('gh') === null) {
@@ -37,28 +37,25 @@ class ReviewAuditCommand extends Command
             $repository = $this->gitHubRepository() ?? throw new RuntimeException('The origin remote is not on GitHub, so commit statuses cannot be audited.');
             $grace = $this->graceMinutes();
             $ref = $this->stringOption('commit') ?? 'origin/'.(string) config('shipkit.workflow.trunk', 'main');
-            $sha = trim($this->git('rev-parse --verify '.escapeshellarg("{$ref}^{commit}"), "finding {$ref}"));
-            $short = substr($sha, 0, 7);
+            $result = $audit->inspect($repository, $ref, $grace);
+            $short = $result->shortSha();
 
-            $committedAt = (int) trim($this->git('show -s --format=%ct '.escapeshellarg($sha), "reading the timestamp of {$short}"));
-            $ageMinutes = max(0, intdiv(now()->getTimestamp() - $committedAt, 60));
-
-            if ($grace > 0 && $ageMinutes < $grace) {
-                $this->components->info("Commit {$short} is {$ageMinutes} minutes old (within the {$grace}-minute grace window); skipping review audit.");
+            if ($result->withinGrace) {
+                $this->components->info("Commit {$short} is {$result->ageMinutes} minutes old (within the {$grace}-minute grace window); skipping review audit.");
 
                 return self::SUCCESS;
             }
 
-            if ($reviewStatus->exists($repository, $sha)) {
+            if ($result->reviewed) {
                 $this->components->info("Commit {$short} has a ".ReviewCommand::STATUS_CONTEXT.' status.');
 
                 return self::SUCCESS;
             }
 
-            $parent = $this->gitOrNull('rev-parse --verify '.escapeshellarg("{$sha}^"));
-            $range = $parent === null ? "<base>..{$sha}" : trim($parent)."..{$sha}";
+            $parent = $this->gitOrNull('rev-parse --verify '.escapeshellarg("{$result->sha}^"));
+            $range = $parent === null ? "<base>..{$result->sha}" : trim($parent)."..{$result->sha}";
 
-            $this->components->error("Commit {$short} on {$repository} is {$ageMinutes} minutes old and has no ".ReviewCommand::STATUS_CONTEXT." status (pushed without shipkit:ship or review never finished). Run: php artisan shipkit:review {$range} --publish");
+            $this->components->error("Commit {$short} on {$repository} is {$result->ageMinutes} minutes old and has no ".ReviewCommand::STATUS_CONTEXT." status (pushed without shipkit:ship or review never finished). Run: php artisan shipkit:review {$range} --publish");
 
             return self::FAILURE;
         } catch (RuntimeException $exception) {

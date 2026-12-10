@@ -14,36 +14,33 @@ class IssueSpec
     /**
      * Fetch and render the spec issue, reporting whether it could be read so the caller can warn
      * instead of silently falling back to commit messages.
-     *
-     * @return array{contents: string, readable: bool, reason: ?string}
      */
-    public function fetch(string $issue): array
+    public function fetch(string $issue): IssueSpecResult
     {
         $result = Process::run('gh issue view '.escapeshellarg($issue).' --json title,body,comments');
 
         if ($result->failed()) {
-            return [
-                'contents' => $this->unreadable($issue),
-                'readable' => false,
-                'reason' => $this->firstLine($result->errorOutput()),
-            ];
+            return new IssueSpecResult(
+                contents: $this->unreadable($issue),
+                readable: false,
+                reason: $this->firstLine($result->errorOutput()),
+            );
         }
 
         $rendered = $this->render($issue, json_decode($result->output(), true));
 
         if ($rendered === null) {
-            return [
-                'contents' => $this->unreadable($issue),
-                'readable' => false,
-                'reason' => 'gh returned unexpected JSON',
-            ];
+            return new IssueSpecResult(
+                contents: $this->unreadable($issue),
+                readable: false,
+                reason: 'gh returned unexpected JSON',
+            );
         }
 
-        return [
-            'contents' => $rendered,
-            'readable' => true,
-            'reason' => null,
-        ];
+        return new IssueSpecResult(
+            contents: $rendered,
+            readable: true,
+        );
     }
 
     private function render(string $issue, mixed $decoded): ?string

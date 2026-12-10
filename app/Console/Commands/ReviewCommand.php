@@ -7,6 +7,7 @@ use App\Console\Commands\Concerns\ReadsStringOptions;
 use App\Console\Commands\Concerns\RunsGit;
 use App\Support\Review\IssueSpec;
 use App\Support\Review\ReviewContract;
+use App\Support\Review\ReviewMaterial;
 use App\Support\Review\ReviewRunner;
 use App\Support\Review\ReviewRunners;
 use Illuminate\Console\Attributes\Description;
@@ -71,7 +72,7 @@ class ReviewCommand extends Command
                 ? $this->pullRequestRange((string) $repository, $pullRequest)
                 : $this->range();
             $issue = $this->stringOption('issue') ?? $this->specIssue($this->git("log --format=%B {$base}..{$end}", 'reading the commit messages'));
-            ['paths' => $material, 'unreadableSpec' => $unreadableSpec] = $this->gatherMaterial($base, $end, $issue, $issues);
+            $material = $this->gatherMaterial($base, $end, $issue, $issues);
 
             $primary = $chain[0];
 
@@ -80,7 +81,7 @@ class ReviewCommand extends Command
             }
 
             try {
-                [$review, $usedRunner] = $this->runWithFallback($available, $base, $end, $issue, $material, (int) config('shipkit.review.timeout', 1800));
+                [$review, $usedRunner] = $this->runWithFallback($available, $base, $end, $issue, $material->paths, (int) config('shipkit.review.timeout', 1800));
             } finally {
                 $this->clearMaterial();
             }
@@ -93,8 +94,8 @@ class ReviewCommand extends Command
         $this->line($review['report']);
         $this->newLine();
 
-        if ($unreadableSpec !== null) {
-            $this->components->warn($this->unreadableSpecWarning($unreadableSpec['issue'], $unreadableSpec['reason']));
+        if ($material->unreadableIssue !== null) {
+            $this->components->warn($this->unreadableSpecWarning($material->unreadableIssue, $material->unreadableReason));
         }
 
         $summary = $this->summary($review['findings']);
@@ -107,7 +108,7 @@ class ReviewCommand extends Command
         }
 
         try {
-            $publishedUrl = $this->publish((string) $repository, $base, $end, $review, $unreadableSpec['issue'] ?? null, $pullRequest);
+            $publishedUrl = $this->publish((string) $repository, $base, $end, $review, $material->unreadableIssue, $pullRequest);
         } catch (RuntimeException $exception) {
             $this->components->error('Not published: '.$exception->getMessage()." The review found {$summary}; run it again with --publish.");
 
@@ -274,10 +275,8 @@ class ReviewCommand extends Command
     /**
      * Write the diff, the commits with their messages, the changed files, and the spec where the
      * reviewers can read them, so they need no shell.
-     *
-     * @return array{paths: array<string, string>, unreadableSpec: ?array{issue: string, reason: ?string}}
      */
-    private function gatherMaterial(string $base, string $end, ?string $issue, IssueSpec $issues): array
+    private function gatherMaterial(string $base, string $end, ?string $issue, IssueSpec $issues): ReviewMaterial
     {
         $files = [
             'diff.patch' => $this->git("diff {$base} {$end}", 'reading the diff'),
@@ -285,14 +284,16 @@ class ReviewCommand extends Command
             'changed-files.txt' => $this->git("diff --name-only {$base} {$end}", 'listing the changed files'),
         ];
 
-        $unreadableSpec = null;
+        $unreadableIssue = null;
+        $unreadableReason = null;
 
         if ($issue !== null) {
             $spec = $issues->fetch($issue);
-            $files['spec.md'] = $spec['contents'];
+            $files['spec.md'] = $spec->contents;
 
-            if (! $spec['readable']) {
-                $unreadableSpec = ['issue' => $issue, 'reason' => $spec['reason']];
+            if (! $spec->readable) {
+                $unreadableIssue = $issue;
+                $unreadableReason = $spec->reason;
             }
         }
 
@@ -307,7 +308,7 @@ class ReviewCommand extends Command
             $paths[$name] = substr("{$directory}/{$name}", strlen(base_path()) + 1);
         }
 
-        return ['paths' => $paths, 'unreadableSpec' => $unreadableSpec];
+        return new ReviewMaterial($paths, $unreadableIssue, $unreadableReason);
     }
 
     private function clearMaterial(): void
