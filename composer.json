@@ -13,7 +13,7 @@
         "php": "^8.3",
         "inertiajs/inertia-laravel": "^3.0",
         "laravel/fortify": "^1.37.2",
-        "laravel/framework": "^13.17",
+        "laravel/framework": "^13.44.1",
         "laravel/mcp": "^1.2",
         "laravel/passport": "^13.11",
         "laravel/pennant": "^1.28",

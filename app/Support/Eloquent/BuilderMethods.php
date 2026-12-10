@@ -57,7 +57,7 @@ final class BuilderMethods
         'havingNested', 'havingNotBetween', 'havingNotNull', 'havingNull', 'havingRaw', 'hydrate',
         'ignoreIndex', 'implode', 'inOrderOf', 'inRandomOrder', 'incrementOrCreate', 'join', 'joinLateral',
         'joinSub', 'joinWhere', 'latest', 'lazy', 'lazyById', 'lazyByIdDesc', 'leftJoin', 'leftJoinLateral',
-        'leftJoinSub', 'leftJoinWhere', 'limit', 'lock', 'lockForUpdate', 'macro', 'macroCall', 'make',
+        'leftJoinSub', 'leftJoinWhere', 'limit', 'lock', 'lockForNoKeyUpdate', 'lockForUpdate', 'macro', 'macroCall', 'make',
         'max', 'mergeBindings', 'mergeConstraintsFrom', 'mergeWheres', 'min', 'mixin', 'modelKeys',
         'newModelInstance', 'newQuery', 'numericAggregate', 'offset', 'oldest', 'onClone', 'onDelete',
         'orDoesntHave', 'orDoesntHaveMorph', 'orHas', 'orHasMorph', 'orHaving', 'orHavingBetween',
