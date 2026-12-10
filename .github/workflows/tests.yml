@@ -2,6 +2,7 @@ name: tests
 
 on:
   push:
+    # GitHub Actions requires static branch names here; update if SHIPKIT_TRUNK is not `main`.
     branches:
       - main
   # Pull requests from Dependabot, outside contributors, or opt-in approval mode.
@@ -39,6 +40,16 @@ jobs:
 
       - name: Run CI Checks
         run: composer ci:check
+
+      - name: Audit dependencies (non-blocking)
+        continue-on-error: true
+        run: |
+          if ! composer audit --locked --abandoned=report --no-interaction; then
+            echo "::warning::composer audit reported security advisories in composer.lock."
+          fi
+          if ! npm audit --omit=dev; then
+            echo "::warning::npm audit reported production security advisories in package-lock.json."
+          fi
 
       # Refuse a push or pull request that deletes, thins, or skips a test .ai/rules/enforcement.md
       # pairs with a rule, unless a commit says why with a Weakens-check trailer. A new branch has no before.
@@ -182,7 +193,7 @@ jobs:
   # deploy hook URL; without it this job does nothing.
   deploy:
     needs: [ci, flags-on, concurrency]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', vars.SHIPKIT_TRUNK || 'main')
     runs-on: ubuntu-latest
 
     env:

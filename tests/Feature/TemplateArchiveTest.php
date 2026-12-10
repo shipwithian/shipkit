@@ -16,7 +16,6 @@ const ARCHIVE_EXCLUDED = [
     '.github/scripts/fresh-project.sh' => 'the script behind the template\'s fresh-project workflow',
     'docs/how-shipkit-was-built.md' => 'ShipKit\'s own story, not a new project\'s',
     'tests/Feature/TemplatePackageTest.php' => 'tests how the template is packaged, which a new project is not',
-    'docs/branch-protection.md' => 'the template maintainer\'s runbook for protecting its main branch',
 ];
 
 it('ships every tracked file in the installer archive except the documented few', function () {
@@ -31,11 +30,25 @@ it('ships every tracked file in the installer archive except the documented few'
     $attributes = new Process(['git', 'check-attr', 'export-ignore', '--', ...$files], base_path());
     $attributes->mustRun();
 
-    $dropped = [];
+    $ignored = [];
 
     foreach (explode("\n", $attributes->getOutput()) as $line) {
-        if (preg_match('/^(.+): export-ignore: set$/', $line, $match) && ! array_key_exists($match[1], ARCHIVE_EXCLUDED)) {
-            $dropped[] = "{$match[1]} is left out of the installer archive by .gitattributes, so new projects will not receive it: anchor the pattern with a leading slash, or list the file in ARCHIVE_EXCLUDED with the reason";
+        if (preg_match('/^(.+): export-ignore: set$/', $line, $match)) {
+            $ignored[] = $match[1];
+        }
+    }
+
+    $dropped = [];
+
+    foreach ($ignored as $path) {
+        if (! array_key_exists($path, ARCHIVE_EXCLUDED)) {
+            $dropped[] = "{$path} is left out of the installer archive by .gitattributes, so new projects will not receive it: anchor the pattern with a leading slash, or list the file in ARCHIVE_EXCLUDED with the reason";
+        }
+    }
+
+    foreach (array_keys(ARCHIVE_EXCLUDED) as $documented) {
+        if (! in_array($documented, $ignored, true)) {
+            $dropped[] = "{$documented} is listed in ARCHIVE_EXCLUDED, but is not marked export-ignore in .gitattributes: remove the stale entry";
         }
     }
 

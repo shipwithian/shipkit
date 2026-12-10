@@ -16,6 +16,8 @@ With `shipkit.workflow.require_approval` set to `false` (the default), the trunk
 | Require pull requests | **off**           | Changes are pushed in small increments. `shipkit:ship` runs every check before the push, and CI decides the deploy after. |
 | Bypass list           | none              | Nobody needs to rewrite the trunk.                                                                                        |
 
+Replace `OWNER/REPO` with your GitHub repository (and `main` with your configured `SHIPKIT_TRUNK` if different):
+
 ```bash
 gh api repos/OWNER/REPO/rulesets --method POST --input - <<'EOF'
 {
@@ -38,7 +40,7 @@ By default (`SHIPKIT_SHIP_REVIEW=now`), `shipkit:ship` runs `shipkit:review` loc
 
 1. Set `SHIPKIT_SHIP_REVIEW=ci` (in `.env` or as a repository variable `gh variable set SHIPKIT_SHIP_REVIEW --body ci`).
 2. Add the team API key secret for the configured runner (`gh secret set ANTHROPIC_API_KEY` for `claude`, or `gh secret set OPENAI_API_KEY` for `codex`).
-3. `.github/workflows/review.yml` runs `php artisan shipkit:review` on pushes to the trunk, sets the `shipkit/review` status, and assigns any filed `review` issue to the commit author.
+3. `.github/workflows/review.yml` runs `php artisan shipkit:review` on pushes to the trunk and on same-repo pull requests, sets the `shipkit/review` status, and assigns any filed `review` issue to the commit author (or comments on the pull request). Fork pull requests are excluded so repository API secrets are never exposed to forks.
 
 ## Auditing unreviewed pushes
 
@@ -50,7 +52,7 @@ Teams that require human approval before code lands (for compliance or while onb
 
 1. Set `SHIPKIT_REQUIRE_APPROVAL=true` (and optionally `SHIPKIT_APPROVALS=1` and `shipkit.workflow.approval_bypass_actors` in `config/shipkit.php` so trusted maintainers can bypass while others go through approval).
 2. Run `php artisan shipkit:doctor --fix` to update the trunk ruleset with `pull_request` approval and `required_status_checks` (`ci`, `flags-on`, `concurrency (mysql)`, `concurrency (pgsql)`).
-3. Developers commit on a short-lived local branch and run `php artisan shipkit:ship` (or `--pr`), which rebases onto the trunk, runs `composer ci:check` and `shipkit:checks`, pushes the branch, opens or updates a pull request, and runs `php artisan shipkit:review --pr=<number> --publish`.
+3. Developers commit on a short-lived local branch and run `php artisan shipkit:ship` (or `--pr`), which rebases onto the trunk, runs `composer ci:check` and `shipkit:checks`, pushes the branch, opens or updates a pull request, and either runs `php artisan shipkit:review --pr=<number> --publish` locally (`SHIPKIT_SHIP_REVIEW=now`) or lets `.github/workflows/review.yml` review the same-repo pull request in CI (`SHIPKIT_SHIP_REVIEW=ci`).
 
 ## Outside contributors
 

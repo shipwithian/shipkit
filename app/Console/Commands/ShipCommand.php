@@ -159,6 +159,12 @@ class ShipCommand extends Command
         $action = $created ? 'opened' : 'updated';
         $this->components->info("Pushed {$count} ".($count === 1 ? 'commit' : 'commits')." to `{$branch}` and {$action} pull request #{$prNumber}: {$prUrl}");
 
+        if ($review === 'ci') {
+            $this->components->info('The pull request review will run in GitHub Actions.');
+
+            return self::SUCCESS;
+        }
+
         if ($review !== 'now') {
             $this->components->info("Review the pull request when ready: php artisan shipkit:review --pr={$prNumber} --publish");
 

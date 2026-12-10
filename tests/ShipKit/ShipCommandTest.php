@@ -530,6 +530,29 @@ it('reuses an existing open pull request when shipping a topic branch with --pr 
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
 });
 
+it('leaves pull request review to GitHub Actions when shipping with --pr --review=ci', function () {
+    config(['shipkit.ship.review' => 'ci']);
+    shipWithout('claude', 'codex');
+    fakeShip([
+        'git rev-parse --abbrev-ref HEAD' => Process::result("feat/order-total\n"),
+        "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result("ANTHROPIC_API_KEY\n"),
+        "git push --quiet --force-with-lease -u origin 'feat/order-total'" => Process::result(),
+        "gh pr view 'feat/order-total' --repo 'acme/cafe' --json number,url" => Process::result((string) json_encode([
+            'number' => 42,
+            'url' => 'https://github.com/acme/cafe/pull/42',
+        ])),
+    ]);
+
+    expect(Artisan::call('shipkit:ship', ['--pr' => true]))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('updated pull request #42: https://github.com/acme/cafe/pull/42')
+        ->toContain('The pull request review will run in GitHub Actions.')
+        ->not->toContain('php artisan shipkit:review --pr=42');
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'codex exec '));
+});
+
 it('warns and ships using the codex fallback when claude is missing on PATH', function () {
     shipWithout('claude');
     fakeShip([
