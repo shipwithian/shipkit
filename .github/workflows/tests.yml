@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-  # Only Dependabot opens pull requests; everything else is pushed to main with shipkit:ship.
+  # Pull requests from Dependabot, outside contributors, or opt-in approval mode.
   pull_request:
 
 permissions:
@@ -40,14 +40,24 @@ jobs:
       - name: Run CI Checks
         run: composer ci:check
 
-      # Refuse a push that deletes, thins, or skips a test .ai/rules/enforcement.md pairs with a
-      # rule, unless a commit says why with a Weakens-check trailer. A new branch has no before.
+      # Refuse a push or pull request that deletes, thins, or skips a test .ai/rules/enforcement.md
+      # pairs with a rule, unless a commit says why with a Weakens-check trailer. A new branch has no before.
       - name: Refuse weakened checks
-        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        if: >-
+          (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000') ||
+          github.event_name == 'pull_request'
         env:
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
-        run: php artisan shipkit:checks "${BEFORE}..${AFTER}"
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            php artisan shipkit:checks "${PR_BASE}..${PR_HEAD}"
+          else
+            php artisan shipkit:checks "${PUSH_BEFORE}..${PUSH_AFTER}"
+          fi
 
   # The suite again with every flag in app/Flags switched on, so unfinished work merged behind a
   # flag is tested on as well as off. Without flags there is nothing more to test.

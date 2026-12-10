@@ -24,8 +24,9 @@ use Symfony\Component\Process\ExecutableFinder;
  */
 #[Signature('shipkit:review
     {range? : The commits to review, such as 1a2b3c4..5d6e7f8; the unpushed commits, origin/<trunk>..HEAD, by default}
+    {--pr= : Review a GitHub pull request by number; with --publish, posts findings as a PR comment instead of a review issue}
     {--issue= : The spec issue to review against; read from "Refs #", "Implements #" or "Closes #" in the commit messages by default}
-    {--publish : Set the shipkit/review status on the last commit, and file the findings as a review issue}')]
+    {--publish : Set the shipkit/review status on the last commit, and file the findings as a review issue (or PR comment with --pr)}')]
 #[Description('Review a range of commits with review-diff in a fresh session, and optionally publish the findings to GitHub')]
 class ReviewCommand extends Command
 {
@@ -45,8 +46,10 @@ class ReviewCommand extends Command
     public function handle(ExecutableFinder $executables, ReviewRunners $runners, IssueSpec $issues): int
     {
         try {
+            $pullRequest = $this->pullRequestOption();
             $runner = $runners->configured();
-            $programs = [$runner->binary() => $runner->installSite()] + ($this->option('publish') ? ['gh' => 'https://cli.github.com'] : []);
+            $needsGitHub = (bool) $this->option('publish') || $pullRequest !== null;
+            $programs = [$runner->binary() => $runner->installSite()] + ($needsGitHub ? ['gh' => 'https://cli.github.com'] : []);
 
             foreach ($programs as $program => $site) {
                 if ($executables->find($program) === null) {
@@ -54,11 +57,15 @@ class ReviewCommand extends Command
                 }
             }
 
-            $repository = $this->option('publish')
-                ? ($this->gitHubRepository() ?? throw new RuntimeException('The origin remote is not on GitHub, so there is nowhere to publish the review.'))
+            $repository = $needsGitHub
+                ? ($this->gitHubRepository() ?? throw new RuntimeException($pullRequest !== null
+                    ? 'The origin remote is not on GitHub, so pull requests cannot be reviewed.'
+                    : 'The origin remote is not on GitHub, so there is nowhere to publish the review.'))
                 : null;
 
-            [$base, $end] = $this->range();
+            [$base, $end] = $pullRequest !== null
+                ? $this->pullRequestRange((string) $repository, $pullRequest)
+                : $this->range();
             $issue = $this->stringOption('issue') ?? $this->specIssue($this->git("log --format=%B {$base}..{$end}", 'reading the commit messages'));
             ['paths' => $material, 'unreadableSpec' => $unreadableSpec] = $this->gatherMaterial($base, $end, $issue, $issues);
 
@@ -84,27 +91,85 @@ class ReviewCommand extends Command
 
         $summary = $this->summary($review['findings']);
 
-        if ($repository === null) {
+        if (! $this->option('publish')) {
             $this->components->info("Reviewed {$base}..{$end}: {$summary}.");
 
             return self::SUCCESS;
         }
 
         try {
-            $issueUrl = $this->publish($repository, $base, $end, $review, $unreadableSpec['issue'] ?? null);
+            $publishedUrl = $this->publish((string) $repository, $base, $end, $review, $unreadableSpec['issue'] ?? null, $pullRequest);
         } catch (RuntimeException $exception) {
             $this->components->error('Not published: '.$exception->getMessage()." The review found {$summary}; run it again with --publish.");
 
             return self::FAILURE;
         }
 
-        $this->components->info("Reviewed {$base}..{$end}: {$summary}. Set ".self::STATUS_CONTEXT.' on '.substr($end, 0, 7).($issueUrl === null ? '.' : ", and filed the findings: {$issueUrl}"));
+        $publishedSuffix = match (true) {
+            $publishedUrl === null => '.',
+            $pullRequest !== null => ", and commented on pull request #{$pullRequest}: {$publishedUrl}",
+            default => ", and filed the findings: {$publishedUrl}",
+        };
 
-        if ($issueUrl !== null) {
+        $this->components->info("Reviewed {$base}..{$end}: {$summary}. Set ".self::STATUS_CONTEXT.' on '.substr($end, 0, 7).$publishedSuffix);
+
+        if ($publishedUrl !== null && $pullRequest === null) {
             $this->components->warn('Fix these in the next increment, before new work.');
         }
 
         return self::SUCCESS;
+    }
+
+    private function pullRequestOption(): ?string
+    {
+        $pr = $this->stringOption('pr');
+
+        if ($pr === null) {
+            return null;
+        }
+
+        if ($this->stringOption('range') !== null) {
+            throw new RuntimeException('Pass either a commit range or --pr, not both.');
+        }
+
+        if (! ctype_digit($pr)) {
+            throw new RuntimeException("--pr must be a pull request number; got \"{$pr}\".");
+        }
+
+        return $pr;
+    }
+
+    /**
+     * Resolve a pull request's base and head commit SHAs, fetching them when not present locally
+     * (such as a pull request opened from a fork).
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function pullRequestRange(string $repository, string $pr): array
+    {
+        $raw = $this->gh('gh pr view '.escapeshellarg($pr).' --repo '.escapeshellarg($repository).' --json baseRefOid,headRefOid', "reading pull request #{$pr}");
+        $decoded = json_decode($raw, true);
+
+        if (! is_array($decoded) || ! is_string($decoded['baseRefOid'] ?? null) || ! is_string($decoded['headRefOid'] ?? null) || $decoded['baseRefOid'] === '' || $decoded['headRefOid'] === '') {
+            throw new RuntimeException("GitHub did not return base and head commits for pull request #{$pr}.");
+        }
+
+        $base = $decoded['baseRefOid'];
+        $head = $decoded['headRefOid'];
+
+        if (Process::run('git cat-file -e '.escapeshellarg("{$base}^{commit}"))->failed()) {
+            $this->git('fetch --quiet origin '.escapeshellarg($base), "fetching base commit {$base}");
+        }
+
+        if (Process::run('git cat-file -e '.escapeshellarg("{$head}^{commit}"))->failed()) {
+            $this->git('fetch --quiet origin '.escapeshellarg("pull/{$pr}/head"), "fetching pull request #{$pr}");
+        }
+
+        if ((int) trim($this->git("rev-list --count {$base}..{$head}", "counting the commits in pull request #{$pr}")) === 0) {
+            throw new RuntimeException("There are no commits to review in pull request #{$pr}.");
+        }
+
+        return [$base, $head];
     }
 
     /**
@@ -213,40 +278,51 @@ class ReviewCommand extends Command
     }
 
     /**
-     * File the findings as one review issue when there are any, and set the commit status. The
-     * status is set even when GitHub refuses the issue, so the commit still records its review.
+     * File the findings as one review issue (or a PR comment with `--pr`) when there are any, and
+     * set the commit status. The status is set even when GitHub refuses the issue or comment, so
+     * the commit still records its review.
      *
      * @param  array{findings: list<array{severity: string, summary: string}>, report: string}  $review
-     * @return string|null the issue's URL, or null when there was nothing to file
+     * @return string|null the issue or comment URL, or null when there was nothing to file
      */
-    private function publish(string $repository, string $base, string $end, array $review, ?string $unreadableIssue): ?string
+    private function publish(string $repository, string $base, string $end, array $review, ?string $unreadableIssue, ?string $pullRequest): ?string
     {
         $toChange = array_values(array_filter($review['findings'], fn (array $finding): bool => $finding['severity'] !== 'note'));
         $fixFirst = array_filter($toChange, fn (array $finding): bool => $finding['severity'] === 'fix-first') !== [];
-        $issueUrl = null;
-        $issueRefused = null;
+        $publishedUrl = null;
+        $publishRefused = null;
 
         if ($toChange !== []) {
             $short = substr($end, 0, 7);
+            $intro = $pullRequest !== null
+                ? 'Findings from reviewing `'.substr($base, 0, 7)."..{$short}` for pull request #{$pullRequest} in a fresh session that did not write the code."
+                : 'Findings from reviewing `'.substr($base, 0, 7)."..{$short}` in a fresh session that did not write the code. Fix them in the next increment, before new work, and close this issue from that commit (\"Fixes #<this issue>\").";
+            $footer = $pullRequest !== null
+                ? "_Filed by `php artisan shipkit:review --pr={$pullRequest} --publish`._"
+                : '_Filed by `php artisan shipkit:review --publish`._';
+
             $body = implode("\n\n", array_filter([
                 self::ISSUE_MARKER,
-                'Findings from reviewing `'.substr($base, 0, 7)."..{$short}` in a fresh session that did not write the code. Fix them in the next increment, before new work, and close this issue from that commit (\"Fixes #<this issue>\").",
+                $intro,
                 $unreadableIssue === null ? null : "> [!WARNING]\n> ".$this->unreadableSpecWarning($unreadableIssue),
                 implode("\n", array_map(fn (array $finding): string => "- [ ] **{$finding['severity']}:** {$finding['summary']}", $toChange)),
                 "<details><summary>Full report</summary>\n\n{$review['report']}\n\n</details>",
-                '_Filed by `php artisan shipkit:review --publish`._',
+                $footer,
             ]));
 
             $file = tempnam(sys_get_temp_dir(), 'shipkit-review-');
             file_put_contents((string) $file, $body);
 
-            $assignee = $this->resolveAssignee($repository, $end);
-            $createCommand = 'gh issue create --repo '.escapeshellarg($repository).' --label '.self::ISSUE_LABEL.' --title '.escapeshellarg("Review findings for {$short}").' --body-file '.escapeshellarg((string) $file);
-
             try {
-                $issueUrl = $this->createReviewIssue($createCommand, $assignee);
+                if ($pullRequest !== null) {
+                    $publishedUrl = trim($this->gh('gh pr comment '.escapeshellarg($pullRequest).' --repo '.escapeshellarg($repository).' --body-file '.escapeshellarg((string) $file), "commenting on pull request #{$pullRequest}"));
+                } else {
+                    $assignee = $this->resolveAssignee($repository, $end);
+                    $createCommand = 'gh issue create --repo '.escapeshellarg($repository).' --label '.self::ISSUE_LABEL.' --title '.escapeshellarg("Review findings for {$short}").' --body-file '.escapeshellarg((string) $file);
+                    $publishedUrl = $this->createReviewIssue($createCommand, $assignee);
+                }
             } catch (RuntimeException $exception) {
-                $issueRefused = $exception;
+                $publishRefused = $exception;
             } finally {
                 @unlink((string) $file);
             }
@@ -255,13 +331,13 @@ class ReviewCommand extends Command
         $state = $fixFirst ? 'failure' : 'success';
         $statusDescription = $this->statusDescription($this->summary($review['findings']), $unreadableIssue);
 
-        $this->gh("gh api repos/{$repository}/statuses/{$end} -f state={$state} -f context=".self::STATUS_CONTEXT.' -f '.escapeshellarg("description={$statusDescription}").($issueUrl === null ? '' : ' -f '.escapeshellarg("target_url={$issueUrl}")), 'setting the '.self::STATUS_CONTEXT.' status');
+        $this->gh("gh api repos/{$repository}/statuses/{$end} -f state={$state} -f context=".self::STATUS_CONTEXT.' -f '.escapeshellarg("description={$statusDescription}").($publishedUrl === null ? '' : ' -f '.escapeshellarg("target_url={$publishedUrl}")), 'setting the '.self::STATUS_CONTEXT.' status');
 
-        if ($issueRefused !== null) {
-            throw $issueRefused;
+        if ($publishRefused !== null) {
+            throw $publishRefused;
         }
 
-        return $issueUrl;
+        return $publishedUrl;
     }
 
     private function statusDescription(string $summary, ?string $unreadableIssue): string

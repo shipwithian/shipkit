@@ -67,16 +67,16 @@ function fakeIssueSpec(string $title, string $body = '', array $comments = []): 
 }
 
 /**
- * Fake `gh issue create` while capturing the markdown written to its `--body-file`.
+ * Fake `gh issue create` or `gh pr comment` while capturing the markdown written to `--body-file`.
  */
-function captureIssueBody(?string &$body): Closure
+function captureIssueBody(?string &$body, string $url = "https://github.com/acme/cafe/issues/90\n"): Closure
 {
-    return function ($process) use (&$body): FakeProcessResult {
+    return function ($process) use (&$body, $url): FakeProcessResult {
         if (preg_match("/--body-file '([^']+)'/", $process->command, $match)) {
             $body = (string) file_get_contents($match[1]);
         }
 
-        return Process::result("https://github.com/acme/cafe/issues/90\n");
+        return Process::result($url);
     };
 }
 
@@ -675,3 +675,65 @@ it('publishes nothing when a codex axis returns no result, and reports the ERROR
 
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue create') || str_contains($process->command, '/statuses/'));
 });
+
+it('reviews a pull request by number and posts findings as a PR comment instead of a review issue', function () {
+    $commentBody = null;
+
+    fakeReview([
+        ['severity' => 'fix-next', 'summary' => 'app/Models/Order.php: missing ensure method'],
+    ], [
+        "gh pr view '42' --repo 'acme/cafe' --json baseRefOid,headRefOid" => Process::result((string) json_encode([
+            'baseRefOid' => REVIEW_BASE,
+            'headRefOid' => REVIEW_END,
+        ])),
+        "git cat-file -e '".REVIEW_BASE."^{commit}'" => Process::result(),
+        "git cat-file -e '".REVIEW_END."^{commit}'" => Process::result(),
+        'gh pr comment *' => captureIssueBody($commentBody, "https://github.com/acme/cafe/pull/42#issuecomment-1\n"),
+    ]);
+
+    expect(Artisan::call('shipkit:review', ['--pr' => '42', '--publish' => true]))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('commented on pull request #42: https://github.com/acme/cafe/pull/42#issuecomment-1');
+
+    expect($commentBody)
+        ->toContain('pull request #42')
+        ->toContain('app/Models/Order.php: missing ensure method')
+        ->toContain('php artisan shipkit:review --pr=42 --publish');
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue create'));
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END.' -f state=success -f context=shipkit/review ')
+        && str_contains($process->command, 'target_url=https://github.com/acme/cafe/pull/42#issuecomment-1'));
+});
+
+it('fetches fork pull request commits when missing locally and skips commenting when there are no actionable findings', function () {
+    fakeReview([], [
+        "gh pr view '42' --repo 'acme/cafe' --json baseRefOid,headRefOid" => Process::result((string) json_encode([
+            'baseRefOid' => REVIEW_BASE,
+            'headRefOid' => REVIEW_END,
+        ])),
+        "git cat-file -e '".REVIEW_BASE."^{commit}'" => Process::result('', '', 1),
+        "git fetch --quiet origin '".REVIEW_BASE."'" => Process::result(),
+        "git cat-file -e '".REVIEW_END."^{commit}'" => Process::result('', '', 1),
+        "git fetch --quiet origin 'pull/42/head'" => Process::result(),
+    ]);
+
+    $this->artisan('shipkit:review --pr=42 --publish')->assertSuccessful();
+
+    Process::assertRan("git fetch --quiet origin '".REVIEW_BASE."'");
+    Process::assertRan("git fetch --quiet origin 'pull/42/head'");
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh pr comment') || str_starts_with($process->command, 'gh issue create'));
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END.' -f state=success -f context=shipkit/review '));
+});
+
+it('refuses invalid --pr values or combining --pr with a positional range', function (string $command, string $message) {
+    fakeReview();
+
+    $this->artisan($command)
+        ->expectsOutputToContain($message)
+        ->assertFailed();
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
+})->with([
+    'non-numeric pr' => ['shipkit:review --pr=abc', '--pr must be a pull request number'],
+    'both range and pr' => ['shipkit:review abc1234..def5678 --pr=42', 'Pass either a commit range or --pr, not both'],
+]);
