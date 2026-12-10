@@ -549,7 +549,10 @@ it('requires pull request approval and status checks on the trunk ruleset when r
     ]);
 
     fakeGitHub([
-        TRUNK_RULES_LOOKUP => Process::result("deletion,non_fast_forward\n"),
+        'gh api repos/acme/cafe/rules/branches/main' => Process::result((string) json_encode([
+            ['type' => 'deletion'],
+            ['type' => 'non_fast_forward'],
+        ])),
         TRUNK_RULESET_ID_LOOKUP => Process::result("\n"),
         TRUNK_RULESET_CREATE => Process::result(),
     ]);
@@ -571,11 +574,47 @@ it('requires pull request approval and status checks on the trunk ruleset when r
     });
 });
 
-it('passes when require_approval is true and all approval rules are active on the trunk', function () {
-    config(['shipkit.workflow.require_approval' => true]);
+it('verifies the approval count and required CI status checks when require_approval is true', function (array $rules, bool $passes) {
+    config([
+        'shipkit.workflow.require_approval' => true,
+        'shipkit.workflow.approvals' => 2,
+    ]);
     fakeGitHub([
-        TRUNK_RULES_LOOKUP => Process::result("deletion,non_fast_forward,pull_request,required_status_checks\n"),
+        'gh api repos/acme/cafe/rules/branches/main' => Process::result((string) json_encode($rules)),
     ]);
 
-    $this->artisan('shipkit:doctor')->assertSuccessful();
-});
+    $command = $this->artisan('shipkit:doctor');
+    $passes ? $command->assertSuccessful()->run() : $command->assertFailed()->run();
+})->with([
+    'all rules met' => [[
+        ['type' => 'deletion'],
+        ['type' => 'non_fast_forward'],
+        ['type' => 'pull_request', 'parameters' => ['required_approving_review_count' => 2]],
+        ['type' => 'required_status_checks', 'parameters' => ['required_status_checks' => [
+            ['context' => 'ci'],
+            ['context' => 'flags-on'],
+            ['context' => 'concurrency (mysql)'],
+            ['context' => 'concurrency (pgsql)'],
+        ]]],
+    ], true],
+    'too few approvals' => [[
+        ['type' => 'deletion'],
+        ['type' => 'non_fast_forward'],
+        ['type' => 'pull_request', 'parameters' => ['required_approving_review_count' => 1]],
+        ['type' => 'required_status_checks', 'parameters' => ['required_status_checks' => [
+            ['context' => 'ci'],
+            ['context' => 'flags-on'],
+            ['context' => 'concurrency (mysql)'],
+            ['context' => 'concurrency (pgsql)'],
+        ]]],
+    ], false],
+    'missing concurrency check' => [[
+        ['type' => 'deletion'],
+        ['type' => 'non_fast_forward'],
+        ['type' => 'pull_request', 'parameters' => ['required_approving_review_count' => 2]],
+        ['type' => 'required_status_checks', 'parameters' => ['required_status_checks' => [
+            ['context' => 'ci'],
+            ['context' => 'flags-on'],
+        ]]],
+    ], false],
+]);

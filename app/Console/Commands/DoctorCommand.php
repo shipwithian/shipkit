@@ -51,13 +51,6 @@ class DoctorCommand extends Command
     private const array TRUNK_RULES = ['deletion', 'non_fast_forward'];
 
     /**
-     * Additional rule types enforced when `shipkit.workflow.require_approval` is enabled.
-     *
-     * @var list<string>
-     */
-    private const array APPROVAL_RULES = ['pull_request', 'required_status_checks'];
-
-    /**
      * Required status check contexts when `shipkit.workflow.require_approval` is enabled.
      *
      * @var list<string>
@@ -287,7 +280,9 @@ class DoctorCommand extends Command
 
         $defaultBranch = Process::run("gh api repos/{$repository} --jq .default_branch");
         $trunkBranch = Process::run("gh api repos/{$repository}/branches/{$trunk} --jq .name");
-        $trunkRules = Process::run("gh api repos/{$repository}/rules/branches/{$trunk} --jq ".escapeshellarg('[.[].type] | join(",")'));
+        $trunkRules = $this->requiresApproval()
+            ? Process::run("gh api repos/{$repository}/rules/branches/{$trunk}")
+            : Process::run("gh api repos/{$repository}/rules/branches/{$trunk} --jq ".escapeshellarg('[.[].type] | join(",")'));
         $reviewLabel = Process::run("gh api repos/{$repository}/labels/".ReviewCommand::ISSUE_LABEL.' --jq .name');
         $staging = $trunk === 'staging' ? null : Process::run("gh api repos/{$repository}/branches/staging --jq .name");
 
@@ -492,15 +487,51 @@ class DoctorCommand extends Command
     }
 
     /**
-     * Whether the comma-separated rule types GitHub enforces on the trunk include every required rule.
+     * Whether GitHub enforces every required rule on the trunk. When `require_approval` is true,
+     * checks the full rule payload for the configured approval count and required CI check contexts.
      */
-    private function protectsTheTrunk(string $ruleTypes): bool
+    private function protectsTheTrunk(string $rulesOutput): bool
     {
-        $required = $this->requiresApproval()
-            ? [...self::TRUNK_RULES, ...self::APPROVAL_RULES]
-            : self::TRUNK_RULES;
+        if (! $this->requiresApproval()) {
+            return array_diff(self::TRUNK_RULES, explode(',', trim($rulesOutput))) === [];
+        }
 
-        return array_diff($required, explode(',', trim($ruleTypes))) === [];
+        $rules = json_decode($rulesOutput, true);
+
+        if (! is_array($rules)) {
+            return false;
+        }
+
+        $types = [];
+        $approvalsMet = false;
+        $checksMet = false;
+        $requiredApprovals = max(1, (int) config('shipkit.workflow.approvals', 1));
+
+        foreach ($rules as $rule) {
+            if (! is_array($rule) || ! is_string($rule['type'] ?? null)) {
+                continue;
+            }
+
+            $types[] = $rule['type'];
+            $parameters = is_array($rule['parameters'] ?? null) ? $rule['parameters'] : [];
+
+            if ($rule['type'] === 'pull_request' && (int) ($parameters['required_approving_review_count'] ?? 0) >= $requiredApprovals) {
+                $approvalsMet = true;
+            }
+
+            if ($rule['type'] === 'required_status_checks' && is_array($parameters['required_status_checks'] ?? null)) {
+                $contexts = array_values(array_filter(array_map(
+                    fn (mixed $check): ?string => is_array($check) && is_string($check['context'] ?? null) ? $check['context'] : null,
+                    $parameters['required_status_checks'],
+                )));
+
+                if (array_diff(self::REQUIRED_STATUS_CHECKS, $contexts) === []) {
+                    $checksMet = true;
+                }
+            }
+        }
+
+        return array_diff(self::TRUNK_RULES, $types) === [] && $approvalsMet && $checksMet;
     }
 
     /**
