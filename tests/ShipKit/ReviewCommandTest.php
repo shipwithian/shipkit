@@ -52,6 +52,20 @@ function reviewerFinds(array $findings, string $report = "## Standards\n\nThe re
 }
 
 /**
+ * Fake JSON returned by `gh issue view <n> --json title,body,comments`.
+ *
+ * @param  list<array{author: array{login: string}, body: string}>  $comments
+ */
+function fakeIssueSpec(string $title, string $body = '', array $comments = []): FakeProcessResult
+{
+    return Process::result((string) json_encode([
+        'title' => $title,
+        'body' => $body,
+        'comments' => $comments,
+    ]));
+}
+
+/**
  * Fake two unpushed commits on the trunk `main`, whose messages refer to spec #41, reviewed by a
  * session that finds the given findings.
  *
@@ -72,12 +86,7 @@ function fakeReview(array $findings = [], array $overrides = []): void
         'git diff '.REVIEW_BASE.' '.REVIEW_END => Process::result("diff --git a/app/Models/Order.php b/app/Models/Order.php\n+// a change\n"),
         "git log --format='%h %s%n%n%b' {$range}" => Process::result("4a3821c Add the order total\n\nRefs #41\n"),
         'git diff --name-only '.REVIEW_BASE.' '.REVIEW_END => Process::result("app/Models/Order.php\n"),
-        "gh issue view '41' --json number,title,body,comments" => Process::result((string) json_encode([
-            'number' => 41,
-            'title' => 'the spec',
-            'body' => 'Implement the order total.',
-            'comments' => [],
-        ])),
+        "gh issue view '41' --json title,body,comments" => fakeIssueSpec('the spec', 'Implement the order total.'),
         'claude -p *' => reviewerFinds($findings),
         'git remote get-url origin' => Process::result("git@github.com:acme/cafe.git\n"),
         'gh issue create *' => Process::result("https://github.com/acme/cafe/issues/90\n"),
@@ -179,12 +188,7 @@ it('refuses a range whose start is not an ancestor of its end, whose diff would 
 
 it('reviews against the issue it is given', function () {
     fakeReview(overrides: [
-        "gh issue view '7' --json number,title,body,comments" => Process::result((string) json_encode([
-            'number' => 7,
-            'title' => 'another spec',
-            'body' => 'Body of #7.',
-            'comments' => [],
-        ])),
+        "gh issue view '7' --json title,body,comments" => fakeIssueSpec('another spec', 'Body of #7.'),
     ]);
 
     $this->artisan('shipkit:review --issue=7')->assertSuccessful();
@@ -196,14 +200,11 @@ it('fetches the spec issue as JSON so non-TTY gh calls populate spec.md with tit
     $specContents = null;
 
     fakeReview(overrides: [
-        "gh issue view '41' --json number,title,body,comments" => Process::result((string) json_encode([
-            'number' => 41,
-            'title' => 'Order total spec',
-            'body' => 'Add an Order::total() method.',
-            'comments' => [
-                ['author' => ['login' => 'alice'], 'body' => 'Also cover zero-line orders.'],
-            ],
-        ])),
+        "gh issue view '41' --json title,body,comments" => fakeIssueSpec(
+            'Order total spec',
+            'Add an Order::total() method.',
+            [['author' => ['login' => 'alice'], 'body' => 'Also cover zero-line orders.']],
+        ),
         'claude -p *' => function () use (&$specContents) {
             $specContents = (string) file_get_contents(storage_path(ReviewContract::MATERIAL_DIRECTORY.'/spec.md'));
 
@@ -220,6 +221,26 @@ it('fetches the spec issue as JSON so non-TTY gh calls populate spec.md with tit
         ->toContain('**@alice:**')
         ->toContain('Also cover zero-line orders.');
 });
+
+it('writes the unreadable fallback to spec.md when gh issue view fails or returns invalid JSON', function (Closure $ghResult) {
+    $specContents = null;
+
+    fakeReview(overrides: [
+        "gh issue view '41' --json title,body,comments" => $ghResult(),
+        'claude -p *' => function () use (&$specContents) {
+            $specContents = (string) file_get_contents(storage_path(ReviewContract::MATERIAL_DIRECTORY.'/spec.md'));
+
+            return reviewerFinds([]);
+        },
+    ]);
+
+    $this->artisan('shipkit:review')->assertSuccessful();
+
+    expect($specContents)->toBe("Issue #41 could not be read.\n");
+})->with([
+    'gh fails' => [fn (): FakeProcessResult => Process::result('', 'GraphQL: Could not resolve to an Issue', 1)],
+    'invalid json' => [fn (): FakeProcessResult => Process::result('not json')],
+]);
 
 it('refuses a range with no commits, or one it cannot read', function (string $arguments, Closure $overrides, string $message) {
     fakeReview(overrides: $overrides());
@@ -473,7 +494,7 @@ it('refuses unsupported review runners including antigravity with clear guidance
         ->expectsOutputToContain($message)
         ->assertFailed();
 })->with([
-    'antigravity' => ['antigravity', 'not supported yet'],
+    'antigravity' => ['antigravity', 'Use one of: claude, codex.'],
     'unknown' => ['mystery', 'Unsupported shipkit.review.runner'],
 ]);
 

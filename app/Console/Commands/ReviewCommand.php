@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Console\Commands\Concerns\ReadsGitHubRepository;
 use App\Console\Commands\Concerns\ReadsStringOptions;
 use App\Console\Commands\Concerns\RunsGit;
+use App\Support\Review\IssueSpec;
 use App\Support\Review\ReviewContract;
 use App\Support\Review\ReviewRunners;
 use Illuminate\Console\Attributes\Description;
@@ -39,7 +40,7 @@ class ReviewCommand extends Command
      */
     public const string ISSUE_LABEL = 'review';
 
-    public function handle(ExecutableFinder $executables, ReviewRunners $runners): int
+    public function handle(ExecutableFinder $executables, ReviewRunners $runners, IssueSpec $issues): int
     {
         try {
             $runner = $runners->configured();
@@ -57,7 +58,7 @@ class ReviewCommand extends Command
 
             [$base, $end] = $this->range();
             $issue = $this->stringOption('issue') ?? $this->specIssue($this->git("log --format=%B {$base}..{$end}", 'reading the commit messages'));
-            $material = $this->gatherMaterial($base, $end, $issue);
+            $material = $this->gatherMaterial($base, $end, $issue, $issues);
 
             try {
                 $this->components->info('Reviewing in a fresh read-only session. This takes a few minutes.');
@@ -161,7 +162,7 @@ class ReviewCommand extends Command
      *
      * @return array<string, string> file name => path relative to the project
      */
-    private function gatherMaterial(string $base, string $end, ?string $issue): array
+    private function gatherMaterial(string $base, string $end, ?string $issue, IssueSpec $issues): array
     {
         $files = [
             'diff.patch' => $this->git("diff {$base} {$end}", 'reading the diff'),
@@ -170,7 +171,7 @@ class ReviewCommand extends Command
         ];
 
         if ($issue !== null) {
-            $files['spec.md'] = $this->fetchIssueSpec($issue);
+            $files['spec.md'] = $issues->fetch($issue);
         }
 
         $directory = storage_path(ReviewContract::MATERIAL_DIRECTORY);
@@ -196,52 +197,6 @@ class ReviewCommand extends Command
         }
 
         @rmdir($directory);
-    }
-
-    /**
-     * Fetch a GitHub issue as JSON and render it as markdown. Using `--json` avoids `gh issue view
-     * --comments`, which silently writes empty output when stdout is not a TTY.
-     */
-    private function fetchIssueSpec(string $issue): string
-    {
-        $result = Process::run('gh issue view '.escapeshellarg($issue).' --json number,title,body,comments');
-        $data = $result->successful() ? json_decode($result->output(), true) : null;
-
-        if (! is_array($data) || ! is_string($data['title'] ?? null)) {
-            return "Issue #{$issue} could not be read.\n";
-        }
-
-        $sections = [
-            "# #{$issue}: {$data['title']}",
-            trim((string) ($data['body'] ?? '')),
-        ];
-
-        $comments = is_array($data['comments'] ?? null) ? $data['comments'] : [];
-
-        if ($comments !== []) {
-            $rendered = [];
-
-            foreach ($comments as $comment) {
-                if (! is_array($comment)) {
-                    continue;
-                }
-
-                $author = is_array($comment['author'] ?? null) && is_string($comment['author']['login'] ?? null)
-                    ? $comment['author']['login']
-                    : 'unknown';
-                $body = trim((string) ($comment['body'] ?? ''));
-
-                if ($body !== '') {
-                    $rendered[] = "**@{$author}:**\n\n{$body}";
-                }
-            }
-
-            if ($rendered !== []) {
-                $sections[] = "## Comments\n\n".implode("\n\n---\n\n", $rendered);
-            }
-        }
-
-        return implode("\n\n", array_filter($sections, fn (string $section): bool => $section !== ''))."\n";
     }
 
     /**
