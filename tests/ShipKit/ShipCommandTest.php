@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Process\FakeProcessResult;
 use Illuminate\Process\FakeProcessSequence;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Process;
 use Symfony\Component\Process\ExecutableFinder;
 
@@ -191,9 +192,8 @@ it('names shipkit:doctor --fix and --review=later when the review could not run'
     shipWithout('claude');
     fakeShip();
 
-    $this->artisan('shipkit:ship')
-        ->expectsOutputToContain('php artisan shipkit:doctor --fix')
-        ->assertFailed();
+    expect(Artisan::call('shipkit:ship'))->toBe(1)
+        ->and(Artisan::output())->toContain('php artisan shipkit:doctor --fix')->toContain('--review=later');
 });
 
 it('ships without claude or gh when the review is left for later', function () {
