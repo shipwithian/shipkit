@@ -122,7 +122,7 @@ Some choices are already made, so they need no one's approval: Laravel's standar
 Pick the cheapest model tier and the lowest effort that does the task well, judged by the cost of finishing it reliably, retries included. A user or project instruction about models or effort always wins over this guideline.
 
 - Name the model (or tier) and effort on every sub-agent you spawn, and state the choice and the reason in one line, such as "Spawning shipkit-explorer on lightweight tier (haiku, medium effort): a file search."
-- Prefer ShipKit's agent definitions where supported (Claude Code installs them into `.claude/agents` via `php artisan shipkit:agents`; a project overrides them in `config/shipkit.php` under `agents`): `shipkit-standards-reviewer` and `shipkit-spec-reviewer` (deep reasoning: `opus`, low) for `review-diff`, and `shipkit-explorer` (lightweight: `haiku`, medium) for searches.
+- Prefer ShipKit's agent definitions where supported, which pin both model and effort in their frontmatter (Claude Code installs them into `.claude/agents` via `php artisan shipkit:agents`; a project overrides them in `config/shipkit.php` under `agents`): `shipkit-standards-reviewer` and `shipkit-spec-reviewer` (deep reasoning: `opus`, low) for `review-diff`, and `shipkit-explorer` (lightweight: `haiku`, medium) for searches.
 - Where a client has no agent definitions (such as Codex or Antigravity), pick the matching capability tier on your platform and pass model and effort explicitly from the table.
 
 | Work                                                     | Capability tier | Claude Code | Effort          |
