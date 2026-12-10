@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Actions\AccessControl\BootstrapAccessControlAction;
 use Illuminate\Database\Seeder;
 use RuntimeException;
-use ShipKit\Core\AccessControl\BootstrapAccessControlAction;
 
 class AccessControlSeeder extends Seeder
 {

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "86a11d115fae5a9be2a24e53f030a447",
+    "content-hash": "0ed71199bbd0c404e6ec6aae361e98c0",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -5122,47 +5122,6 @@
                 "source": "https://github.com/Roave/BetterReflection/tree/6.75.0"
             },
             "time": "2026-10-17T21:34:56+00:00"
-        },
-        {
-            "name": "shipwithian/shipkit-core",
-            "version": "dev-feat/trunk-based",
-            "dist": {
-                "type": "path",
-                "url": "packages/shipkit-core",
-                "reference": "63396814ffd056600ef15f7a3dc9e6445c45f7ea"
-            },
-            "require": {
-                "laravel/framework": "^13.17",
-                "laravel/pennant": "^1.28",
-                "php": "^8.3",
-                "spatie/laravel-permission": "^8.3"
-            },
-            "type": "library",
-            "extra": {
-                "laravel": {
-                    "providers": [
-                        "ShipKit\\Core\\ShipKitServiceProvider"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "ShipKit\\Core\\": "src/"
-                }
-            },
-            "license": [
-                "MIT"
-            ],
-            "description": "The guards and checks that keep a ShipKit application's architecture enforceable.",
-            "keywords": [
-                "architecture",
-                "laravel",
-                "shipkit"
-            ],
-            "transport-options": {
-                "symlink": true,
-                "relative": true
-            }
         },
         {
             "name": "spatie/file-system-watcher",
@@ -13307,9 +13266,7 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "shipwithian/shipkit-core": 20
-    },
+    "stability-flags": {},
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {

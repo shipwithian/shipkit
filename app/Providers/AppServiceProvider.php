@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Http\Middleware\ShareChannel;
 use App\Models\User;
+use App\Support\Channel;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -13,7 +14,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
-use ShipKit\Core\Channel;
 
 class AppServiceProvider extends ServiceProvider
 {

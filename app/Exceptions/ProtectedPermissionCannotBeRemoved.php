@@ -2,8 +2,6 @@
 
 namespace App\Exceptions;
 
-use ShipKit\Core\Exceptions\DomainException;
-
 class ProtectedPermissionCannotBeRemoved extends DomainException
 {
     public function __construct()

@@ -1,11 +1,11 @@
 <?php
 
+use App\Enums\SystemPermission;
+use App\Enums\SystemRole;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\AccessControlSeeder;
-use ShipKit\Core\AccessControl\SystemPermission;
-use ShipKit\Core\AccessControl\SystemRole;
 
 it('seeds protected access control records idempotently', function () {
     config()->set('access_control.super_admin', [

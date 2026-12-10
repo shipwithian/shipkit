@@ -3,9 +3,9 @@
 namespace App\Actions\Settings;
 
 use App\Models\User;
+use App\Support\Channel;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
-use ShipKit\Core\Channel;
 
 class UpdateProfileAction
 {

@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\SystemPermission;
+use App\Enums\SystemRole;
 use App\Exceptions\LastSuperAdminCannotBeRemoved;
 use App\Exceptions\ProtectedPermissionCannotBeRemoved;
 use App\Models\Permission;
@@ -7,8 +9,6 @@ use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\AccessControlSeeder;
 use Illuminate\Support\Facades\DB;
-use ShipKit\Core\AccessControl\SystemPermission;
-use ShipKit\Core\AccessControl\SystemRole;
 
 beforeEach(function () {
     $this->seed(AccessControlSeeder::class);

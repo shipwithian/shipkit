@@ -3,9 +3,9 @@
 namespace App\Mcp\Servers;
 
 use App\Mcp\Tools\AppInfo\ShowAppInfoTool;
+use App\Support\Mcp\ForGuests;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Version;
-use ShipKit\Core\Mcp\ForGuests;
 
 /**
  * The app's public MCP server, at `/mcp/public`, for visitors who have not signed in. It has no

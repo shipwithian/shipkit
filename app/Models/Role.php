@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Concerns\GuardsInvariants;
+use App\Enums\SystemRole;
 use App\Exceptions\LastSuperAdminCannotBeRemoved;
 use App\Exceptions\ProtectedRoleCannotBeDeleted;
 use App\Exceptions\ProtectedRoleCannotBeRenamed;
@@ -11,8 +13,6 @@ use Database\Factories\RoleFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use ShipKit\Core\AccessControl\SystemRole;
-use ShipKit\Core\Eloquent\GuardsInvariants;
 use Spatie\Permission\Models\Role as SpatieRole;
 
 /**

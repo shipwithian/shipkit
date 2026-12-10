@@ -1,12 +1,12 @@
 <?php
 
+use App\Enums\SystemRole;
 use App\Exceptions\LastSuperAdminCannotBeRemoved;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
-use ShipKit\Core\AccessControl\SystemRole;
 
 /*
  * Proves that `Role::ensureCanLoseHolder()` serializes two removals of the last two super admins.

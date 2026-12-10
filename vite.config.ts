@@ -60,7 +60,7 @@ export default defineConfig({
         plugins: ['typescript', 'unicorn', 'oxc', 'react'],
         rules: {
             // Screens use the shadcn/ui primitives in components/ui (the js rule). The same check
-            // runs in shipkit-core's FrontendPrimitivesTest; this one shows it in the editor.
+            // runs in tests/ShipKit/FrontendPrimitivesTest; this one shows it in the editor.
             'react/forbid-elements': [
                 'error',
                 {

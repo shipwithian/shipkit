@@ -3,7 +3,7 @@
 use App\Actions\Settings\DeleteAccountAction;
 use App\Exceptions\ProtectedAccountCannotBeDeleted;
 use App\Models\User;
-use ShipKit\Core\Exceptions\BulkWriteBypassesInvariants;
+use App\Support\Eloquent\BulkWriteBypassesInvariants;
 
 it('deletes an ordinary account', function () {
     $user = User::factory()->create();

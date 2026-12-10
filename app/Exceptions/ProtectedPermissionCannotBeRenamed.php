@@ -2,8 +2,6 @@
 
 namespace App\Exceptions;
 
-use ShipKit\Core\Exceptions\DomainException;
-
 class ProtectedPermissionCannotBeRenamed extends DomainException
 {
     public function __construct()

@@ -2,9 +2,9 @@
 
 namespace App\Policies;
 
+use App\Enums\SystemPermission;
 use App\Models\Role;
 use App\Models\User;
-use ShipKit\Core\AccessControl\SystemPermission;
 
 class RolePolicy
 {

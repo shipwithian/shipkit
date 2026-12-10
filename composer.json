@@ -19,7 +19,6 @@
         "laravel/pennant": "^1.28",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
-        "shipwithian/shipkit-core": "@dev",
         "spatie/laravel-permission": "^8.3",
         "spatie/laravel-typescript-transformer": "^3.3"
     },
@@ -41,7 +40,10 @@
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
             "Database\\Seeders\\": "database/seeders/"
-        }
+        },
+        "exclude-from-classmap": [
+            "tests/ShipKit/*Test.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
@@ -150,13 +152,5 @@
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true,
-    "repositories": [{
-        "name": "shipkit-core",
-        "type": "path",
-        "url": "packages/shipkit-core",
-        "options": {
-            "symlink": true
-        }
-    }]
+    "prefer-stable": true
 }

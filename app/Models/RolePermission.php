@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use App\Concerns\GuardsPivotInvariants;
 use App\Exceptions\ProtectedPermissionCannotBeRemoved;
 use Illuminate\Database\Eloquent\Relations\Pivot;
-use ShipKit\Core\Eloquent\GuardsPivotInvariants;
 use Spatie\Permission\PermissionRegistrar;
 
 /**

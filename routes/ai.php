@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ApiScope;
+use App\Enums\ChannelKind;
 use App\Http\Middleware\LimitRegisteredClientsToMcp;
 use App\Http\Middleware\RecordApiTokenUse;
 use App\Http\Middleware\ShareChannel;
@@ -9,7 +10,6 @@ use App\Mcp\Servers\PublicServer;
 use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Facades\Mcp;
 use Laravel\Passport\Http\Middleware\CheckToken;
-use ShipKit\Core\ChannelKind;
 
 /*
 | AI clients find the app's sign-in through discovery, register themselves (public, rate-limited,

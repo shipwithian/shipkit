@@ -17,10 +17,10 @@ paths:
 
 - **Role**: a named set of permissions assigned to users (`Models\Role`, extends Spatie).
 - **Permission**: a named ability checked by policies through `$user->can()` (`Models\Permission`, extends Spatie).
-- **Protected record**: a role, permission, or user with `is_protected = true`. Only `ShipKit\Core\AccessControl\BootstrapAccessControlAction` (in `shipkit-core`, called by `AccessControlSeeder`) creates one, and the marker never changes afterwards.
-- **System permission**: a `ShipKit\Core\AccessControl\SystemPermission` case required to administer access control. `shipkit-core` owns the list.
+- **Protected record**: a role, permission, or user with `is_protected = true`. Only `App\Actions\AccessControl\BootstrapAccessControlAction` (called by `AccessControlSeeder`) creates one, and the marker never changes afterwards.
+- **System permission**: a `App\Enums\SystemPermission` case required to administer access control. `tests/ShipKit/BootstrapAccessControlActionTest.php` pins the list.
 - **Assignable permission**: a permission that may be synced onto a role.
-- **Super admin**: a user holding the `super-admin` role (`ShipKit\Core\AccessControl\SystemRole::SuperAdmin`).
+- **Super admin**: a user holding the `super-admin` role (`App\Enums\SystemRole::SuperAdmin`).
 - **Assign roles**: give a user exactly a set of roles (`SyncUserRolesAction`), gated by the `assign roles` system permission.
 - **Role permission** and **role assignment**: the pivot rows that give a role a permission (`Models\RolePermission`) and a user a role (`Models\RoleAssignment`). They carry the relationship guards.
 
@@ -31,7 +31,7 @@ Model rules run from each model's `guardCreate()`/`guardUpdate()`/`guardDelete()
 | Rule                                                                                        | Enforced by                                                                                                                                | Exception                                                            |
 | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
 | The protected marker never changes after creation, in either direction                      | `Role::ensureProtectionIsUnchanged()`, `Permission::ensureProtectionIsUnchanged()`, `User::ensureProtectionIsUnchanged()`                  | `ProtectionMarkerCannotBeChanged`                                    |
-| Only bootstrap creates a protected record; a system record that exists unprotected stops it | `BootstrapAccessControlAction` in `shipkit-core`; `vendor/shipwithian/shipkit-core/tests/ProtectedMarkerTest.php` refuses any other writer | `SystemRecordIsNotProtected`                                         |
+| Only bootstrap creates a protected record; a system record that exists unprotected stops it | `BootstrapAccessControlAction`; `tests/ShipKit/ProtectedMarkerTest.php` refuses any other writer                                           | `SystemRecordIsNotProtected`                                         |
 | A protected role or permission cannot be renamed                                            | `Role::ensureCanBeRenamedTo()`, `Permission::ensureCanBeRenamedTo()`                                                                       | `ProtectedRoleCannotBeRenamed`, `ProtectedPermissionCannotBeRenamed` |
 | A protected role or permission cannot be deleted                                            | `Role::ensureCanBeDeleted()`, `Permission::ensureCanBeDeleted()`                                                                           | `ProtectedRoleCannotBeDeleted`, `ProtectedPermissionCannotBeDeleted` |
 | A role assigned to users cannot be deleted                                                  | `Role::ensureCanBeDeleted()`                                                                                                               | `RoleIsInUse`                                                        |
@@ -60,4 +60,4 @@ Use the fixed `web` guard for all roles and permissions.
 - Queries: `RoleListQuery`, `PermissionListQuery`, `AssignableRoleListQuery`, `AssignablePermissionListQuery`, `UserRoleListQuery`.
 - MCP tools: `ListRolesTool` (`list_roles`, read-only, authorized by `RolePolicy::viewAny`; takes an optional `page` and returns 25 roles with `pagination`: `current_page`, `last_page`, `total`).
 - Exceptions: `ProtectedRoleCannotBeRenamed`, `ProtectedRoleCannotBeDeleted`, `ProtectedPermissionCannotBeRenamed`, `ProtectedPermissionCannotBeDeleted`, `ProtectedPermissionCannotBeRemoved`, `ProtectionMarkerCannotBeChanged`, `RoleIsInUse`, `PermissionIsInUse`, `LastSuperAdminCannotBeRemoved`, `RoleExceedsActorPermissions`.
-- From `shipkit-core`, not this app: `BootstrapAccessControlAction`, `SystemRecordIsNotProtected`, `SystemPermission`, and `SystemRole` (`ShipKit\Core\AccessControl`). A change to them is a `shipkit-core` change, and a rename or retirement of an existing system record ships as a versioned data migration in `shipkit-core`.
+- System records: `BootstrapAccessControlAction`, `SystemRecordIsNotProtected`, `SystemPermission`, and `SystemRole` (`App\Enums`). A rename or retirement of an existing system record ships with a data migration.

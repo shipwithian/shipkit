@@ -2,14 +2,14 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\ChannelKind;
 use App\Models\User;
 use App\Queries\Auth\OAuthClientNameQuery;
+use App\Support\Channel;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Context;
 use Laravel\Passport\AccessToken;
-use ShipKit\Core\Channel;
-use ShipKit\Core\ChannelKind;
 use Symfony\Component\HttpFoundation\Response;
 
 /**

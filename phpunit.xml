@@ -12,7 +12,7 @@
             <directory>tests/Feature</directory>
         </testsuite>
         <testsuite name="ShipKit">
-            <directory>vendor/shipwithian/shipkit-core/tests</directory>
+            <directory>tests/ShipKit</directory>
         </testsuite>
     </testsuites>
     <groups>
@@ -23,7 +23,6 @@
     <source>
         <include>
             <directory>app</directory>
-            <directory>packages/shipkit-core/src</directory>
         </include>
     </source>
     <php>

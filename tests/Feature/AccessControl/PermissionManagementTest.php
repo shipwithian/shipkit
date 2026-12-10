@@ -1,10 +1,10 @@
 <?php
 
+use App\Enums\SystemPermission;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
-use ShipKit\Core\AccessControl\SystemPermission;
 
 describe('index', function () {
     it('redirects guests to the login page', function () {

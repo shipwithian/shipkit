@@ -2,10 +2,10 @@
 
 namespace App\Mcp\Concerns;
 
+use App\Exceptions\DomainException;
 use Closure;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
-use ShipKit\Core\Exceptions\DomainException;
 
 /**
  * Laravel MCP reports any exception other than validation and authorization as "An internal server

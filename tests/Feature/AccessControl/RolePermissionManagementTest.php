@@ -1,9 +1,9 @@
 <?php
 
+use App\Enums\SystemPermission;
 use App\Models\Permission;
 use App\Models\Role;
 use Inertia\Testing\AssertableInertia as Assert;
-use ShipKit\Core\AccessControl\SystemPermission;
 
 describe('edit', function () {
     it('requires the assignment permission to edit role assignments', function (array $permissions) {

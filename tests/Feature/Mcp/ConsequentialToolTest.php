@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\DomainException;
 use App\Mcp\Concerns\ReportsDomainExceptions;
 use App\Mcp\Support\ConsequentialActionConfirmation;
 use App\Models\User;
@@ -14,7 +15,6 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Testing\TestResponse;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
-use ShipKit\Core\Exceptions\DomainException;
 
 /**
  * A broken business rule, as a feature would throw from a model guard or an Action.

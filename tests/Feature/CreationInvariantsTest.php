@@ -1,10 +1,10 @@
 <?php
 
+use App\Exceptions\DomainException;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\RolePermission;
-use ShipKit\Core\Exceptions\BulkWriteBypassesInvariants;
-use ShipKit\Core\Exceptions\DomainException;
+use App\Support\Eloquent\BulkWriteBypassesInvariants;
 
 /**
  * A role table limited to two rows, to exercise a creation guard on a real guarded table.

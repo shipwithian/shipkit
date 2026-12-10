@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use App\Concerns\GuardsPivotInvariants;
 use App\Exceptions\LastSuperAdminCannotBeRemoved;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
-use ShipKit\Core\Eloquent\GuardsPivotInvariants;
 use Spatie\Permission\PermissionRegistrar;
 
 /**

@@ -8,6 +8,7 @@ use App\Mcp\Concerns\ReportsDomainExceptions;
 use App\Mcp\Support\ConsequentialActionConfirmation;
 use App\Mcp\Support\ProfileFields;
 use App\Models\User;
+use App\Support\Channel;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request;
@@ -19,7 +20,6 @@ use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
-use ShipKit\Core\Channel;
 
 #[Name('update_my_profile')]
 #[Title('Update my profile')]

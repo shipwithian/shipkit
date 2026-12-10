@@ -10,7 +10,7 @@ use App\Exceptions\RoleIsInUse;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
-use ShipKit\Core\Exceptions\BulkWriteBypassesInvariants;
+use App\Support\Eloquent\BulkWriteBypassesInvariants;
 
 it('refuses to rename a protected role saved directly on the model', function () {
     $role = protectedRole();

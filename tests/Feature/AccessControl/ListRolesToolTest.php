@@ -1,10 +1,10 @@
 <?php
 
+use App\Enums\SystemPermission;
 use App\Mcp\Servers\AppServer;
 use App\Mcp\Tools\AccessControl\ListRolesTool;
 use App\Models\Role;
 use App\Models\User;
-use ShipKit\Core\AccessControl\SystemPermission;
 
 it('tells the AI client clearly when the user may not view roles', function () {
     AppServer::actingAs(User::factory()->create())->tool(ListRolesTool::class)

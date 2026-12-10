@@ -2,11 +2,11 @@
 
 namespace App\Actions\AccessControl;
 
+use App\Enums\SystemPermission;
 use App\Exceptions\RoleExceedsActorPermissions;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use ShipKit\Core\AccessControl\SystemPermission;
 use Spatie\Permission\PermissionRegistrar;
 
 class SyncUserRolesAction

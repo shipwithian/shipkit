@@ -15,13 +15,10 @@ const ARCHIVE_EXCLUDED = [
     'CHANGELOG.md' => 'the template changelog; a new project starts its own',
     '.github/workflows/fresh-project.yml' => 'a workflow for the template itself',
     '.github/scripts/fresh-project.sh' => 'the script behind the template\'s fresh-project workflow',
-    '.github/workflows/release.yml' => 'publishes the template and shipkit-core; a new project releases nothing',
-    '.github/workflows/split-core.yml' => 'publishes shipkit-core from the template repository',
-    '.github/scripts/prepare-release.sh' => 'the script behind the template\'s release workflow',
-    '.github/scripts/split-core.sh' => 'the script behind the template\'s split-core and release workflows',
+    '.github/workflows/release.yml' => 'tags the template; a new project releases nothing',
     'docs/releasing.md' => 'the template maintainer\'s release runbook',
     'docs/how-shipkit-was-built.md' => 'ShipKit\'s own story, not a new project\'s',
-    'tests/Feature/ReleasePreparationTest.php' => 'tests the release scripts, which a new project does not receive',
+    'tests/Feature/ReleasePreparationTest.php' => 'tests how the template is released, which a new project does not do',
     'docs/branch-protection.md' => 'the template maintainer\'s runbook for protecting its main branch',
 ];
 

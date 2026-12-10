@@ -1,10 +1,10 @@
 <?php
 
+use App\Enums\ChannelKind;
 use App\Http\Middleware\ShareChannel;
 use App\Models\User;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Log;
-use ShipKit\Core\ChannelKind;
 
 it('asks an unauthenticated client to sign in and says where', function () {
     mcpRequest(null, 'tools/list')

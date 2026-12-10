@@ -1,10 +1,13 @@
 <?php
 
 use App\Enums\ApiScope;
+use App\Enums\SystemPermission;
+use App\Enums\SystemRole;
 use App\Models\OAuthClient;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\Flags\Flags;
 use Database\Seeders\AccessControlSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -15,9 +18,6 @@ use Inertia\Testing\AssertableInertia;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
 use Laravel\Passport\Token;
-use ShipKit\Core\AccessControl\SystemPermission;
-use ShipKit\Core\AccessControl\SystemRole;
-use ShipKit\Core\Flags\Flags;
 use Tests\TestCase;
 
 /*

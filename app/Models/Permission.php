@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\GuardsInvariants;
 use App\Exceptions\PermissionIsInUse;
 use App\Exceptions\ProtectedPermissionCannotBeDeleted;
 use App\Exceptions\ProtectedPermissionCannotBeRenamed;
@@ -10,7 +11,6 @@ use Database\Factories\PermissionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use ShipKit\Core\Eloquent\GuardsInvariants;
 use Spatie\Permission\Models\Permission as SpatiePermission;
 
 /**

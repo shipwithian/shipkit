@@ -2,8 +2,6 @@
 
 namespace App\Exceptions;
 
-use ShipKit\Core\Exceptions\DomainException;
-
 class ProtectedAccountCannotBeDeleted extends DomainException
 {
     public function __construct()

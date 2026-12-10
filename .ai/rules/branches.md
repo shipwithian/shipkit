@@ -1,0 +1,30 @@
+---
+paths:
+    - '**'
+---
+
+# The trunk
+
+Every change goes to one branch, the trunk: `php artisan config:show shipkit.workflow.trunk`, `main` unless the project set `SHIPKIT_TRUNK`. There are no pull requests. Small increments reach the trunk often, each one checked before the push, reviewed after it, and deployed once CI is green on the trunk. Big batches are where integration goes wrong; small increments, validated often, are what keep the trunk deployable. `php artisan shipkit:doctor` checks that the trunk is GitHub's default branch and that the `review` label exists; `--fix` sets both up.
+
+## Ship each increment
+
+Work on the trunk, or on a short-lived local branch: a worktree, or a branch you cut for a few hours. Commit one working step at a time, each with its test, and ship it with `php artisan shipkit:ship`, which rebases onto the trunk, runs `composer ci:check`, pushes, and then reviews what it pushed. A red check pushes nothing: fix it and ship again. From a branch, `shipkit:ship` pushes to the trunk, never to the branch: a branch stays local, lives a few hours, and is shipped at least daily, and `shipkit:ship` warns when the oldest commit it ships, from a branch or the trunk, is older than `shipkit.ship.max_age_hours`. When `shipkit:ship` warns that the batch is big, ship the next change in smaller steps.
+
+Reference the ticket in the commit message ("Refs #41", or "Closes #41" on its last increment), so the review reads the spec and the issue closes itself.
+
+## Keep the trunk deployable
+
+Every push can deploy, so an increment is complete in itself: its migrations, code, tests, and frontend together. Its migrations expand before they contract, so the code still running keeps working against the new schema (the `migrations` rule). Work that is not ready for users ships switched off, behind a flag in `app/Flags` (`.ai/rules/flags.md`), rather than waiting on a branch. Never force-push the trunk or rewrite its history. A test that `.ai/rules/enforcement.md` pairs with a rule is never deleted, thinned, or skipped quietly: `php artisan shipkit:checks` refuses that, before the push and again in CI, unless a commit carries a `Weakens-check: <TestName> <reason>` trailer naming that test. It counts tests and skip markers, so an emptied test body still relies on the review.
+
+## When the trunk breaks
+
+When CI goes red on the trunk or production misbehaves, fixing it comes before anything else. Revert the commit (`git revert <sha>`, then `php artisan shipkit:ship`) to get back to green, then fix forward in a new increment. A fix is just the next increment; there are no hotfix branches.
+
+## Review findings come first
+
+`shipkit:ship` files the review's findings as one GitHub issue labelled `review`. Before starting new work, fix the open `review` issues in the next increment, `fix-first` findings before any other, and close each issue from the commit that fixes it ("Fixes #90"), keeping the ticket's "Refs #41" beside it so `shipkit:review` reviews the fix against the ticket. `shipkit:doctor` warns about a `review` issue open longer than `shipkit.ship.review_issue_days`.
+
+## Releases
+
+A release is a version tag on the trunk, cut by the maintainer. Nothing needs merging to release: the trunk is always what would ship.

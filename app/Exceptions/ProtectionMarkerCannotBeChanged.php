@@ -2,8 +2,6 @@
 
 namespace App\Exceptions;
 
-use ShipKit\Core\Exceptions\DomainException;
-
 class ProtectionMarkerCannotBeChanged extends DomainException
 {
     public function __construct()

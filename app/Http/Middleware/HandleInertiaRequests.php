@@ -7,10 +7,10 @@ use App\Http\Props\NavigationAbilities;
 use App\Http\Props\SharedProps;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Support\Flags\Flags;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Middleware;
-use ShipKit\Core\Flags\Flags;
 
 class HandleInertiaRequests extends Middleware
 {

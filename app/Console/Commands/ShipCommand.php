@@ -1,0 +1,325 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Console\Commands\Concerns\ReadsStringOptions;
+use App\Console\Commands\Concerns\RunsGit;
+use Dotenv\Dotenv;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
+use Illuminate\Console\Command;
+use Illuminate\Contracts\Process\ProcessResult;
+use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Str;
+use RuntimeException;
+
+/**
+ * Integrates the commits on the trunk, or on a short-lived local branch, the one way a change
+ * reaches the trunk: rebase onto the trunk, run every check with `composer ci:check`, push to the
+ * trunk, then review what was pushed. A branch is never pushed as a branch. The checks are the
+ * gate, so a red check pushes nothing. The review is feedback, not a gate: it runs after the push,
+ * and its findings are fixed in the next increment. CI on the trunk then decides the deploy.
+ */
+#[Signature('shipkit:ship
+    {--review= : now reviews right after the push, later leaves it to shipkit:review; shipkit.ship.review by default}')]
+#[Description('Rebase onto the trunk, run every check, push, and review what was pushed')]
+class ShipCommand extends Command
+{
+    use ReadsStringOptions, RunsGit;
+
+    /**
+     * Files left out of the batch size: lock files and code generated from other files.
+     */
+    public const array GENERATED = [
+        '*.lock',
+        'package-lock.json',
+        'pnpm-lock.yaml',
+        'resources/js/types/generated.ts',
+        'resources/js/actions/*',
+        'resources/js/routes/*',
+        'resources/js/wayfinder/*',
+    ];
+
+    /**
+     * How long `composer ci:check` may run, in seconds.
+     */
+    public const int CHECK_TIMEOUT = 3600;
+
+    private const string DESTRUCTIVE_SCHEMA_CHANGE = '/->(?:dropColumn|renameColumn|dropSoftDeletes\\w*|dropTimestamps\\w*|dropMorphs|change)\\(|Schema::(?:drop|dropIfExists|rename)\\(/';
+
+    public function handle(): int
+    {
+        $trunk = (string) config('shipkit.workflow.trunk', 'main');
+        $review = $this->stringOption('review') ?? (string) config('shipkit.ship.review', 'now');
+
+        try {
+            if (! in_array($review, ['now', 'later'], true)) {
+                throw new RuntimeException("--review takes now or later; got \"{$review}\".");
+            }
+
+            $branch = $this->ensureReady();
+            $this->rebase($trunk);
+
+            $count = (int) trim($this->git('rev-list --count '.escapeshellarg("origin/{$trunk}..HEAD"), 'counting the commits'));
+
+            if ($count === 0) {
+                $this->components->info("Nothing to ship: {$trunk} has no commits that origin/{$trunk} lacks.");
+
+                return self::SUCCESS;
+            }
+
+            $this->warnAboutBatchSize($trunk);
+            $this->warnAboutAge($trunk);
+            $this->warnAboutDestructiveMigrations($trunk);
+            $this->check($trunk);
+
+            $base = trim($this->git('rev-parse '.escapeshellarg("origin/{$trunk}"), "reading origin/{$trunk}"));
+
+            if (! $this->push($trunk)) {
+                $this->components->warn("Someone pushed to {$trunk} first. Rebasing onto their work and checking again.");
+                $this->rebase($trunk);
+                $this->check($trunk);
+                $base = trim($this->git('rev-parse '.escapeshellarg("origin/{$trunk}"), "reading origin/{$trunk}"));
+
+                if (! $this->push($trunk)) {
+                    throw new RuntimeException("{$trunk} moved again while checking. Run shipkit:ship again.");
+                }
+
+                $count = (int) trim($this->git("rev-list --count {$base}..HEAD", 'counting the pushed commits'));
+            }
+
+            $end = trim($this->git('rev-parse HEAD', 'reading the pushed commit'));
+        } catch (RuntimeException $exception) {
+            $this->components->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
+
+        $this->components->info("Pushed {$count} ".($count === 1 ? 'commit' : 'commits')." to {$trunk}. CI runs on it now, and deploys it when every check passes.");
+
+        if ($branch !== $trunk) {
+            $this->catchUpTrunk($trunk, $branch);
+        }
+
+        if ($review === 'later') {
+            $this->components->info("Review it when you are ready: php artisan shipkit:review {$base}..{$end} --publish");
+
+            return self::SUCCESS;
+        }
+
+        if ($this->call('shipkit:review', ['range' => "{$base}..{$end}", '--publish' => true]) !== self::SUCCESS) {
+            $this->components->warn("The push stands, but the review did not finish. Run it again: php artisan shipkit:review {$base}..{$end} --publish");
+        }
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * The branch being shipped: the trunk, or a short-lived local branch whose commits go to it.
+     *
+     * @throws RuntimeException when HEAD is detached or the working tree has uncommitted changes
+     */
+    private function ensureReady(): string
+    {
+        $branch = trim($this->git('rev-parse --abbrev-ref HEAD', 'reading the current branch'));
+
+        if ($branch === 'HEAD') {
+            throw new RuntimeException('HEAD is detached. Check out the trunk, or a branch, and commit there.');
+        }
+
+        if (trim($this->git('status --porcelain --untracked-files=no', 'reading the working tree')) !== '') {
+            throw new RuntimeException('The working tree has uncommitted changes. Commit them, or stash them, first: only commits are shipped.');
+        }
+
+        return $branch;
+    }
+
+    /**
+     * Warn when the oldest commit being shipped is older than shipkit.ship.max_age_hours: work held
+     * back that long is a big batch in the making. Author dates survive the rebase.
+     */
+    private function warnAboutAge(string $trunk): void
+    {
+        $limit = (int) config('shipkit.ship.max_age_hours', 24);
+        $oldest = $this->oldestTimestamp('log --reverse --format=%at '.escapeshellarg("origin/{$trunk}..HEAD"));
+
+        if ($limit <= 0 || $oldest === null) {
+            return;
+        }
+
+        $hours = intdiv(now()->getTimestamp() - $oldest, 3600);
+
+        if ($hours >= $limit) {
+            $this->components->warn("The oldest commit here is {$hours} hours old, past the {$limit} the project allows. Ship at least daily: switch unfinished work off with a flag and ship it.");
+        }
+    }
+
+    /**
+     * After shipping from a branch, move the local trunk up to what was pushed, but only when that
+     * is a fast-forward and the trunk is not checked out in another worktree.
+     */
+    private function catchUpTrunk(string $trunk, string $branch): void
+    {
+        $trunkMoved = Process::run('git merge-base --is-ancestor '.escapeshellarg($trunk).' HEAD')->successful()
+            && Process::run('git branch -f '.escapeshellarg($trunk).' HEAD')->successful();
+
+        $this->components->info($trunkMoved
+            ? "Moved {$trunk} up to it. `{$branch}` is fully shipped: delete it, or keep committing on it and ship again today."
+            : "Left the local {$trunk} as it is (it has its own commits, or is checked out elsewhere): run `git pull --rebase origin {$trunk}` there. `{$branch}` is fully shipped.");
+    }
+
+    /**
+     * @throws RuntimeException when the commits conflict with the trunk
+     */
+    private function rebase(string $trunk): void
+    {
+        $this->git('fetch --quiet origin '.escapeshellarg($trunk), "fetching origin/{$trunk}");
+
+        $rebase = Process::run('git rebase --quiet '.escapeshellarg("origin/{$trunk}"));
+
+        if ($rebase->failed()) {
+            Process::run('git rebase --abort');
+
+            throw new RuntimeException("Your commits conflict with origin/{$trunk}, so nothing was shipped and the rebase was undone. Run `git pull --rebase origin {$trunk}`, resolve the conflicts, and ship again.");
+        }
+    }
+
+    private function warnAboutBatchSize(string $trunk): void
+    {
+        $limit = (int) config('shipkit.ship.batch_lines', 400);
+        $lines = 0;
+
+        foreach (explode("\n", trim($this->git('diff --numstat '.escapeshellarg("origin/{$trunk}..HEAD"), 'measuring the batch'))) as $row) {
+            $columns = explode("\t", $row, 3);
+
+            if (count($columns) === 3 && ! $this->isGenerated($columns[2])) {
+                $lines += (int) $columns[0] + (int) $columns[1];
+            }
+        }
+
+        if ($limit > 0 && $lines > $limit) {
+            $this->components->warn("This batch changes {$lines} lines, more than shipkit.ship.batch_lines ({$limit}). Big batches are where integration goes wrong: next time, ship each working step on its own.");
+        }
+    }
+
+    /**
+     * Warn about a migration whose up() drops, renames, or changes a column or table. Every push
+     * deploys, so the code still running must keep working against the new schema: expand first,
+     * contract in a later increment. A warning only, since that later contraction is legitimate,
+     * and a git failure skips it.
+     */
+    private function warnAboutDestructiveMigrations(string $trunk): void
+    {
+        $changed = $this->gitOrNull('diff --name-only --diff-filter=AM '.escapeshellarg("origin/{$trunk}..HEAD").' -- database/migrations');
+
+        if ($changed === null) {
+            return;
+        }
+
+        $destructive = [];
+
+        foreach (array_filter(explode("\n", trim($changed))) as $path) {
+            $source = $this->gitOrNull('show '.escapeshellarg("HEAD:{$path}"));
+
+            if ($source === null || ! str_contains($source, 'function up(')) {
+                continue;
+            }
+
+            $up = Str::of($source)->after('function up(')->before('function down(')->toString();
+
+            if (preg_match(self::DESTRUCTIVE_SCHEMA_CHANGE, $up) === 1) {
+                $destructive[] = $path;
+            }
+        }
+
+        if ($destructive !== []) {
+            $this->components->warn('These migrations drop, rename, or change a column or table: '.implode(', ', $destructive).'. Every push deploys, so expand, then contract: the code still running must work with the new schema, and a column is dropped only in an increment after the code stopped using it (the migrations rule).');
+        }
+    }
+
+    private function isGenerated(string $path): bool
+    {
+        foreach (self::GENERATED as $pattern) {
+            if (fnmatch($pattern, $path) || fnmatch($pattern, basename($path))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Unset, for a child process, every variable the application loaded from its environment file
+     * (`.env`, or the `.env.{environment}` Laravel chose instead). A child process inherits them,
+     * and `phpunit.xml` does not override a variable that is already set, so without this
+     * `composer ci:check` would run the tests as `APP_ENV=local` and fail where the same command
+     * passes in a terminal. A variable the shell set to a different value stays: Laravel never
+     * overwrites one, so a live value that differs from the file's came from the shell. One the
+     * shell set to the file's own value cannot be told apart, and is unset.
+     *
+     * @return array<string, false>
+     */
+    private function withoutLoadedEnvironment(): array
+    {
+        $file = app()->environmentFilePath();
+
+        if (! is_file($file)) {
+            return [];
+        }
+
+        $loaded = array_filter(
+            Dotenv::parse((string) file_get_contents($file)),
+            fn (?string $value, string $key): bool => in_array(getenv($key), [false, $value], true),
+            ARRAY_FILTER_USE_BOTH,
+        );
+
+        return array_fill_keys(array_keys($loaded), false);
+    }
+
+    /**
+     * @throws RuntimeException when a check fails
+     */
+    private function check(string $trunk): void
+    {
+        $this->components->info('Running every check (composer ci:check).');
+
+        $result = Process::timeout(self::CHECK_TIMEOUT)->env($this->withoutLoadedEnvironment())->run('composer ci:check');
+
+        if ($result->failed()) {
+            $this->line($this->tail($result));
+
+            throw new RuntimeException('A check failed, so nothing was pushed. Fix it, commit, and ship again.');
+        }
+
+        if ($this->call('shipkit:checks', ['range' => "origin/{$trunk}..HEAD"]) !== self::SUCCESS) {
+            throw new RuntimeException('These commits weaken a protected test, so nothing was pushed.');
+        }
+    }
+
+    /**
+     * Push to the trunk; false when the trunk moved since the rebase.
+     *
+     * @throws RuntimeException when the push fails for another reason
+     */
+    private function push(string $trunk): bool
+    {
+        $push = Process::run('git push --quiet origin '.escapeshellarg("HEAD:{$trunk}"));
+
+        if ($push->successful()) {
+            return true;
+        }
+
+        if (preg_match('/\b(rejected|fetch first|non-fast-forward)\b/', $push->errorOutput()) === 1) {
+            return false;
+        }
+
+        throw new RuntimeException("The push to {$trunk} failed: ".trim($push->errorOutput()));
+    }
+
+    private function tail(ProcessResult $result): string
+    {
+        $lines = explode("\n", trim($result->output()."\n".$result->errorOutput()));
+
+        return implode("\n", array_slice($lines, -30));
+    }
+}
