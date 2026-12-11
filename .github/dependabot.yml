@@ -37,6 +37,14 @@ updates:
     cooldown:
       default-days: 5
     open-pull-requests-limit: 5
+    ignore:
+      # vite-plus requires paired updates to the `vite` alias (`@voidzero-dev/vite-plus-core`)
+      # and `overrides.vitest`, which Dependabot cannot synchronize in one bump.
+      - dependency-name: "vite-plus"
+      # Keep @types/node aligned with CI's Node 22 runtime while still taking 22.x updates.
+      - dependency-name: "@types/node"
+        update-types:
+          - "version-update:semver-major"
     groups:
       npm:
         update-types:
