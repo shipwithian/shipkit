@@ -117,6 +117,7 @@ export default defineConfig({
         htmlWhitespaceSensitivity: 'css',
         ignorePatterns: [
             '.github/**',
+            '.mcp.json',
             'AGENTS.md',
             'CLAUDE.md',
             'boost.json',

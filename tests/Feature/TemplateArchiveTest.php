@@ -47,7 +47,8 @@ it('ships every tracked file in the installer archive except the documented few'
     }
 
     foreach (array_keys(ARCHIVE_EXCLUDED) as $documented) {
-        if (! in_array($documented, $ignored, true)) {
+        // A project created from the archive never received these files, so only one that is here can be stale.
+        if (in_array($documented, $files, true) && ! in_array($documented, $ignored, true)) {
             $dropped[] = "{$documented} is listed in ARCHIVE_EXCLUDED, but is not marked export-ignore in .gitattributes: remove the stale entry";
         }
     }

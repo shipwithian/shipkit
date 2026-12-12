@@ -1,63 +1,16 @@
 <?php
 
-use App\Concerns\GuardsInvariants;
-use App\Exceptions\DomainException;
 use App\Support\Eloquent\BulkWriteBypassesInvariants;
 use App\Support\Eloquent\GuardedModelMap;
-use Illuminate\Database\Eloquent\Attributes\Table;
-use Illuminate\Database\Eloquent\Attributes\Unguarded;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\ShipKit\Fixtures\Models\GuardedWidget;
+use Tests\ShipKit\Fixtures\Models\WidgetIsLocked;
 
 uses(TestCase::class, RefreshDatabase::class);
-
-/**
- * A locked widget refuses every change, so a write that skips the guards is visible.
- */
-#[Unguarded]
-#[Table(name: 'shipkit_guarded_widgets')]
-class GuardedWidget extends Model
-{
-    use GuardsInvariants;
-
-    protected function casts(): array
-    {
-        return ['locked' => 'boolean'];
-    }
-
-    protected function guardCreate(): void
-    {
-        if ($this->name === 'forbidden') {
-            throw new WidgetIsLocked;
-        }
-    }
-
-    protected function guardUpdate(): void
-    {
-        if ($this->getOriginal('locked')) {
-            throw new WidgetIsLocked;
-        }
-    }
-
-    protected function guardDelete(): void
-    {
-        if ($this->getOriginal('locked')) {
-            throw new WidgetIsLocked;
-        }
-    }
-}
-
-class WidgetIsLocked extends DomainException
-{
-    public function field(): string
-    {
-        return 'widget';
-    }
-}
 
 beforeEach(function () {
     Schema::create('shipkit_guarded_widgets', function (Blueprint $table) {

@@ -3,15 +3,10 @@
 use App\Providers\ShipKitServiceProvider;
 use App\Support\Eloquent\GuardedModelIsMisconfigured;
 use App\Support\Eloquent\GuardedModelMap;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\TestCase;
+use Tests\ShipKit\Fixtures\Models\UnguardedModel;
 
 uses(TestCase::class);
-
-/**
- * A model that skips GuardsInvariants, so its invariants could be bypassed.
- */
-class UnguardedMappedUser extends Model {}
 
 it('resolves each mapped guarded model', function () {
     $models = app(GuardedModelMap::class);
@@ -22,10 +17,10 @@ it('resolves each mapped guarded model', function () {
 });
 
 it('refuses to boot when a mapped model does not use GuardsInvariants', function () {
-    config(['shipkit.models.user' => UnguardedMappedUser::class]);
+    config(['shipkit.models.user' => UnguardedModel::class]);
 
     expect(fn () => (new ShipKitServiceProvider(app()))->boot())
-        ->toThrow(GuardedModelIsMisconfigured::class, UnguardedMappedUser::class);
+        ->toThrow(GuardedModelIsMisconfigured::class, UnguardedModel::class);
 });
 
 it('refuses to boot when a mapped model does not exist', function () {

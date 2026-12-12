@@ -59,12 +59,25 @@ fi
 
 composer run-script post-create-project-cmd --no-interaction
 
+step "Rewriting the files the Laravel installer rewrites with --pest and --boost"
+composer require pestphp/pest-plugin-drift --dev --no-interaction --no-progress
+# A clean environment, because Pest adds an argument that --drift refuses when an AI agent runs it.
+env -i HOME="$HOME" PATH="$PATH" ./vendor/bin/pest --drift
+composer remove pestphp/pest-plugin-drift --dev --no-interaction --no-progress
+./vendor/bin/pint --quiet
+php artisan boost:install --guidelines --skills --mcp --no-interaction
+
 npm ci --no-audit --no-fund
 npm run build
 
 # No git repository on purpose: `laravel new` creates one only with --git, so ci:check must pass without one.
 step "composer ci:check passes in the new project"
 composer ci:check --no-interaction
+
+step "The tests that read git pass once the project is a repository"
+git init --quiet
+git add --all
+php artisan test --compact tests/Feature/TemplateArchiveTest.php
 
 step "composer ci:check fails when ShipKit's testsuite is not registered"
 cp phpunit.xml phpunit.xml.orig

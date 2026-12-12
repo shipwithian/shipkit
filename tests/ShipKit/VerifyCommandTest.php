@@ -1,15 +1,10 @@
 <?php
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Facades\File;
+use Tests\ShipKit\Fixtures\Models\UnguardedModel;
 
 uses(TestCase::class);
-
-/**
- * A model that skips GuardsInvariants, so its invariants could be bypassed.
- */
-class UnguardedVerifyRole extends Model {}
 
 afterEach(function () {
     if (str_starts_with(base_path(), sys_get_temp_dir().'/shipkit-verify-')) {
@@ -94,10 +89,10 @@ it('fails when a guarded model is not mapped', function () {
 });
 
 it('fails when a mapped model does not use GuardsInvariants', function () {
-    config(['shipkit.models.role' => UnguardedVerifyRole::class]);
+    config(['shipkit.models.role' => UnguardedModel::class]);
 
     $this->artisan('shipkit:verify')
-        ->expectsOutputToContain(UnguardedVerifyRole::class)
+        ->expectsOutputToContain(UnguardedModel::class)
         ->assertFailed();
 });
 
