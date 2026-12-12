@@ -35,7 +35,7 @@ Break the work into **tracer bullet** tickets.
 - If the work needs a new feature, the first ticket runs `php artisan make:feature {Name}` and fills in its rule file
 - A completed slice is demoable or verifiable on its own
 - A slice users should not see yet names its flag (`app/Flags`, `.ai/rules/flags.md`): the first such ticket adds it switched off, and the last switches it on and removes it
-- Each slice is sized to fit in a single fresh context window
+- Aim for the fewest cohesive slices that keep each diff focused, reviewable, and within a single fresh context window — typically 2–5 for a feature. Every ticket pays a fixed cold-start, `composer ci:check`, and `shipkit:review` cost, so group closely related behaviours on the same resource (for example, create and edit together) into one slice and split further only when a slice would overflow a context window, blur review, or block parallel work
 - Any prefactoring should be done first
 
 </vertical-slice-rules>

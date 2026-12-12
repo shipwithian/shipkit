@@ -7,7 +7,7 @@ description: Create a new feature with its own Actions, Queries, and rule file. 
 
 A feature earns its own folders when it has its own vocabulary and its own invariants. Work that only adds behaviour to roles, permissions, authentication, or the user's settings belongs in that existing feature; check `app/Actions/` and `app/Queries/` first.
 
-If the work has no ticket and the user has not chosen to skip one, follow "Before building a feature" in `.ai/guidelines/shipkit/architecture.md` before the steps below.
+If the work has no agreed plan or ticket yet, follow "Before building a feature" in `.ai/guidelines/shipkit/architecture.md` before the steps below.
 
 ## Steps
 
