@@ -7,6 +7,8 @@ description: Create a new feature with its own Actions, Queries, and rule file. 
 
 A feature earns its own folders when it has its own vocabulary and its own invariants. Work that only adds behaviour to roles, permissions, authentication, or the user's settings belongs in that existing feature; check `app/Actions/` and `app/Queries/` first.
 
+If the work has no ticket and the user has not chosen to skip one, follow "Before building a feature" in `.ai/guidelines/shipkit/architecture.md` before the steps below.
+
 ## Steps
 
 1. **Scaffold.** Run `php artisan make:feature {Name}` with a StudlyCase name. It creates `app/Actions/{Name}/`, `app/Queries/{Name}/`, `tests/Feature/{Name}/`, the rule file `.ai/rules/features/{name}.md`, and its row in `.ai/rules/index.md`. `tests/ShipKit/ArchitectureTest.php` discovers the feature on its own. Done when `php artisan test --compact --testsuite=ShipKit` passes.

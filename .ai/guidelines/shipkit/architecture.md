@@ -89,12 +89,18 @@ Before handing work back, run `composer ci:check`, which runs every check includ
 
 The path rules live in `.ai/rules/`, mapped by `.ai/rules/index.md`, and the workflow skills in `.ai/skills/`; `php artisan boost:update` syncs them to every agent. They are the project's own: edit them in place when the project's practice changes. Reach for the skills by situation:
 
-- **New area of the app with its own vocabulary:** `new-feature`, which runs `php artisan make:feature {Name}`.
-- **Feature work:** `to-spec` → `to-tickets` → `implement`, tracked in GitHub Issues as described in `.ai/issue-tracker.md`. `review-diff` reviews a range of commits against these rules and its own checklist; `shipkit:ship` runs it after every push.
+- **New area of the app with its own vocabulary:** `new-feature`, which runs `php artisan make:feature {Name}`, once the work has a ticket or the user has chosen to skip one.
+- **Feature work:** `to-spec` → `to-tickets` → `implement`, tracked in GitHub Issues as described in `.ai/issue-tracker.md`; see "Before building a feature" below. `review-diff` reviews a range of commits against these rules and its own checklist; `shipkit:ship` runs it after every push.
 - **A bug or regression:** `diagnosing-bugs`.
 - **Proving behaviour in the running app:** `verify-app`.
 - **Shaping a feature's language:** `domain-modeling`, or `grilling`, which records terms and invariants through it as they settle.
 - **After a session, or when the same correction repeats:** `retro` and `correct`. `.ai/rules/enforcement.md` pairs every rule with the check that enforces it; prefer adding a check over adding a rule.
+
+### Before building a feature
+
+A feature starts from a ticket. When the user describes a new feature without an issue number, refine the idea first: read the code it touches, then settle its scope, vocabulary, invariants, and AI-client access with the user, through `grilling` when much is open. Then prompt the user to run `to-spec`, `to-tickets`, and `implement` in that order (`/to-spec` in Claude Code); only the user can start these three. Code starts with `implement`.
+
+A feature here is new user-facing behaviour, or work that adds a business term, an invariant, or a table. Bug fixes, refactors, copy, styling, and small changes to existing behaviour go straight to work, and so does a feature the user explicitly asks to build without a ticket.
 
 ### The trunk
 
