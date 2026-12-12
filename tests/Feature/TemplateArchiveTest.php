@@ -8,6 +8,9 @@ use Symfony\Component\Process\Process;
  * `.gitattributes` patterns without a leading slash match in every folder, so an unanchored
  * `README.md` rule would also drop `.ai/skills/verify-app/features/README.md` from new projects.
  *
+ * A project created from the archive never received these files, so only an entry whose file is
+ * present can be stale.
+ *
  * @var array<string, string>
  */
 const ARCHIVE_EXCLUDED = [
@@ -47,7 +50,6 @@ it('ships every tracked file in the installer archive except the documented few'
     }
 
     foreach (array_keys(ARCHIVE_EXCLUDED) as $documented) {
-        // A project created from the archive never received these files, so only one that is here can be stale.
         if (in_array($documented, $files, true) && ! in_array($documented, $ignored, true)) {
             $dropped[] = "{$documented} is listed in ARCHIVE_EXCLUDED, but is not marked export-ignore in .gitattributes: remove the stale entry";
         }
