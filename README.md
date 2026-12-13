@@ -424,10 +424,18 @@ Local mail goes to [Mailpit](https://mailpit.axllent.org) on `127.0.0.1:1025`. W
 
 A ShipKit project has one branch, `main`, and no pull requests. Every change reaches it as a small increment:
 
-```text
-small commit ──shipkit:ship──▶ main ──CI green──▶ deploy
-                    └── after the push: review ──▶ `review` issue ──▶ fixed in the next increment
+```mermaid
+flowchart LR
+    A["1. Open agent session"] --> B["2. Plan feature (/plan)"]
+    B --> C{"3. Accept plan?"}
+    C -- Revise --> B
+    C -- Accept --> D["4. Build & test"]
+    D --> E["5. Ship (shipkit:ship)"]
+    E --> F["6. Auto-review & deploy"]
 ```
+
+- **Small work** (bug fixes, refactors, copy, styling, and minor tweaks) skips planning and goes straight to build → `shipkit:ship`.
+- **Large, multi-session, or unattended features (optional):** use `to-spec` → `to-tickets` → `implement`, tracked in GitHub Issues.
 
 The idea is trunk-based development:
 
@@ -442,8 +450,10 @@ Agents follow the same flow: it is in the guidelines every session loads and in 
 The flow needs three things on the machine that ships: `git` with the project pushed to a GitHub repository, the [GitHub CLI](https://cli.github.com) signed in (`gh auth login`), and the configured review runner (`shipkit.review.runner`, or `SHIPKIT_REVIEW_RUNNER`): [Codex](https://developers.openai.com/codex) by default (`codex`), falling back to [Claude Code](https://code.claude.com) (`claude`, configurable via `SHIPKIT_REVIEW_FALLBACK`). Antigravity CLI is not supported as a review runner yet (its print mode requires interactive sign-in, has an open subprocess hang issue, and has no JSON schema flag); Antigravity users can keep `codex` or `claude` as the reviewer. Then run:
 
 ```bash
-php artisan shipkit:doctor --fix
+php artisan shipkit:doctor --fix # one-time repo-owner setup
 ```
+
+Collaborators do not need `--fix` or any local git hooks: after `composer setup` and `gh auth login`, run `php artisan shipkit:doctor` to verify your local setup (and `php artisan boost:install` if you use an editor outside `boost.json`).
 
 Repeat it until it passes. It checks everything the flow relies on and says how to fix what it cannot fix itself. What it can fix, it lists first and asks before changing anything: it makes `main` the default branch, adds a ruleset that blocks deleting and force-pushing `main`, creates the `review` label, and installs ShipKit's agent definitions. Creating a ruleset needs admin rights on the repository, and on a private repository a GitHub plan that offers rulesets.
 
@@ -458,6 +468,37 @@ gh secret set LARAVEL_CLOUD_DEPLOY_HOOK
 The `tests` workflow's `deploy` job calls it with the exact commit CI tested, once every check passes. If the app deploys another way, call that host from the same job instead.
 
 ### Every day
+
+```mermaid
+flowchart TD
+    subgraph phase1["1. Start & Plan"]
+        open["Open AI session"] --> reviewCheck{"Open 'review' issue?"}
+        reviewCheck -- Yes --> fixReview["Fix review findings first"]
+        reviewCheck -- No --> scope{"Work size?"}
+        scope -- "Small tweak" --> ready["Skip planning"]
+        scope -- "New feature" --> plan["Plan (/plan) & approve"]
+        scope -- "Large feature" --> spec["to-spec -> to-tickets"]
+    end
+
+    fixReview --> build
+    ready --> build
+    plan --> build
+    spec --> build
+
+    subgraph phase2["2. Build & Ship"]
+        build["Build & test increment"] --> ship["php artisan shipkit:ship"]
+        ship --> checks{"composer ci:check"}
+        checks -- "Red: fix & retry" --> build
+        checks -- Green --> push["Push to main"]
+    end
+
+    subgraph phase3["3. After Push"]
+        push --> ci["GitHub Actions CI -> Deploy"]
+        push --> review["Fresh AI review (Codex / Claude)"]
+        review -- Clean --> done["Done"]
+        review -- Findings --> issue["Opens 'review' issue (fix next)"]
+    end
+```
 
 Commit one working step at a time on `main`, or on a local branch or worktree that lives a few hours, each with its test, and reference the ticket in the message ("Refs #41"). Then ship it:
 
