@@ -3,7 +3,8 @@ name: review-audit
 on:
   push:
   schedule:
-    - cron: '0 * * * *'
+    # Daily: every push is audited too, and an hourly run spends Actions minutes on a quiet trunk.
+    - cron: '17 17 * * *'
   workflow_dispatch:
     inputs:
       commit:

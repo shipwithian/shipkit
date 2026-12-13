@@ -36,6 +36,14 @@ function trunkRulesLookup(string $trunk): string
     return "gh api repos/acme/cafe/rules/branches/{$trunk} --jq '[.[].type] | join(\",\")'";
 }
 
+/**
+ * What GitHub answers about a private repository's rules on a plan without rulesets.
+ */
+function rulesetsNeedAPaidPlan(): FakeProcessResult
+{
+    return Process::result('', 'gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)', 1);
+}
+
 const FIX_COMMANDS = [
     'gh api -X PATCH repos/acme/cafe -f default_branch=main --silent',
     "gh api repos/acme/cafe/labels -f name=review -f color=d93f0b -f 'description=Findings from shipkit:review, fixed in the next increment' --silent",
@@ -250,6 +258,55 @@ it('skips instead of failing when GitHub cannot be reached', function (string $c
     'the label' => 'gh api repos/acme/cafe/labels/review --jq .name',
     'the trunk\'s rules' => TRUNK_RULES_LOOKUP,
 ]);
+
+it('warns that the plan offers no rulesets for a private repository, and still checks the rest', function () {
+    fakeGitHub([
+        TRUNK_RULES_LOOKUP => rulesetsNeedAPaidPlan(),
+        'gh api repos/acme/cafe/labels/review --jq .name' => Process::result('', 'gh: Not Found (HTTP 404)', 1),
+    ]);
+
+    $this->artisan('shipkit:doctor')
+        ->expectsOutputToContain('GitHub does not offer rulesets for acme/cafe')
+        ->expectsOutputToContain('`review` label is missing')
+        ->doesntExpectOutputToContain('could not reach GitHub')
+        ->assertFailed();
+});
+
+it('passes without claiming the trunk is protected when only the plan stands in the way', function () {
+    fakeGitHub([TRUNK_RULES_LOOKUP => rulesetsNeedAPaidPlan()]);
+
+    $this->artisan('shipkit:doctor')
+        ->expectsOutputToContain('works on the trunk `main`')
+        ->doesntExpectOutputToContain('protected from deletion')
+        ->assertSuccessful();
+});
+
+it('fixes the rest with --fix when the plan offers no rulesets', function () {
+    fakePullRequestRepository([TRUNK_RULES_LOOKUP => rulesetsNeedAPaidPlan()]);
+
+    $this->artisan('shipkit:doctor --fix --force --no-interaction')->assertSuccessful();
+
+    Process::assertRan(FIX_COMMANDS[0]);
+    Process::assertRan(FIX_COMMANDS[1]);
+    Process::assertNotRan(TRUNK_RULESET_CREATE);
+});
+
+it('fails when approval is required but the plan offers no rulesets to enforce it', function () {
+    config(['shipkit.workflow.require_approval' => true]);
+    fakeGitHub(['gh api repos/acme/cafe/rules/branches/main' => rulesetsNeedAPaidPlan()]);
+
+    $this->artisan('shipkit:doctor')
+        ->expectsOutputToContain('GitHub does not offer rulesets for acme/cafe')
+        ->assertFailed();
+});
+
+it('skips when GitHub refuses the rules for a reason other than the plan', function () {
+    fakeGitHub([TRUNK_RULES_LOOKUP => Process::result('', 'gh: Resource not accessible by personal access token (HTTP 403)', 1)]);
+
+    $this->artisan('shipkit:doctor')
+        ->expectsOutputToContain('could not reach GitHub')
+        ->assertSuccessful();
+});
 
 it('fails when the agent definitions are missing for Claude Code', function () {
     doctorInScratchProject(['claude_code']);

@@ -8,6 +8,8 @@ For larger teams, compliance requirements, or open-source repositories accepting
 
 With `shipkit.workflow.require_approval` set to `false` (the default), the trunk needs little protection: its history must never be rewritten, and it must never be deleted. Only a repository admin can apply the ruleset. `php artisan shipkit:doctor --fix` creates it in ShipKit and in every project created from it.
 
+GitHub offers no rulesets for a private repository on the free plan. There `shipkit:doctor` warns that the trunk is unprotected and checks the rest; with `require_approval` set to `true` it fails, because nothing would enforce the approval. Upgrade the plan or make the repository public, then run `--fix` again.
+
 | Setting               | Value             | Why                                                                                                                       |
 | --------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Target                | `refs/heads/main` | The trunk.                                                                                                                |
@@ -44,7 +46,7 @@ By default (`SHIPKIT_SHIP_REVIEW=now`), `shipkit:ship` runs `shipkit:review` loc
 
 ## Auditing unreviewed pushes
 
-If a teammate runs a plain `git push` instead of `php artisan shipkit:ship` (or forgets a `--review=later` backfill), `.github/workflows/review-audit.yml` runs `php artisan shipkit:review-audit` on `github.event.before` (on each push) and on the configured trunk hourly, flagging any commit past the 45-minute grace window that lacks a `shipkit/review` commit status without blocking deploys. `php artisan shipkit:doctor` also prints a non-blocking warning if `origin/<trunk>` is unreviewed past the grace window.
+If a teammate runs a plain `git push` instead of `php artisan shipkit:ship` (or forgets a `--review=later` backfill), `.github/workflows/review-audit.yml` runs `php artisan shipkit:review-audit` on `github.event.before` (on each push) and on the configured trunk once a day, flagging any commit past the 45-minute grace window that lacks a `shipkit/review` commit status without blocking deploys. `php artisan shipkit:doctor` also prints a non-blocking warning if `origin/<trunk>` is unreviewed past the grace window.
 
 ## Opt-in pre-merge human approval
 

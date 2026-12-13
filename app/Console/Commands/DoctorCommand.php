@@ -12,6 +12,7 @@ use Closure;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Process;
 use InvalidArgumentException;
@@ -26,7 +27,9 @@ use Symfony\Component\Process\ExecutableFinder;
  * the agent definitions installed in the gitignored `.claude/agents`, and the tools the workflow
  * runs: `gh` signed in to a GitHub origin, and `claude` for the review. Neither belongs in
  * `shipkit:verify`, which runs offline in CI. A missing tool or remote fails, since the workflow
- * cannot run without it; only an unreachable GitHub is skipped with a warning. A repository with
+ * cannot run without it; only an unreachable GitHub is skipped with a warning. A private repository
+ * on a plan without rulesets gets a warning too, unless the project requires approval, which
+ * nothing would then enforce. A repository with
  * no deploy hook secret gets a warning, because not every project deploys with Laravel Cloud.
  *
  * `--fix` sets up what it can: it installs the agent definitions, and, after showing the changes
@@ -286,9 +289,10 @@ class DoctorCommand extends Command
         $reviewLabel = Process::run("gh api repos/{$repository}/labels/".ReviewCommand::ISSUE_LABEL.' --jq .name');
         $staging = $trunk === 'staging' ? null : Process::run("gh api repos/{$repository}/branches/staging --jq .name");
 
+        $rulesetsUnavailable = $this->planLacksRulesets($trunkRules);
         $unreachable = $defaultBranch->failed();
 
-        foreach ([$trunkBranch, $trunkRules, $reviewLabel, $staging] as $lookup) {
+        foreach ([$trunkBranch, $rulesetsUnavailable ? null : $trunkRules, $reviewLabel, $staging] as $lookup) {
             $unreachable = $unreachable || ($lookup !== null && $lookup->failed() && ! str_contains($lookup->errorOutput(), '404'));
         }
 
@@ -310,6 +314,14 @@ class DoctorCommand extends Command
                 "Make `{$trunk}` the default branch",
                 fn (): ?string => $this->change("gh api -X PATCH repos/{$repository} -f default_branch={$trunk} --silent"),
             );
+        }
+
+        if ($rulesetsUnavailable) {
+            $message = "GitHub does not offer rulesets for {$repository} on its current plan, so nothing there stops deleting or force-pushing the trunk `{$trunk}`. Upgrade the plan or make the repository public, then run `php artisan shipkit:doctor --fix`.";
+
+            $this->requiresApproval()
+                ? $this->problem("{$message} Until then, the approval that shipkit.workflow.require_approval asks for is not enforced.")
+                : $this->components->warn($message);
         }
 
         if ($trunkBranch->successful() && $trunkRules->successful() && ! $this->protectsTheTrunk($trunkRules->output())) {
@@ -338,7 +350,8 @@ class DoctorCommand extends Command
         }
 
         if (count($this->problems) === $problems) {
-            $this->passed[] = "{$repository} works on the trunk `{$trunk}`, its default branch, protected from deletion and force pushes, and has the `".ReviewCommand::ISSUE_LABEL.'` label.';
+            $protection = $rulesetsUnavailable ? '' : ', protected from deletion and force pushes';
+            $this->passed[] = "{$repository} works on the trunk `{$trunk}`, its default branch{$protection}, and has the `".ReviewCommand::ISSUE_LABEL.'` label.';
         }
 
         $this->warnAboutStaleReviewIssues($repository);
@@ -479,6 +492,17 @@ class DoctorCommand extends Command
                 $this->components->warn("Review issue #{$issue['number']}{$owner} has been open for {$days} days. Fix its findings in the next increment, before new work.");
             }
         }
+    }
+
+    /**
+     * Whether GitHub refused the trunk's rules because the plan offers no rulesets for a private
+     * repository, rather than because it could not be reached or the token lacks access.
+     */
+    private function planLacksRulesets(ProcessResult $trunkRules): bool
+    {
+        return $trunkRules->failed()
+            && str_contains($trunkRules->errorOutput(), '403')
+            && str_contains($trunkRules->errorOutput(), 'Upgrade to GitHub');
     }
 
     /**
