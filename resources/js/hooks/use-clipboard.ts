@@ -1,12 +1,21 @@
 // Credit: https://usehooks-ts.com/
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export type CopiedValue = string | null;
 export type CopyFn = (text: string) => Promise<boolean>;
 export type UseClipboardReturn = [CopiedValue, CopyFn];
 
-export function useClipboard(): UseClipboardReturn {
+export function useClipboard(resetAfterMs = 2000): UseClipboardReturn {
     const [copiedText, setCopiedText] = useState<CopiedValue>(null);
+    const timeoutRef = useRef<number | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (timeoutRef.current !== null) {
+                window.clearTimeout(timeoutRef.current);
+            }
+        };
+    }, []);
 
     const copy: CopyFn = async (text) => {
         if (!navigator?.clipboard) {
@@ -18,6 +27,18 @@ export function useClipboard(): UseClipboardReturn {
         try {
             await navigator.clipboard.writeText(text);
             setCopiedText(text);
+
+            if (timeoutRef.current !== null) {
+                window.clearTimeout(timeoutRef.current);
+            }
+
+            if (resetAfterMs > 0) {
+                timeoutRef.current = window.setTimeout(() => {
+                    setCopiedText((current) =>
+                        current === text ? null : current,
+                    );
+                }, resetAfterMs);
+            }
 
             return true;
         } catch (error) {

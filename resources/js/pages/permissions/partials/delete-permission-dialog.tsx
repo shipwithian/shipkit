@@ -29,14 +29,17 @@ export function DeletePermissionDialog({
                 <Button
                     variant="destructive"
                     size="icon"
+                    title={`Delete ${permission.name}`}
                     aria-label={`Delete ${permission.name}`}
                 >
-                    <Trash2 />
+                    <Trash2 aria-hidden="true" />
                 </Button>
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Delete permission?</DialogTitle>
+                    <DialogTitle>
+                        Delete &ldquo;{permission.name}&rdquo;?
+                    </DialogTitle>
                     <DialogDescription>
                         The permission can only be deleted when it is not
                         assigned to any role or user.
@@ -54,7 +57,11 @@ export function DeletePermissionDialog({
                             )}
                             <DialogFooter>
                                 <DialogClose asChild>
-                                    <Button type="button" variant="secondary">
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        disabled={processing}
+                                    >
                                         Cancel
                                     </Button>
                                 </DialogClose>
@@ -62,7 +69,9 @@ export function DeletePermissionDialog({
                                     variant="destructive"
                                     disabled={processing}
                                 >
-                                    Delete permission
+                                    {processing
+                                        ? 'Deleting…'
+                                        : 'Delete permission'}
                                 </Button>
                             </DialogFooter>
                         </>

@@ -1,5 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { Check, Copy } from 'lucide-react';
+import { CopyButton } from '@/components/copy-button';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,20 +9,39 @@ import { ConnectedApps } from '@/pages/settings/partials/connected-apps';
 import { edit } from '@/routes/ai-assistants';
 import type { AiAssistantsEditProps } from '@/types';
 
-function CopyableUrl({ id, url }: { id: string; url: string }) {
+function CopyableUrl({
+    id,
+    label,
+    url,
+}: {
+    id: string;
+    label: string;
+    url: string;
+}) {
     const [copiedText, copy] = useClipboard();
     const copied = copiedText === url;
 
     return (
         <div className="flex gap-2">
-            <Input id={id} value={url} readOnly className="font-mono" />
+            <Input
+                id={id}
+                value={url}
+                aria-label={label}
+                spellCheck={false}
+                readOnly
+                className="font-mono"
+            />
             <Button
                 type="button"
                 variant="outline"
-                onClick={() => copy(url)}
-                aria-label={copied ? 'Copied' : 'Copy address'}
+                onClick={() => void copy(url)}
+                aria-label={copied ? 'Copied' : `Copy ${label}`}
             >
-                {copied ? <Check /> : <Copy />}
+                {copied ? (
+                    <Check aria-hidden="true" />
+                ) : (
+                    <Copy aria-hidden="true" />
+                )}
             </Button>
         </div>
     );
@@ -51,11 +71,11 @@ export default function AiAssistants(props: AiAssistantsEditProps) {
             .replace(/[^a-z0-9]+/g, '-')
             .replace(/^-|-$/g, '') || 'app';
 
+    const claudeCommand = `claude mcp add --transport http ${serverSlug} ${props.mcpUrl}`;
+
     return (
         <>
             <Head title="AI assistants" />
-
-            <h1 className="sr-only">AI assistants</h1>
 
             <div className="space-y-6">
                 <Heading
@@ -64,7 +84,11 @@ export default function AiAssistants(props: AiAssistantsEditProps) {
                     description={`Let Claude or ChatGPT use ${props.serverName} for you. It acts as you, can only do what you can, and asks before it changes anything.`}
                 />
 
-                <CopyableUrl id="mcp-url" url={props.mcpUrl} />
+                <CopyableUrl
+                    id="mcp-url"
+                    label="MCP server URL"
+                    url={props.mcpUrl}
+                />
 
                 <Step title="Claude (claude.ai and Claude Desktop)">
                     <p>
@@ -76,10 +100,15 @@ export default function AiAssistants(props: AiAssistantsEditProps) {
 
                 <Step title="Claude Code">
                     <p>Run this, then type /mcp in Claude Code to sign in:</p>
-                    <code className="bg-muted block rounded px-2 py-1 font-mono text-xs break-all">
-                        claude mcp add --transport http {serverSlug}{' '}
-                        {props.mcpUrl}
-                    </code>
+                    <div className="flex items-start gap-2">
+                        <code className="bg-muted block flex-1 rounded px-2 py-1.5 font-mono text-xs break-all">
+                            {claudeCommand}
+                        </code>
+                        <CopyButton
+                            text={claudeCommand}
+                            label="Claude Code command"
+                        />
+                    </div>
                 </Step>
 
                 <Step title="ChatGPT">
@@ -105,7 +134,11 @@ export default function AiAssistants(props: AiAssistantsEditProps) {
                     description={`This address answers questions about ${props.serverName} without signing in. It can't see or change anyone's account.`}
                 />
 
-                <CopyableUrl id="public-mcp-url" url={props.publicMcpUrl} />
+                <CopyableUrl
+                    id="public-mcp-url"
+                    label="Public MCP server URL"
+                    url={props.publicMcpUrl}
+                />
             </div>
 
             <ConnectedApps apps={props.connectedApps} />

@@ -31,6 +31,8 @@ export default function ResetPassword({
                                 type="email"
                                 name="email"
                                 autoComplete="email"
+                                autoCapitalize="none"
+                                spellCheck={false}
                                 value={email ?? ''}
                                 className="mt-1 block w-full"
                                 readOnly
@@ -80,7 +82,7 @@ export default function ResetPassword({
                             data-test="reset-password-button"
                         >
                             {processing && <Spinner />}
-                            Reset password
+                            {processing ? 'Resetting…' : 'Reset password'}
                         </Button>
                     </div>
                 )}

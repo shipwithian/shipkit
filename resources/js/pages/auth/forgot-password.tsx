@@ -1,11 +1,10 @@
-// Components
 import { Form, Head } from '@inertiajs/react';
-import { LoaderCircle } from 'lucide-react';
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import { login } from '@/routes';
 import { email } from '@/routes/password';
 import type { ForgotPasswordProps } from '@/types';
@@ -16,7 +15,10 @@ export default function ForgotPassword({ status }: ForgotPasswordProps) {
             <Head title="Forgot password" />
 
             {status && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
+                <div
+                    role="status"
+                    className="mb-4 text-center text-sm font-medium text-green-600 dark:text-green-400"
+                >
                     {status}
                 </div>
             )}
@@ -31,7 +33,11 @@ export default function ForgotPassword({ status }: ForgotPasswordProps) {
                                     id="email"
                                     type="email"
                                     name="email"
-                                    autoComplete="off"
+                                    required
+                                    autoComplete="email"
+                                    autoCapitalize="none"
+                                    spellCheck={false}
+                                    aria-invalid={Boolean(errors.email)}
                                     autoFocus
                                     placeholder="email@example.com"
                                 />
@@ -45,10 +51,10 @@ export default function ForgotPassword({ status }: ForgotPasswordProps) {
                                     disabled={processing}
                                     data-test="email-password-reset-link-button"
                                 >
-                                    {processing && (
-                                        <LoaderCircle className="h-4 w-4 animate-spin" />
-                                    )}
-                                    Email password reset link
+                                    {processing && <Spinner />}
+                                    {processing
+                                        ? 'Sending link…'
+                                        : 'Email password reset link'}
                                 </Button>
                             </div>
                         </>

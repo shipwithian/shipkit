@@ -24,7 +24,7 @@ export function ListPagination({ pagination, noun }: Props) {
 
     return (
         <div className="flex flex-col items-center gap-2 text-sm sm:flex-row sm:justify-between">
-            <span className="text-muted-foreground">
+            <span className="text-muted-foreground tabular-nums">
                 Page {pagination.current_page} of {pagination.last_page} ·{' '}
                 {pagination.total} {noun}
             </span>

@@ -67,7 +67,7 @@ export function TwoFactorRecoveryCodes({
             <CardContent>
                 <div className="flex flex-col gap-3 select-none sm:flex-row sm:items-center sm:justify-between">
                     <Button
-                        onClick={toggleCodesVisibility}
+                        onClick={() => void toggleCodesVisibility()}
                         className="w-fit"
                         aria-expanded={codesAreVisible}
                         aria-controls="recovery-codes-section"
@@ -83,7 +83,7 @@ export function TwoFactorRecoveryCodes({
                         <Form
                             {...regenerateRecoveryCodes.form()}
                             options={{ preserveScroll: true }}
-                            onSuccess={fetchRecoveryCodes}
+                            onSuccess={() => void fetchRecoveryCodes()}
                         >
                             {({ processing }) => (
                                 <Button
@@ -92,18 +92,15 @@ export function TwoFactorRecoveryCodes({
                                     disabled={processing}
                                     aria-describedby="regenerate-warning"
                                 >
-                                    <RefreshCw /> Regenerate codes
+                                    <RefreshCw aria-hidden="true" /> Regenerate
+                                    codes
                                 </Button>
                             )}
                         </Form>
                     )}
                 </div>
-                <div
-                    id="recovery-codes-section"
-                    className={`relative overflow-hidden transition-all duration-300 ${codesAreVisible ? 'h-auto opacity-100' : 'h-0 opacity-0'}`}
-                    aria-hidden={!codesAreVisible}
-                >
-                    <div className="mt-3 space-y-3">
+                {codesAreVisible && (
+                    <div id="recovery-codes-section" className="mt-3 space-y-3">
                         {errors?.length ? (
                             <AlertError errors={errors} />
                         ) : (
@@ -157,7 +154,7 @@ export function TwoFactorRecoveryCodes({
                             </>
                         )}
                     </div>
-                </div>
+                )}
             </CardContent>
         </Card>
     );

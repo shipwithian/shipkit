@@ -51,10 +51,10 @@ export function PermissionsTable({
                                         )}
                                     </div>
                                 </TableCell>
-                                <TableCell className="text-muted-foreground px-4 py-3">
+                                <TableCell className="text-muted-foreground px-4 py-3 tabular-nums">
                                     {permission.roles_count}
                                 </TableCell>
-                                <TableCell className="text-muted-foreground px-4 py-3">
+                                <TableCell className="text-muted-foreground px-4 py-3 tabular-nums">
                                     {permission.users_count}
                                 </TableCell>
                                 <TableCell className="px-4 py-3">

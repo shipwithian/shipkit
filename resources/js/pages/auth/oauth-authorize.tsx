@@ -1,5 +1,7 @@
 import { Head } from '@inertiajs/react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import type { OAuthAuthorizeProps } from '@/types';
 
 /**
@@ -10,15 +12,22 @@ function AuthorizationForm({
     action,
     method,
     props,
+    onSubmit,
     children,
 }: {
     action: string;
     method: 'POST' | 'DELETE';
     props: OAuthAuthorizeProps;
+    onSubmit: () => void;
     children: React.ReactNode;
 }) {
     return (
-        <form method="post" action={action} className="flex-1">
+        <form
+            method="post"
+            action={action}
+            onSubmit={onSubmit}
+            className="flex-1"
+        >
             <input type="hidden" name="_token" value={props.csrfToken} />
             {method === 'DELETE' && (
                 <input type="hidden" name="_method" value="DELETE" />
@@ -32,6 +41,10 @@ function AuthorizationForm({
 }
 
 export default function OAuthAuthorize(props: OAuthAuthorizeProps) {
+    const [submitting, setSubmitting] = useState<'approve' | 'deny' | null>(
+        null,
+    );
+
     return (
         <>
             <Head title="Authorize application" />
@@ -74,14 +87,17 @@ export default function OAuthAuthorize(props: OAuthAuthorizeProps) {
                         action={props.denyUrl}
                         method="DELETE"
                         props={props}
+                        onSubmit={() => setSubmitting('deny')}
                     >
                         <Button
                             type="submit"
                             variant="outline"
                             className="w-full"
+                            disabled={submitting !== null}
                             data-test="deny-authorization-button"
                         >
-                            Deny
+                            {submitting === 'deny' && <Spinner />}
+                            {submitting === 'deny' ? 'Denying…' : 'Deny'}
                         </Button>
                     </AuthorizationForm>
 
@@ -89,13 +105,18 @@ export default function OAuthAuthorize(props: OAuthAuthorizeProps) {
                         action={props.approveUrl}
                         method="POST"
                         props={props}
+                        onSubmit={() => setSubmitting('approve')}
                     >
                         <Button
                             type="submit"
                             className="w-full"
+                            disabled={submitting !== null}
                             data-test="approve-authorization-button"
                         >
-                            Approve
+                            {submitting === 'approve' && <Spinner />}
+                            {submitting === 'approve'
+                                ? 'Approving…'
+                                : 'Approve'}
                         </Button>
                     </AuthorizationForm>
                 </div>

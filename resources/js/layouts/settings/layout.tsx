@@ -22,6 +22,7 @@ import { index as usersIndex } from '@/routes/users';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import type { NavItem } from '@/types';
+import { PageContainer } from '@/components/page-container';
 
 const sidebarNavItems: NavItem[] = [
     {
@@ -80,8 +81,9 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     const isAccountPage = page.component.startsWith('settings/');
     const navItems = [...sidebarNavItems, ...accessControlItems];
     return (
-        <div className="px-4 py-6">
+        <PageContainer className="block py-6 lg:py-6">
             <Heading
+                as="h1"
                 title="Settings"
                 description={
                     accessControlItems.length > 0
@@ -91,29 +93,44 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
             />
 
             <div className="flex flex-col lg:flex-row lg:space-x-12">
-                <aside className="w-full max-w-xl lg:w-48">
+                <aside className="w-full lg:w-48 lg:shrink-0">
                     <nav
-                        className="flex flex-col space-y-1 space-x-0"
+                        className="flex flex-row gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0"
                         aria-label="Settings"
                     >
-                        {navItems.map((item, index) => (
-                            <Button
-                                key={`${toUrl(item.href)}-${index}`}
-                                size="sm"
-                                variant="ghost"
-                                asChild
-                                className={cn('w-full justify-start', {
-                                    'bg-muted': isCurrentOrParentUrl(item.href),
-                                })}
-                            >
-                                <Link href={item.href}>
-                                    {item.icon && (
-                                        <item.icon className="h-4 w-4" />
+                        {navItems.map((item, index) => {
+                            const active = isCurrentOrParentUrl(item.href);
+
+                            return (
+                                <Button
+                                    key={`${toUrl(item.href)}-${index}`}
+                                    size="sm"
+                                    variant="ghost"
+                                    asChild
+                                    className={cn(
+                                        'shrink-0 justify-start lg:w-full',
+                                        {
+                                            'bg-muted': active,
+                                        },
                                     )}
-                                    {item.title}
-                                </Link>
-                            </Button>
-                        ))}
+                                >
+                                    <Link
+                                        href={item.href}
+                                        aria-current={
+                                            active ? 'page' : undefined
+                                        }
+                                    >
+                                        {item.icon && (
+                                            <item.icon
+                                                aria-hidden="true"
+                                                className="h-4 w-4"
+                                            />
+                                        )}
+                                        {item.title}
+                                    </Link>
+                                </Button>
+                            );
+                        })}
                     </nav>
                 </aside>
 
@@ -135,6 +152,6 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                     </section>
                 </div>
             </div>
-        </div>
+        </PageContainer>
     );
 }

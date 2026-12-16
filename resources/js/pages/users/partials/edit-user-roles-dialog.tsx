@@ -30,7 +30,9 @@ export function EditUserRolesDialog({ user, roles }: Props) {
 
     function openChange(next: boolean): void {
         if (next) {
-            form.setData('roles', [...user.role_ids]);
+            const currentRoles = [...user.role_ids];
+            form.setDefaults({ roles: currentRoles });
+            form.setData('roles', currentRoles);
             form.clearErrors();
         }
 
@@ -57,8 +59,12 @@ export function EditUserRolesDialog({ user, roles }: Props) {
     return (
         <Dialog open={open} onOpenChange={openChange}>
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm">
-                    <UserCog />
+                <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Manage roles for ${user.name}`}
+                >
+                    <UserCog aria-hidden="true" />
                     Roles
                 </Button>
             </DialogTrigger>
@@ -100,12 +106,16 @@ export function EditUserRolesDialog({ user, roles }: Props) {
                     </div>
                     <DialogFooter>
                         <DialogClose asChild>
-                            <Button type="button" variant="secondary">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={form.processing}
+                            >
                                 Cancel
                             </Button>
                         </DialogClose>
                         <Button disabled={form.processing || !form.isDirty}>
-                            Save roles
+                            {form.processing ? 'Saving…' : 'Save roles'}
                         </Button>
                     </DialogFooter>
                 </form>

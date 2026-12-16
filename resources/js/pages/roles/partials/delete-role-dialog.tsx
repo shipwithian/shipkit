@@ -25,14 +25,15 @@ export function DeleteRoleDialog({ role }: { role: RoleListItem }) {
                 <Button
                     variant="destructive"
                     size="icon"
+                    title={`Delete ${role.name}`}
                     aria-label={`Delete ${role.name}`}
                 >
-                    <Trash2 />
+                    <Trash2 aria-hidden="true" />
                 </Button>
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Delete role?</DialogTitle>
+                    <DialogTitle>Delete &ldquo;{role.name}&rdquo;?</DialogTitle>
                     <DialogDescription>
                         The role can only be deleted when it is not assigned to
                         any users.
@@ -50,7 +51,11 @@ export function DeleteRoleDialog({ role }: { role: RoleListItem }) {
                             )}
                             <DialogFooter>
                                 <DialogClose asChild>
-                                    <Button type="button" variant="secondary">
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        disabled={processing}
+                                    >
                                         Cancel
                                     </Button>
                                 </DialogClose>
@@ -58,7 +63,7 @@ export function DeleteRoleDialog({ role }: { role: RoleListItem }) {
                                     variant="destructive"
                                     disabled={processing}
                                 >
-                                    Delete role
+                                    {processing ? 'Deleting…' : 'Delete role'}
                                 </Button>
                             </DialogFooter>
                         </>

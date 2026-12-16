@@ -31,6 +31,15 @@ export function ListToolbar({
     }, [onSearch]);
 
     useEffect(() => {
+        const next = search ?? '';
+
+        if (next !== last.current) {
+            last.current = next;
+            setValue(next);
+        }
+    }, [search]);
+
+    useEffect(() => {
         if (value.trim() === last.current) {
             return;
         }
@@ -46,7 +55,10 @@ export function ListToolbar({
     return (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative sm:max-w-xs sm:flex-1">
-                <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                <Search
+                    aria-hidden="true"
+                    className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+                />
                 <Input
                     type="search"
                     value={value}

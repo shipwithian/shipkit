@@ -24,17 +24,23 @@ export default function AuthCardLayout({
             <div className="flex w-full max-w-md flex-col gap-6">
                 <Link
                     href={home()}
-                    className="flex items-center gap-2 self-center font-medium"
+                    aria-label="Home"
+                    className="focus-visible:ring-ring flex items-center gap-2 self-center rounded-md font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                 >
                     <div className="flex h-9 w-9 items-center justify-center">
-                        <AppLogoIcon className="size-9 fill-current text-black dark:text-white" />
+                        <AppLogoIcon
+                            aria-hidden="true"
+                            className="size-9 fill-current text-black dark:text-white"
+                        />
                     </div>
                 </Link>
 
                 <div className="flex flex-col gap-6">
                     <Card className="rounded-xl">
                         <CardHeader className="px-10 pt-8 pb-0 text-center">
-                            <CardTitle className="text-xl">{title}</CardTitle>
+                            <CardTitle className="text-xl">
+                                <h1>{title}</h1>
+                            </CardTitle>
                             <CardDescription>{description}</CardDescription>
                         </CardHeader>
                         <CardContent className="px-10 py-8">

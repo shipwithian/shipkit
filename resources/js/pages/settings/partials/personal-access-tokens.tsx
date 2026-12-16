@@ -2,6 +2,7 @@ import { Form, router } from '@inertiajs/react';
 import { KeySquare } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import PersonalAccessTokenController from '@/actions/App/Http/Controllers/Settings/PersonalAccessTokenController';
+import { CopyButton } from '@/components/copy-button';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -50,7 +51,8 @@ export function PersonalAccessTokens({
 
             {newToken && (
                 <div
-                    className="space-y-2 rounded-lg border p-4"
+                    role="status"
+                    className="space-y-3 rounded-lg border p-4"
                     data-test="new-token-secret"
                 >
                     <p className="text-sm font-medium">
@@ -60,13 +62,17 @@ export function PersonalAccessTokens({
                     <code className="bg-muted block overflow-x-auto rounded p-2 text-xs break-all">
                         {newToken.secret}
                     </code>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={dismissNewToken}
-                    >
-                        Done
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <CopyButton text={newToken.secret} />
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={dismissNewToken}
+                        >
+                            Done
+                        </Button>
+                    </div>
                 </div>
             )}
 
@@ -74,7 +80,7 @@ export function PersonalAccessTokens({
                 {...PersonalAccessTokenController.store.form()}
                 options={{ preserveScroll: true }}
                 resetOnSuccess
-                className="flex items-end gap-3"
+                className="flex flex-col gap-3 sm:flex-row sm:items-start"
             >
                 {({ errors, processing, isDirty }) => (
                     <>
@@ -83,12 +89,16 @@ export function PersonalAccessTokens({
                             <Input
                                 id="token_name"
                                 name="name"
+                                aria-invalid={Boolean(errors.name)}
                                 placeholder="Deploy script"
                             />
                             <InputError message={errors.name} />
                         </div>
-                        <Button disabled={processing || !isDirty}>
-                            Create token
+                        <Button
+                            disabled={processing || !isDirty}
+                            className="sm:mt-6"
+                        >
+                            {processing ? 'Creating…' : 'Create token'}
                         </Button>
                     </>
                 )}

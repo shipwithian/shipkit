@@ -54,10 +54,10 @@ export function RolesTable({ roles, emptyMessage }: Props) {
                                         )}
                                     </div>
                                 </TableCell>
-                                <TableCell className="text-muted-foreground px-4 py-3">
+                                <TableCell className="text-muted-foreground px-4 py-3 tabular-nums">
                                     {role.permissions_count}
                                 </TableCell>
-                                <TableCell className="text-muted-foreground px-4 py-3">
+                                <TableCell className="text-muted-foreground px-4 py-3 tabular-nums">
                                     {role.users_count}
                                 </TableCell>
                                 <TableCell className="px-4 py-3">
@@ -72,8 +72,9 @@ export function RolesTable({ roles, emptyMessage }: Props) {
                                                     href={RolePermissionController.edit(
                                                         role,
                                                     )}
+                                                    aria-label={`Manage permissions for ${role.name}`}
                                                 >
-                                                    <KeyRound />
+                                                    <KeyRound aria-hidden="true" />
                                                     Permissions
                                                 </Link>
                                             </Button>

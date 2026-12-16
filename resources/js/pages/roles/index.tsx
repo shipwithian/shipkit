@@ -21,7 +21,7 @@ export default function RolesIndex({
             <Head title="Roles" />
 
             <div className="flex flex-col gap-6">
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                     <Heading
                         title="Roles"
                         description="Create roles and control the permissions assigned to them."

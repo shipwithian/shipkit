@@ -44,7 +44,10 @@ function GridScanIcon() {
                         />
                     ))}
                 </div>
-                <ScanLine className="text-foreground relative z-20 size-6" />
+                <ScanLine
+                    aria-hidden="true"
+                    className="text-foreground relative z-20 size-6"
+                />
             </div>
         </div>
     );
@@ -65,7 +68,8 @@ function TwoFactorSetupStep({
 }) {
     const { resolvedAppearance } = useAppearance();
     const [copiedText, copy] = useClipboard();
-    const IconComponent = copiedText === manualSetupKey ? Check : Copy;
+    const copied = copiedText === manualSetupKey && Boolean(manualSetupKey);
+    const IconComponent = copied ? Check : Copy;
 
     return (
         <>
@@ -120,18 +124,28 @@ function TwoFactorSetupStep({
                                     <Input
                                         type="text"
                                         readOnly
+                                        spellCheck={false}
                                         value={manualSetupKey}
                                         aria-label="Setup key"
-                                        className="h-full rounded-none border-0 p-3 shadow-none focus-visible:ring-0"
+                                        className="h-full rounded-none border-0 p-3 font-mono shadow-none focus-visible:ring-0"
                                     />
                                     <Button
                                         type="button"
                                         variant="ghost"
-                                        onClick={() => copy(manualSetupKey)}
-                                        aria-label="Copy setup key"
+                                        onClick={() =>
+                                            void copy(manualSetupKey)
+                                        }
+                                        aria-label={
+                                            copied
+                                                ? 'Setup key copied'
+                                                : 'Copy setup key'
+                                        }
                                         className="border-border h-auto rounded-none border-l px-3"
                                     >
-                                        <IconComponent className="w-4" />
+                                        <IconComponent
+                                            aria-hidden="true"
+                                            className="w-4"
+                                        />
                                     </Button>
                                 </>
                             )}
@@ -182,6 +196,9 @@ function TwoFactorVerificationStep({
                             <InputOTP
                                 id="otp"
                                 name="code"
+                                aria-label="6-digit verification code"
+                                autoComplete="one-time-code"
+                                inputMode="numeric"
                                 maxLength={OTP_MAX_LENGTH}
                                 onChange={setCode}
                                 disabled={processing}
@@ -224,7 +241,7 @@ function TwoFactorVerificationStep({
                                     processing || code.length < OTP_MAX_LENGTH
                                 }
                             >
-                                Confirm
+                                {processing ? 'Confirming…' : 'Confirm'}
                             </Button>
                         </div>
                     </div>

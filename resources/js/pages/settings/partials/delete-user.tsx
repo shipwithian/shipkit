@@ -77,6 +77,10 @@ export function DeleteUser() {
                                             id="password"
                                             name="password"
                                             ref={passwordInput}
+                                            required
+                                            aria-invalid={Boolean(
+                                                errors.password,
+                                            )}
                                             placeholder="Password"
                                             autoComplete="current-password"
                                         />
@@ -88,7 +92,9 @@ export function DeleteUser() {
                                     <DialogFooter className="gap-2">
                                         <DialogClose asChild>
                                             <Button
+                                                type="button"
                                                 variant="secondary"
+                                                disabled={processing}
                                                 onClick={() =>
                                                     resetAndClearErrors()
                                                 }
@@ -103,7 +109,9 @@ export function DeleteUser() {
                                             disabled={processing}
                                             data-test="confirm-delete-user-button"
                                         >
-                                            Delete account
+                                            {processing
+                                                ? 'Deleting…'
+                                                : 'Delete account'}
                                         </Button>
                                     </DialogFooter>
                                 </>

@@ -45,13 +45,18 @@ export function RevokeRow({
     };
 
     return (
-        <div className="flex items-center justify-between border-b p-4 last:border-b-0">
-            <div className="flex items-center gap-4">
+        <div className="flex items-center justify-between gap-3 border-b p-4 last:border-b-0">
+            <div className="flex min-w-0 flex-1 items-center gap-4">
                 <div className="bg-muted flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
-                    <Icon className="text-muted-foreground h-5 w-5" />
+                    <Icon
+                        aria-hidden="true"
+                        className="text-muted-foreground h-5 w-5"
+                    />
                 </div>
-                <div className="space-y-1">
-                    <p className="font-medium tracking-tight">{title}</p>
+                <div className="min-w-0 flex-1 space-y-1">
+                    <p className="truncate font-medium tracking-tight">
+                        {title}
+                    </p>
                     <p className="text-muted-foreground text-sm">
                         {details.filter(Boolean).join(' / ')}
                     </p>
@@ -60,7 +65,12 @@ export function RevokeRow({
 
             <Dialog>
                 <DialogTrigger asChild>
-                    <Button variant="outline" size="sm">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0"
+                        aria-label={`${actionLabel} ${title}`}
+                    >
                         {actionLabel}
                     </Button>
                 </DialogTrigger>
@@ -69,14 +79,20 @@ export function RevokeRow({
                     <DialogDescription>{confirmDescription}</DialogDescription>
                     <DialogFooter className="gap-2">
                         <DialogClose asChild>
-                            <Button variant="secondary">Cancel</Button>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={processing}
+                            >
+                                Cancel
+                            </Button>
                         </DialogClose>
                         <Button
                             variant="destructive"
                             disabled={processing}
                             onClick={revoke}
                         >
-                            {actionLabel}
+                            {processing ? 'Working…' : actionLabel}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

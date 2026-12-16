@@ -22,7 +22,7 @@ export default function ConfirmPassword() {
                     submit: confirmStore(),
                 }}
                 label="Confirm with passkey"
-                loadingLabel="Confirming..."
+                loadingLabel="Confirming…"
                 separator="Or confirm with password"
             />
 
@@ -34,6 +34,8 @@ export default function ConfirmPassword() {
                             <PasswordInput
                                 id="password"
                                 name="password"
+                                required
+                                aria-invalid={Boolean(errors.password)}
                                 placeholder="Password"
                                 autoComplete="current-password"
                                 autoFocus
@@ -49,7 +51,9 @@ export default function ConfirmPassword() {
                                 data-test="confirm-password-button"
                             >
                                 {processing && <Spinner />}
-                                Confirm password
+                                {processing
+                                    ? 'Confirming…'
+                                    : 'Confirm password'}
                             </Button>
                         </div>
                     </div>

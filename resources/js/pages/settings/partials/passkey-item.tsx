@@ -27,18 +27,21 @@ export function PasskeyItem({ passkey, onDelete }: Props) {
     };
 
     return (
-        <div className="flex items-center justify-between border-b p-4 last:border-b-0">
-            <div className="flex items-center gap-4">
+        <div className="flex items-center justify-between gap-3 border-b p-4 last:border-b-0">
+            <div className="flex min-w-0 flex-1 items-center gap-4">
                 <div className="bg-muted flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
-                    <KeyRound className="text-muted-foreground h-5 w-5" />
+                    <KeyRound
+                        aria-hidden="true"
+                        className="text-muted-foreground h-5 w-5"
+                    />
                 </div>
-                <div className="space-y-1">
-                    <div className="flex items-center gap-2.5">
-                        <p className="font-medium tracking-tight">
+                <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate font-medium tracking-tight">
                             {passkey.name}
                         </p>
                         {passkey.authenticator && (
-                            <span className="bg-muted text-muted-foreground ring-border inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase ring-1 ring-inset">
+                            <span className="bg-muted text-muted-foreground ring-border inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase ring-1 ring-inset">
                                 {passkey.authenticator}
                             </span>
                         )}
@@ -63,10 +66,12 @@ export function PasskeyItem({ passkey, onDelete }: Props) {
                     <Button
                         variant="ghost"
                         size="sm"
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive shrink-0"
                     >
-                        <Trash2 className="h-4 w-4" />
-                        <span className="sr-only">Remove</span>
+                        <Trash2 aria-hidden="true" className="h-4 w-4" />
+                        <span className="sr-only">
+                            Remove {passkey.name} passkey
+                        </span>
                     </Button>
                 </DialogTrigger>
                 <DialogContent>
@@ -78,14 +83,20 @@ export function PasskeyItem({ passkey, onDelete }: Props) {
                     </DialogDescription>
                     <DialogFooter className="gap-2">
                         <DialogClose asChild>
-                            <Button variant="secondary">Cancel</Button>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={isDeleting}
+                            >
+                                Cancel
+                            </Button>
                         </DialogClose>
                         <Button
                             variant="destructive"
                             onClick={handleDelete}
                             disabled={isDeleting}
                         >
-                            {isDeleting ? 'Removing...' : 'Remove passkey'}
+                            {isDeleting ? 'Removing…' : 'Remove passkey'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

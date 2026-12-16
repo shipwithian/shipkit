@@ -25,8 +25,10 @@ export function AppearanceToggleTab({
 
     return (
         <div
+            role="group"
+            aria-label="Theme"
             className={cn(
-                'gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800',
+                'bg-muted gap-1 rounded-lg p-1',
                 compact ? 'grid w-full grid-cols-3' : 'inline-flex',
                 className,
             )}
@@ -45,11 +47,14 @@ export function AppearanceToggleTab({
                         'h-auto rounded-md font-normal transition-colors',
                         compact ? 'px-2 py-1.5' : 'gap-0 px-3.5 py-1.5 text-sm',
                         appearance === value
-                            ? 'bg-white shadow-xs dark:bg-neutral-700 dark:text-neutral-100'
-                            : 'text-neutral-500 hover:bg-neutral-200/60 hover:text-black dark:text-neutral-400 dark:hover:bg-neutral-700/60',
+                            ? 'bg-card text-foreground shadow-xs'
+                            : 'text-muted-foreground hover:bg-accent hover:text-foreground',
                     )}
                 >
-                    <Icon className={compact ? 'size-4' : '-ml-1 h-4 w-4'} />
+                    <Icon
+                        aria-hidden="true"
+                        className={compact ? 'size-4' : '-ml-1 h-4 w-4'}
+                    />
                     <span className={compact ? 'sr-only' : 'ml-1.5'}>
                         {label}
                     </span>

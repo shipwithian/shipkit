@@ -13,7 +13,10 @@ export default function VerifyEmail({ status }: VerifyEmailProps) {
             <Head title="Email verification" />
 
             {status === 'verification-link-sent' && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
+                <div
+                    role="status"
+                    className="mb-4 text-center text-sm font-medium text-green-600 dark:text-green-400"
+                >
                     A new verification link has been sent to the email address
                     you provided during registration.
                 </div>
@@ -24,7 +27,9 @@ export default function VerifyEmail({ status }: VerifyEmailProps) {
                     <>
                         <Button disabled={processing} variant="secondary">
                             {processing && <Spinner />}
-                            Resend verification email
+                            {processing
+                                ? 'Sending…'
+                                : 'Resend verification email'}
                         </Button>
 
                         <TextLink

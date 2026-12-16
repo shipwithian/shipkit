@@ -35,7 +35,10 @@ export default function RolePermissions({
 
     function submit(event: FormEvent<HTMLFormElement>): void {
         event.preventDefault();
-        form.submit(RolePermissionController.update(role));
+        form.submit(RolePermissionController.update(role), {
+            preserveScroll: true,
+            onSuccess: () => form.setDefaults(),
+        });
     }
 
     return (
@@ -103,7 +106,7 @@ export default function RolePermissions({
                                                 <TableCell className="px-4 py-3">
                                                     <Label
                                                         htmlFor={`permission-${permission.id}`}
-                                                        className="flex cursor-pointer items-center gap-2 font-medium"
+                                                        className={`flex items-center gap-2 font-medium ${locked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
                                                     >
                                                         {permission.name}
                                                         {permission.is_protected && (
@@ -133,7 +136,7 @@ export default function RolePermissions({
 
                     <div className="flex justify-end">
                         <Button disabled={form.processing || !form.isDirty}>
-                            Save permissions
+                            {form.processing ? 'Saving…' : 'Save permissions'}
                         </Button>
                     </div>
                 </form>

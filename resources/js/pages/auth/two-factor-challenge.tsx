@@ -9,6 +9,8 @@ import {
     InputOTPGroup,
     InputOTPSlot,
 } from '@/components/ui/input-otp';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
 import { store } from '@/routes/two-factor/login';
 
@@ -63,10 +65,23 @@ export default function TwoFactorChallenge() {
                     {({ errors, processing, clearErrors }) => (
                         <>
                             {showRecoveryInput ? (
-                                <>
+                                <div className="grid gap-2">
+                                    <Label
+                                        htmlFor="recovery_code"
+                                        className="sr-only"
+                                    >
+                                        Recovery code
+                                    </Label>
                                     <Input
+                                        id="recovery_code"
                                         name="recovery_code"
                                         type="text"
+                                        autoComplete="off"
+                                        autoCapitalize="none"
+                                        spellCheck={false}
+                                        aria-invalid={Boolean(
+                                            errors.recovery_code,
+                                        )}
                                         placeholder="Enter recovery code"
                                         autoFocus={showRecoveryInput}
                                         required
@@ -74,12 +89,15 @@ export default function TwoFactorChallenge() {
                                     <InputError
                                         message={errors.recovery_code}
                                     />
-                                </>
+                                </div>
                             ) : (
                                 <div className="flex flex-col items-center justify-center space-y-3 text-center">
                                     <div className="flex w-full items-center justify-center">
                                         <InputOTP
                                             name="code"
+                                            aria-label="6-digit authentication code"
+                                            autoComplete="one-time-code"
+                                            inputMode="numeric"
                                             maxLength={OTP_MAX_LENGTH}
                                             value={code}
                                             onChange={(value) => setCode(value)}
@@ -107,9 +125,14 @@ export default function TwoFactorChallenge() {
                             <Button
                                 type="submit"
                                 className="w-full"
-                                disabled={processing}
+                                disabled={
+                                    processing ||
+                                    (!showRecoveryInput &&
+                                        code.length < OTP_MAX_LENGTH)
+                                }
                             >
-                                Continue
+                                {processing && <Spinner />}
+                                {processing ? 'Verifying…' : 'Continue'}
                             </Button>
 
                             <div className="text-muted-foreground text-center text-sm">

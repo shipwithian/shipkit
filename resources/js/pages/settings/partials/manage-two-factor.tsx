@@ -90,7 +90,7 @@ export function ManageTwoFactor(props: Props) {
                     <div>
                         {hasSetupData ? (
                             <Button onClick={() => setShowSetupModal(true)}>
-                                <ShieldCheck />
+                                <ShieldCheck aria-hidden="true" />
                                 Continue setup
                             </Button>
                         ) : (
@@ -100,7 +100,9 @@ export function ManageTwoFactor(props: Props) {
                             >
                                 {({ processing }) => (
                                     <Button type="submit" disabled={processing}>
-                                        Enable 2FA
+                                        {processing
+                                            ? 'Enabling…'
+                                            : 'Enable 2FA'}
                                     </Button>
                                 )}
                             </Form>
