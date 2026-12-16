@@ -74,7 +74,8 @@ jobs:
               echo "run=true" >> "$GITHUB_OUTPUT"
             fi
           else
-            git fetch --quiet origin "${trunk}"
+            # Checkout's fetch-depth: 0 already fetched every origin/* branch; with
+            # persist-credentials: false a second fetch has no auth on a private repo.
             echo "commit=origin/${trunk}" >> "$GITHUB_OUTPUT"
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
