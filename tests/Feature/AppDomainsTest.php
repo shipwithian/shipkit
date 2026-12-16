@@ -149,3 +149,37 @@ it('turns a cross-origin GET visit into a full-page navigation and leaves other 
         'crossOriginPost' => ['type' => 'allow'],
     ]);
 });
+
+it('gives only a portless *.localhost url the dev server\'s port', function () {
+    $script = <<<'JS'
+        import { pathToFileURL } from 'node:url';
+
+        const { keepLocalDevPort } = await import(pathToFileURL(process.argv[1]).href);
+        const check = (href, port) => {
+            const url = new URL(href);
+            const changed = keepLocalDevPort(url, port);
+
+            return { changed, url: url.toString() };
+        };
+
+        process.stdout.write(JSON.stringify({
+            localhost: check('http://localhost/', '8000'),
+            subdomain: check('http://app.localhost/dashboard', '8000'),
+            hasPort: check('http://app.localhost:9000/', '8000'),
+            otherHost: check('https://app.example.com/', '8000'),
+            noDevPort: check('http://app.localhost/', ''),
+        }));
+    JS;
+
+    $result = Process::run(['node', '--experimental-strip-types', '--input-type=module', '-e', $script, base_path('resources/js/lib/cross-origin-visit.ts')]);
+
+    expect($result->successful())->toBeTrue($result->errorOutput());
+
+    expect(json_decode($result->output(), true, 512, JSON_THROW_ON_ERROR))->toBe([
+        'localhost' => ['changed' => true, 'url' => 'http://localhost:8000/'],
+        'subdomain' => ['changed' => true, 'url' => 'http://app.localhost:8000/dashboard'],
+        'hasPort' => ['changed' => false, 'url' => 'http://app.localhost:9000/'],
+        'otherHost' => ['changed' => false, 'url' => 'https://app.example.com/'],
+        'noDevPort' => ['changed' => false, 'url' => 'http://app.localhost/'],
+    ]);
+});
