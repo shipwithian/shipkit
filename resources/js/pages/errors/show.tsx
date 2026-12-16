@@ -4,17 +4,14 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import { Button } from '@/components/ui/button';
 import type { ErrorProps } from '@/types';
 
-const RETRY_STATUSES = new Set([419, 429, 500, 503]);
-
 export default function ErrorsShow({
     status,
     title,
     description,
     home_url,
     app_name: name,
+    can_retry: canRetry,
 }: ErrorProps) {
-    const canRetry = RETRY_STATUSES.has(status);
-
     return (
         <>
             <Head title={`${status} · ${title}`} />

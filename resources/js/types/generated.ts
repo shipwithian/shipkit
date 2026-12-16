@@ -40,6 +40,7 @@ export type ErrorProps = {
     readonly description: string;
     readonly home_url: string;
     readonly app_name: string;
+    readonly can_retry: boolean;
 };
 export type ForgotPasswordProps = {
     readonly status: string | null;

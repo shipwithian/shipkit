@@ -19,6 +19,7 @@ final readonly class ErrorProps extends PageProps
         public string $description,
         public string $home_url,
         public string $app_name,
+        public bool $can_retry,
     ) {}
 
     public static function forStatus(int $status): self
@@ -39,11 +40,12 @@ final readonly class ErrorProps extends PageProps
             description: $description,
             home_url: AppDomains::publicUrl('/'),
             app_name: (string) config('app.name'),
+            can_retry: in_array($status, [419, 429, 500, 503], true),
         );
     }
 
     /**
-     * @return array{status: int, title: string, description: string, home_url: string, app_name: string}
+     * @return array{status: int, title: string, description: string, home_url: string, app_name: string, can_retry: bool}
      */
     public function toViewData(): array
     {
@@ -53,6 +55,7 @@ final readonly class ErrorProps extends PageProps
             'description' => $this->description,
             'home_url' => $this->home_url,
             'app_name' => $this->app_name,
+            'can_retry' => $this->can_retry,
         ];
     }
 }
