@@ -2,13 +2,14 @@
 
 namespace App\Http\Requests\AccessControl;
 
-use App\Models\Role;
+use App\Concerns\AccessControlValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdateUserRolesRequest extends FormRequest
 {
+    use AccessControlValidationRules;
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -16,13 +17,6 @@ class UpdateUserRolesRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            'roles' => ['present', 'array'],
-            'roles.*' => [
-                'integer',
-                'distinct',
-                Rule::exists((new Role)->getTable(), 'id')->where('guard_name', 'web'),
-            ],
-        ];
+        return $this->roleIdListRules('roles');
     }
 }

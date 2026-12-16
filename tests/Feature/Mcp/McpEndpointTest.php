@@ -23,11 +23,27 @@ it('lists the tools with their read-only, destructive, and idempotent annotation
 
     $tools = collect(mcpRequest($token, 'tools/list')->assertOk()->json('result.tools'))->keyBy('name');
 
-    expect($tools->keys()->all())->toEqualCanonicalizing(['show_my_profile', 'update_my_profile', 'list_roles'])
+    expect($tools->keys()->all())->toEqualCanonicalizing([
+        'show_my_profile',
+        'update_my_profile',
+        'list_roles',
+        'list_users',
+        'list_permissions',
+        'create_role',
+        'delete_role',
+        'sync_user_roles',
+        'sync_role_permissions',
+    ])
         ->and($tools['show_my_profile']['annotations'])->toMatchArray(['readOnlyHint' => true, 'idempotentHint' => true])
         ->and($tools['list_roles']['annotations'])->toMatchArray(['readOnlyHint' => true])
         ->and($tools['update_my_profile']['annotations'])->toMatchArray(['destructiveHint' => true, 'idempotentHint' => true])
         ->and($tools['update_my_profile']['annotations'])->not->toHaveKey('readOnlyHint')
+        ->and($tools['list_users']['annotations'])->toMatchArray(['readOnlyHint' => true, 'idempotentHint' => true])
+        ->and($tools['list_permissions']['annotations'])->toMatchArray(['readOnlyHint' => true, 'idempotentHint' => true])
+        ->and($tools['create_role']['annotations'])->toMatchArray(['destructiveHint' => false])
+        ->and($tools['delete_role']['annotations'])->toMatchArray(['destructiveHint' => true, 'idempotentHint' => true])
+        ->and($tools['sync_user_roles']['annotations'])->toMatchArray(['destructiveHint' => true, 'idempotentHint' => true])
+        ->and($tools['sync_role_permissions']['annotations'])->toMatchArray(['destructiveHint' => true, 'idempotentHint' => true])
         ->and($tools['show_my_profile'])->toHaveKey('outputSchema');
 });
 

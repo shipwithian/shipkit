@@ -15,13 +15,13 @@ class PermissionListQuery
      *
      * @return LengthAwarePaginator<int, Permission>
      */
-    public function handle(?string $search = null): LengthAwarePaginator
+    public function handle(?string $search = null, ?int $page = null): LengthAwarePaginator
     {
         return $this->whereContains(Permission::query(), ['name'], $search)
             ->withCount(['roles', 'users'])
             ->orderBy('name')
             ->orderBy('id')
-            ->paginate(25)
+            ->paginate(25, page: $page)
             ->withQueryString();
     }
 }

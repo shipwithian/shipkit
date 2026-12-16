@@ -1,0 +1,145 @@
+<?php
+
+use App\Enums\SystemPermission;
+use App\Mcp\Servers\AppServer;
+use App\Mcp\Tools\AccessControl\CreateRoleTool;
+use App\Mcp\Tools\AccessControl\DeleteRoleTool;
+use App\Mcp\Tools\AccessControl\SyncRolePermissionsTool;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Support\Facades\Log;
+
+describe('create_role', function () {
+    it('refuses signed-in users without role management access', function () {
+        AppServer::actingAs(User::factory()->create())->tool(CreateRoleTool::class, ['name' => 'auditor'])
+            ->assertHasErrors(['This action is unauthorized.']);
+    });
+
+    it('creates a new role and validates uniqueness', function () {
+        $admin = userWithPermissions([SystemPermission::ManageRolesResource->value]);
+
+        AppServer::actingAs($admin)->tool(CreateRoleTool::class, ['name' => 'auditor'])
+            ->assertOk()
+            ->assertStructuredContentFragment([
+                'name' => 'auditor',
+                'is_protected' => false,
+            ]);
+
+        expect(Role::query()->where('name', 'auditor')->exists())->toBeTrue();
+
+        AppServer::actingAs($admin)->tool(CreateRoleTool::class, ['name' => 'auditor'])
+            ->assertHasErrors(['A role with that name already exists; choose a different name.']);
+    });
+
+    it('trims the name before checking it is unique, as the web form does', function () {
+        Role::create(['name' => 'auditor', 'guard_name' => 'web']);
+
+        AppServer::actingAs(userWithPermissions([SystemPermission::ManageRolesResource->value]))
+            ->tool(CreateRoleTool::class, ['name' => '  auditor  '])
+            ->assertHasErrors(['A role with that name already exists; choose a different name.']);
+
+        expect(Role::query()->where('name', 'auditor')->count())->toBe(1);
+    });
+
+    it('logs the acting MCP client channel when creating a role', function () {
+        Log::spy();
+
+        $admin = userWithPermissions([SystemPermission::ManageRolesResource->value]);
+        $token = connectedAppAccessToken($admin, oauthApp('Claude'));
+
+        mcpRequest($token, 'tools/call', ['name' => 'create_role', 'arguments' => ['name' => 'mcp-auditor']])
+            ->assertOk()
+            ->assertJsonPath('result.isError', false);
+
+        Log::shouldHaveReceived('info')->withArgs(fn (string $message, array $context): bool => $message === 'Role created via MCP (Claude).'
+            && $context['role_name'] === 'mcp-auditor'
+            && $context['channel']['kind'] === 'mcp'
+            && $context['channel']['client_name'] === 'Claude')->once();
+    });
+});
+
+describe('delete_role', function () {
+    it('refuses signed-in users without role management access', function () {
+        $role = Role::factory()->create();
+
+        AppServer::actingAs(User::factory()->create())->tool(DeleteRoleTool::class, ['role_id' => $role->id])
+            ->assertHasErrors(['This action is unauthorized.']);
+    });
+
+    it('confirms first and then deletes an unused role', function () {
+        $admin = userWithPermissions([SystemPermission::ManageRolesResource->value]);
+        $role = Role::factory()->create(['name' => 'temp-role']);
+
+        $first = AppServer::actingAs($admin)->tool(DeleteRoleTool::class, ['role_id' => $role->id])
+            ->assertOk()
+            ->assertStructuredContentFragment(['confirmed' => false]);
+
+        expect(Role::query()->whereKey($role->id)->exists())->toBeTrue();
+
+        $token = confirmationTokenFrom($first);
+
+        AppServer::actingAs($admin)->tool(DeleteRoleTool::class, [
+            'role_id' => $role->id,
+            'confirmation_token' => $token,
+        ])
+            ->assertOk()
+            ->assertStructuredContentFragment([
+                'confirmed' => true,
+                'deleted_role_id' => $role->id,
+                'deleted_role_name' => 'temp-role',
+            ]);
+
+        expect(Role::query()->whereKey($role->id)->exists())->toBeFalse();
+    });
+
+    it('reports domain exceptions when trying to delete a role in use', function () {
+        $admin = userWithPermissions([SystemPermission::ManageRolesResource->value]);
+        $role = Role::factory()->create(['name' => 'in-use-role']);
+        User::factory()->create()->assignRole($role);
+
+        $first = AppServer::actingAs($admin)->tool(DeleteRoleTool::class, ['role_id' => $role->id]);
+        $token = confirmationTokenFrom($first);
+
+        AppServer::actingAs($admin)->tool(DeleteRoleTool::class, [
+            'role_id' => $role->id,
+            'confirmation_token' => $token,
+        ])->assertHasErrors();
+    });
+});
+
+describe('sync_role_permissions', function () {
+    it('refuses signed-in users without permission assignment access', function () {
+        $role = Role::factory()->create();
+
+        AppServer::actingAs(User::factory()->create())->tool(SyncRolePermissionsTool::class, [
+            'role_id' => $role->id,
+            'permission_ids' => [],
+        ])->assertHasErrors(['This action is unauthorized.']);
+    });
+
+    it('confirms first and then syncs permissions onto a role', function () {
+        $admin = userWithPermissions([SystemPermission::AssignPermissions->value]);
+        $role = Role::factory()->create(['name' => 'editor']);
+        $perm = Permission::factory()->create(['name' => 'edit articles']);
+
+        $arguments = ['role_id' => $role->id, 'permission_ids' => [$perm->id]];
+        $first = AppServer::actingAs($admin)->tool(SyncRolePermissionsTool::class, $arguments)
+            ->assertOk()
+            ->assertStructuredContentFragment(['confirmed' => false]);
+
+        expect($role->fresh()->hasPermissionTo('edit articles'))->toBeFalse();
+
+        $token = confirmationTokenFrom($first);
+
+        AppServer::actingAs($admin)->tool(SyncRolePermissionsTool::class, [...$arguments, 'confirmation_token' => $token])
+            ->assertOk()
+            ->assertStructuredContentFragment([
+                'confirmed' => true,
+                'role_id' => $role->id,
+                'role_name' => 'editor',
+            ]);
+
+        expect($role->fresh()->hasPermissionTo('edit articles'))->toBeTrue();
+    });
+});

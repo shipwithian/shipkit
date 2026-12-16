@@ -57,7 +57,10 @@ Use the fixed `web` guard for all roles and permissions.
 ## Actions and Queries
 
 - Actions: `CreateRoleAction`, `UpdateRoleAction`, `DeleteRoleAction`, `CreatePermissionAction`, `UpdatePermissionAction`, `DeletePermissionAction`, `SyncRolePermissionsAction`, `SyncUserRolesAction`.
-- Queries: `RoleListQuery`, `PermissionListQuery`, `AssignableRoleListQuery`, `AssignablePermissionListQuery`, `UserRoleListQuery`.
-- MCP tools: `ListRolesTool` (`list_roles`, read-only, authorized by `RolePolicy::viewAny`; takes an optional `page` and returns 25 roles with `pagination`: `current_page`, `last_page`, `total`).
+- Queries: `RoleListQuery`, `RoleFindQuery`, `PermissionListQuery`, `AssignableRoleListQuery`, `AssignablePermissionListQuery`, `UserRoleListQuery`, `UserFindQuery`.
+- MCP tools, each authorized by the same policy ability as its web page and validated with `App\Concerns\AccessControlValidationRules`, the rules the Form Requests use:
+    - Read-only, 25 to a page with `pagination` (`current_page`, `last_page`, `total`): `ListRolesTool` (`list_roles`, `RolePolicy::viewAny`), `ListUsersTool` (`list_users`, `RolePolicy::assignToUsers`; optional `search` and `role_id`), `ListPermissionsTool` (`list_permissions`, `PermissionPolicy::viewAny`; optional `search`).
+    - `CreateRoleTool` (`create_role`, a harmless write, `#[IsDestructive(false)]`).
+    - Confirmed through `ConsequentialActionConfirmation`: `DeleteRoleTool` (`delete_role`), `SyncUserRolesTool` (`sync_user_roles`), `SyncRolePermissionsTool` (`sync_role_permissions`).
 - Exceptions: `ProtectedRoleCannotBeRenamed`, `ProtectedRoleCannotBeDeleted`, `ProtectedPermissionCannotBeRenamed`, `ProtectedPermissionCannotBeDeleted`, `ProtectedPermissionCannotBeRemoved`, `ProtectionMarkerCannotBeChanged`, `RoleIsInUse`, `PermissionIsInUse`, `LastSuperAdminCannotBeRemoved`, `RoleExceedsActorPermissions`.
 - System records: `BootstrapAccessControlAction`, `SystemRecordIsNotProtected`, `SystemPermission`, and `SystemRole` (`App\Enums`). A rename or retirement of an existing system record ships with a data migration.

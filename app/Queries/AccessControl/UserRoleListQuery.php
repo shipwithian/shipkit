@@ -15,14 +15,14 @@ class UserRoleListQuery
      *
      * @return LengthAwarePaginator<int, User>
      */
-    public function handle(?string $search = null, ?int $roleId = null): LengthAwarePaginator
+    public function handle(?string $search = null, ?int $roleId = null, ?int $page = null): LengthAwarePaginator
     {
         return $this->whereContains(User::query(), ['name', 'email'], $search)
             ->when($roleId !== null, fn ($users) => $users->whereHas('roles', fn ($roles) => $roles->whereKey($roleId)))
             ->with('roles:id,name')
             ->orderBy('name')
             ->orderBy('id')
-            ->paginate(25)
+            ->paginate(25, page: $page)
             ->withQueryString();
     }
 }
