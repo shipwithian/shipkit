@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\AccessControl;
 
+use App\Concerns\AccessControlValidationRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -9,13 +10,15 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class ListRequest extends FormRequest
 {
+    use AccessControlValidationRules;
+
     /**
      * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
         return [
-            'search' => ['nullable', 'string', 'max:100'],
+            'search' => $this->listSearchRules(),
         ];
     }
 

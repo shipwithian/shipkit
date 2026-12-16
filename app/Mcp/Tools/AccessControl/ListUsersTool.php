@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools\AccessControl;
 
+use App\Concerns\AccessControlValidationRules;
 use App\Models\Role;
 use App\Models\User;
 use App\Queries\AccessControl\UserRoleListQuery;
@@ -25,6 +26,8 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsIdempotent]
 class ListUsersTool extends Tool
 {
+    use AccessControlValidationRules;
+
     public function handle(Request $request, UserRoleListQuery $userList): Response|ResponseFactory
     {
         $user = $request->user();
@@ -33,12 +36,12 @@ class ListUsersTool extends Tool
         /** @var array{page?: int|null, search?: string|null, role_id?: int|null} $validated */
         $validated = $request->validate([
             'page' => ['nullable', 'integer', 'min:1'],
-            'search' => ['nullable', 'string', 'max:100'],
-            'role_id' => ['nullable', 'integer', 'min:1'],
+            'search' => $this->listSearchRules(),
+            'role_id' => $this->roleFilterRules(),
         ], [
             'page.*' => 'Send page as a whole number from 1, such as 2 for the second page.',
             'search.*' => 'Send search as text up to 100 characters, such as "Ada".',
-            'role_id.*' => 'Send role_id as a whole number from 1, such as 1 from list_roles.',
+            'role_id.*' => 'Send role_id as the id of a role from list_roles, such as 1.',
         ]);
 
         $search = isset($validated['search']) ? trim($validated['search']) : '';

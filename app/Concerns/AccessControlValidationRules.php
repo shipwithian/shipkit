@@ -13,6 +13,26 @@ use Illuminate\Validation\Rule;
 trait AccessControlValidationRules
 {
     /**
+     * Get the validation rules for a list's search text.
+     *
+     * @return array<int, ValidationRule|array<mixed>|string>
+     */
+    protected function listSearchRules(): array
+    {
+        return ['nullable', 'string', 'max:100'];
+    }
+
+    /**
+     * Get the validation rules for filtering a list by one web-guard role.
+     *
+     * @return array<int, ValidationRule|array<mixed>|string>
+     */
+    protected function roleFilterRules(): array
+    {
+        return ['nullable', 'integer', Rule::exists((new Role)->getTable(), 'id')->where('guard_name', 'web')];
+    }
+
+    /**
      * Get the validation rules for a new role's name.
      *
      * @return array<int, ValidationRule|array<mixed>|string>

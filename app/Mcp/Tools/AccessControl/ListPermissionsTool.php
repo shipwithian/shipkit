@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools\AccessControl;
 
+use App\Concerns\AccessControlValidationRules;
 use App\Models\Permission;
 use App\Queries\AccessControl\PermissionListQuery;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -23,6 +24,8 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsIdempotent]
 class ListPermissionsTool extends Tool
 {
+    use AccessControlValidationRules;
+
     public function handle(Request $request, PermissionListQuery $permissionList): Response|ResponseFactory
     {
         $user = $request->user();
@@ -31,7 +34,7 @@ class ListPermissionsTool extends Tool
         /** @var array{page?: int|null, search?: string|null} $validated */
         $validated = $request->validate([
             'page' => ['nullable', 'integer', 'min:1'],
-            'search' => ['nullable', 'string', 'max:100'],
+            'search' => $this->listSearchRules(),
         ], [
             'page.*' => 'Send page as a whole number from 1, such as 2 for the second page.',
             'search.*' => 'Send search as text up to 100 characters, such as "projects".',

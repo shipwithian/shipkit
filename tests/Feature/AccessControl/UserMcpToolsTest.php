@@ -40,6 +40,11 @@ describe('list_users', function () {
             ->assertStructuredContentFragment(['total' => 1])
             ->assertDontSee('Grace Hopper');
     });
+    it('refuses a role_id that is not a role, as the users page does', function () {
+        AppServer::actingAs(userWithPermissions([SystemPermission::AssignRoles->value]))
+            ->tool(ListUsersTool::class, ['role_id' => 999])
+            ->assertHasErrors(['Send role_id as the id of a role from list_roles, such as 1.']);
+    });
 });
 
 describe('sync_user_roles', function () {
