@@ -199,6 +199,8 @@ function TwoFactorVerificationStep({
                                 aria-label="6-digit verification code"
                                 autoComplete="one-time-code"
                                 inputMode="numeric"
+                                autoCapitalize="none"
+                                spellCheck={false}
                                 maxLength={OTP_MAX_LENGTH}
                                 onChange={setCode}
                                 disabled={processing}

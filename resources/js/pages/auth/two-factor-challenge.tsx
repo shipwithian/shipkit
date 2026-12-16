@@ -98,6 +98,8 @@ export default function TwoFactorChallenge() {
                                             aria-label="6-digit authentication code"
                                             autoComplete="one-time-code"
                                             inputMode="numeric"
+                                            autoCapitalize="none"
+                                            spellCheck={false}
                                             maxLength={OTP_MAX_LENGTH}
                                             value={code}
                                             onChange={(value) => setCode(value)}
