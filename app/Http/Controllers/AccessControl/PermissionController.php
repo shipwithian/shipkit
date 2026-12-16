@@ -17,6 +17,7 @@ use App\Http\Requests\AccessControl\StorePermissionRequest;
 use App\Http\Requests\AccessControl\UpdatePermissionRequest;
 use App\Models\Permission;
 use App\Queries\AccessControl\PermissionListQuery;
+use App\Support\Channel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -47,10 +48,11 @@ class PermissionController extends Controller
     public function store(
         StorePermissionRequest $request,
         CreatePermissionAction $createPermission,
+        Channel $channel,
     ): RedirectResponse {
         Gate::authorize('create', Permission::class);
 
-        $createPermission->handle($request->string('name')->toString());
+        $createPermission->handle($request->string('name')->toString(), $channel);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Permission created.')]);
 
@@ -61,10 +63,11 @@ class PermissionController extends Controller
         UpdatePermissionRequest $request,
         Permission $permission,
         UpdatePermissionAction $updatePermission,
+        Channel $channel,
     ): RedirectResponse {
         Gate::authorize('update', $permission);
 
-        $updatePermission->handle($permission, $request->string('name')->toString());
+        $updatePermission->handle($permission, $request->string('name')->toString(), $channel);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Permission updated.')]);
 
@@ -74,10 +77,11 @@ class PermissionController extends Controller
     public function destroy(
         Permission $permission,
         DeletePermissionAction $deletePermission,
+        Channel $channel,
     ): RedirectResponse {
         Gate::authorize('delete', $permission);
 
-        $deletePermission->handle($permission);
+        $deletePermission->handle($permission, $channel);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Permission deleted.')]);
 

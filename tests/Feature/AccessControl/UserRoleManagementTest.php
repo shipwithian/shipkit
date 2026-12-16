@@ -121,4 +121,12 @@ describe('update', function () {
 
         expect($superAdmin->refresh()->hasRole(protectedRole()))->toBeTrue();
     });
+
+    it('logs the synced roles with their channel', function () {
+        $user = User::factory()->create();
+
+        expectWebChannelLog('User roles synced', fn () => $this->actingAs(userWithPermissions(['assign roles']))
+            ->put(route('users.roles.update', $user), ['roles' => []])
+            ->assertSessionHasNoErrors());
+    });
 });

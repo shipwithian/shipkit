@@ -96,6 +96,12 @@ describe('store', function () {
 
         expect(Role::query()->where('name', 'editor')->where('guard_name', 'web')->exists())->toBeTrue();
     });
+
+    it('logs the new role with its channel', function () {
+        expectWebChannelLog('Role created', fn () => $this->actingAs(userWithPermissions(['manage roles resource']))
+            ->post(route('roles.store'), ['name' => 'editor'])
+            ->assertSessionHasNoErrors());
+    });
 });
 
 describe('update', function () {
@@ -128,6 +134,14 @@ describe('update', function () {
             ->assertSessionHasErrors('name');
 
         expect($role->refresh()->name)->toBe('super-admin');
+    });
+
+    it('logs the renamed role with its channel', function () {
+        $role = Role::create(['name' => 'editor', 'guard_name' => 'web']);
+
+        expectWebChannelLog('Role renamed', fn () => $this->actingAs(userWithPermissions(['manage roles resource']))
+            ->put(route('roles.update', $role), ['name' => 'publisher'])
+            ->assertSessionHasNoErrors());
     });
 });
 
@@ -172,5 +186,13 @@ describe('destroy', function () {
             ->assertSessionHasErrors('role');
 
         $this->assertModelExists($role);
+    });
+
+    it('logs the deleted role with its channel', function () {
+        $role = Role::create(['name' => 'editor', 'guard_name' => 'web']);
+
+        expectWebChannelLog('Role deleted', fn () => $this->actingAs(userWithPermissions(['manage roles resource']))
+            ->delete(route('roles.destroy', $role))
+            ->assertSessionHasNoErrors());
     });
 });

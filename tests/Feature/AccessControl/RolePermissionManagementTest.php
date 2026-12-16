@@ -71,4 +71,13 @@ describe('update', function () {
             ])
             ->assertSessionHasErrors('permissions.0');
     });
+
+    it('logs the synced permissions with their channel', function () {
+        $role = Role::create(['name' => 'editor', 'guard_name' => 'web']);
+        $permission = Permission::create(['name' => 'publish posts', 'guard_name' => 'web']);
+
+        expectWebChannelLog('Role permissions synced', fn () => $this->actingAs(userWithPermissions(['assign permissions']))
+            ->put(route('roles.permissions.update', $role), ['permissions' => [$permission->id]])
+            ->assertSessionHasNoErrors());
+    });
 });

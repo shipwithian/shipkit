@@ -67,6 +67,12 @@ describe('store', function () {
 
         expect(Permission::query()->where('name', 'publish posts')->where('guard_name', 'web')->exists())->toBeTrue();
     });
+
+    it('logs the new permission with its channel', function () {
+        expectWebChannelLog('Permission created', fn () => $this->actingAs(userWithPermissions(['manage permissions resource']))
+            ->post(route('permissions.store'), ['name' => 'publish posts'])
+            ->assertSessionHasNoErrors());
+    });
 });
 
 describe('update', function () {
@@ -90,6 +96,14 @@ describe('update', function () {
             ->assertSessionHasErrors('name');
 
         expect($permission->refresh()->name)->toBe($name);
+    });
+
+    it('logs the renamed permission with its channel', function () {
+        $permission = Permission::create(['name' => 'publish posts', 'guard_name' => 'web']);
+
+        expectWebChannelLog('Permission renamed', fn () => $this->actingAs(userWithPermissions(['manage permissions resource']))
+            ->put(route('permissions.update', $permission), ['name' => 'archive posts'])
+            ->assertSessionHasNoErrors());
     });
 });
 
@@ -135,5 +149,13 @@ describe('destroy', function () {
             ->assertSessionHasErrors('permission');
 
         $this->assertModelExists($permission);
+    });
+
+    it('logs the deleted permission with its channel', function () {
+        $permission = Permission::create(['name' => 'publish posts', 'guard_name' => 'web']);
+
+        expectWebChannelLog('Permission deleted', fn () => $this->actingAs(userWithPermissions(['manage permissions resource']))
+            ->delete(route('permissions.destroy', $permission))
+            ->assertSessionHasNoErrors());
     });
 });

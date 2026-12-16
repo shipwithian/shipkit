@@ -14,6 +14,7 @@ use Illuminate\Process\FakeProcessResult;
 use Illuminate\Process\FakeProcessSequence;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Illuminate\Testing\Fluent\AssertableJson;
@@ -97,6 +98,21 @@ function protectedPermission(): Permission
 function protectedUser(): User
 {
     return protectedRole()->users()->firstOrFail();
+}
+
+/**
+ * Spy on the log, run the write, and assert it logged the change once with the web channel.
+ */
+function expectWebChannelLog(string $change, Closure $write): void
+{
+    Log::spy();
+
+    $write();
+
+    Log::shouldHaveReceived('info')
+        ->withArgs(fn (string $message, array $context): bool => $message === "{$change} via Web."
+            && ($context['channel']['kind'] ?? null) === 'web')
+        ->once();
 }
 
 /**

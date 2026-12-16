@@ -61,10 +61,11 @@ class RoleController extends Controller
         UpdateRoleRequest $request,
         Role $role,
         UpdateRoleAction $updateRole,
+        Channel $channel,
     ): RedirectResponse {
         Gate::authorize('update', $role);
 
-        $updateRole->handle($role, $request->string('name')->toString());
+        $updateRole->handle($role, $request->string('name')->toString(), $channel);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Role updated.')]);
 
