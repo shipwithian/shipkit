@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\ChannelKind;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Where a change came from: the web app, the REST API, or an AI client over MCP, with the OAuth
@@ -78,5 +79,18 @@ final readonly class Channel
             'client_id' => $this->clientId,
             'client_name' => $this->clientName,
         ];
+    }
+
+    /**
+     * Log a completed change with where it came from, such as "Role created via MCP (Claude).".
+     *
+     * @param  array<string, mixed>  $context
+     */
+    public function logInfo(string $change, array $context = []): void
+    {
+        Log::info("{$change} via {$this->label()}.", [
+            ...$context,
+            'channel' => $this->toContext(),
+        ]);
     }
 }

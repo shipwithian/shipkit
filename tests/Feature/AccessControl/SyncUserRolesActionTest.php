@@ -5,6 +5,7 @@ use App\Exceptions\RoleExceedsActorPermissions;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\Channel;
 
 beforeEach(function () {
     $this->actor = userWithPermissions(['assign roles', 'publish posts']);
@@ -16,20 +17,20 @@ beforeEach(function () {
 });
 
 it('adds a role whose permissions the actor holds', function () {
-    app(SyncUserRolesAction::class)->handle($this->actor, $this->user, [$this->publisher->id]);
+    app(SyncUserRolesAction::class)->handle($this->actor, $this->user, [$this->publisher->id], Channel::web());
 
     expect($this->user->roles()->pluck('name')->all())->toBe(['publisher']);
 });
 
 it('refuses to add a role with a permission the actor lacks', function () {
-    app(SyncUserRolesAction::class)->handle($this->actor, $this->user, [$this->archiver->id]);
+    app(SyncUserRolesAction::class)->handle($this->actor, $this->user, [$this->archiver->id], Channel::web());
 })->throws(RoleExceedsActorPermissions::class);
 
 it('refuses to remove a role with a permission the actor lacks', function () {
     $this->user->assignRole($this->archiver);
 
     try {
-        app(SyncUserRolesAction::class)->handle($this->actor, $this->user, []);
+        app(SyncUserRolesAction::class)->handle($this->actor, $this->user, [], Channel::web());
     } finally {
         expect($this->user->refresh()->hasRole($this->archiver))->toBeTrue();
     }
@@ -39,7 +40,7 @@ it('lets an actor who assigns permissions add and remove any role', function () 
     $actor = userWithPermissions(['assign roles', 'assign permissions']);
     $this->user->assignRole($this->archiver);
 
-    app(SyncUserRolesAction::class)->handle($actor, $this->user, [$this->publisher->id]);
+    app(SyncUserRolesAction::class)->handle($actor, $this->user, [$this->publisher->id], Channel::web());
 
     expect($this->user->roles()->pluck('name')->all())->toBe(['publisher']);
 });
@@ -47,14 +48,14 @@ it('lets an actor who assigns permissions add and remove any role', function () 
 it('keeps a role the actor could not grant when it is left unchanged', function () {
     $this->user->assignRole($this->archiver);
 
-    app(SyncUserRolesAction::class)->handle($this->actor, $this->user, [$this->archiver->id, $this->publisher->id]);
+    app(SyncUserRolesAction::class)->handle($this->actor, $this->user, [$this->archiver->id, $this->publisher->id], Channel::web());
 
     expect($this->user->roles()->pluck('name')->sort()->values()->all())->toBe(['archiver', 'publisher']);
 });
 
 it('refuses a change mixing an allowed and a forbidden role without applying either', function () {
     try {
-        app(SyncUserRolesAction::class)->handle($this->actor, $this->user, [$this->publisher->id, $this->archiver->id]);
+        app(SyncUserRolesAction::class)->handle($this->actor, $this->user, [$this->publisher->id, $this->archiver->id], Channel::web());
     } finally {
         expect($this->user->roles()->exists())->toBeFalse();
     }

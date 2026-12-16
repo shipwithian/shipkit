@@ -10,6 +10,7 @@ use App\Http\Props\AccessControl\RoleWithPermissionIds;
 use App\Http\Requests\AccessControl\UpdateRolePermissionsRequest;
 use App\Models\Role;
 use App\Queries\AccessControl\AssignablePermissionListQuery;
+use App\Support\Channel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -33,12 +34,13 @@ class RolePermissionController extends Controller
         UpdateRolePermissionsRequest $request,
         Role $role,
         SyncRolePermissionsAction $syncRolePermissions,
+        Channel $channel,
     ): RedirectResponse {
         Gate::authorize('assignPermissions', $role);
 
         /** @var array<int, int> $permissionIds */
         $permissionIds = $request->validated('permissions');
-        $syncRolePermissions->handle($role, $permissionIds);
+        $syncRolePermissions->handle($role, $permissionIds, $channel);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Role permissions updated.')]);
 

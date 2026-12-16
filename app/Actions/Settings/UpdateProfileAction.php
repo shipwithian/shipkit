@@ -5,7 +5,6 @@ namespace App\Actions\Settings;
 use App\Models\User;
 use App\Support\Channel;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Log;
 
 class UpdateProfileAction
 {
@@ -24,9 +23,8 @@ class UpdateProfileAction
 
         $actor->save();
 
-        Log::info("Profile updated via {$channel->label()}.", [
+        $channel->logInfo('Profile updated', [
             'user_id' => $actor->id,
-            'channel' => $channel->toContext(),
             'changed' => array_keys(Arr::except($actor->getChanges(), ['updated_at'])),
         ]);
 

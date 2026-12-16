@@ -15,6 +15,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Queries\AccessControl\AssignableRoleListQuery;
 use App\Queries\AccessControl\UserRoleListQuery;
+use App\Support\Channel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -40,6 +41,7 @@ class UserRoleController extends Controller
         UpdateUserRolesRequest $request,
         User $user,
         SyncUserRolesAction $syncUserRoles,
+        Channel $channel,
     ): RedirectResponse {
         Gate::authorize('assignToUsers', Role::class);
 
@@ -47,7 +49,7 @@ class UserRoleController extends Controller
         $roleIds = $request->validated('roles');
         /** @var User $actor */
         $actor = $request->user();
-        $syncUserRoles->handle($actor, $user, $roleIds);
+        $syncUserRoles->handle($actor, $user, $roleIds, $channel);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('User roles updated.')]);
 

@@ -17,6 +17,7 @@ use App\Http\Requests\AccessControl\StoreRoleRequest;
 use App\Http\Requests\AccessControl\UpdateRoleRequest;
 use App\Models\Role;
 use App\Queries\AccessControl\RoleListQuery;
+use App\Support\Channel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -45,11 +46,11 @@ class RoleController extends Controller
         ));
     }
 
-    public function store(StoreRoleRequest $request, CreateRoleAction $createRole): RedirectResponse
+    public function store(StoreRoleRequest $request, CreateRoleAction $createRole, Channel $channel): RedirectResponse
     {
         Gate::authorize('create', Role::class);
 
-        $createRole->handle($request->string('name')->toString());
+        $createRole->handle($request->string('name')->toString(), $channel);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Role created.')]);
 
@@ -70,11 +71,11 @@ class RoleController extends Controller
         return to_route('roles.index');
     }
 
-    public function destroy(Role $role, DeleteRoleAction $deleteRole): RedirectResponse
+    public function destroy(Role $role, DeleteRoleAction $deleteRole, Channel $channel): RedirectResponse
     {
         Gate::authorize('delete', $role);
 
-        $deleteRole->handle($role);
+        $deleteRole->handle($role, $channel);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Role deleted.')]);
 

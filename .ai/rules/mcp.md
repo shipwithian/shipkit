@@ -55,7 +55,7 @@ A tool need not confirm every call. When only some calls are consequential, such
 
 ## Record which client acted
 
-`App\Http\Middleware\ShareChannel` puts the request's `App\Support\Channel` into Laravel's `Context` (kind and OAuth client id), so every log line records where a change came from. A controller or tool type-hints `Channel` to receive it, with the client's name filled in, and passes it to the Action as an explicit parameter after the subject, as `UpdateProfileAction` does. The Action records it, in a log or on its own record; Actions never read the request or the context to find it. Trust the `client_id`, never the `client_name`: the name is whatever the client called itself when it registered.
+`App\Http\Middleware\ShareChannel` puts the request's `App\Support\Channel` into Laravel's `Context` (kind and OAuth client id), so every log line records where a change came from. A controller or tool type-hints `Channel` to receive it, with the client's name filled in, and passes it to the Action as an explicit parameter after the subject, as `UpdateProfileAction` does. The Action records it once its write succeeds, with `$channel->logInfo('Role created', [...])` or on its own record; every write Action takes it, and Actions never read the request or the context to find it. Trust the `client_id`, never the `client_name`: the name is whatever the client called itself when it registered.
 
 ## Tools for signed-out visitors
 

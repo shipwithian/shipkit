@@ -6,6 +6,7 @@ use App\Enums\SystemPermission;
 use App\Exceptions\RoleExceedsActorPermissions;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\Channel;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -21,7 +22,7 @@ class SyncUserRolesAction
      *
      * @throws RoleExceedsActorPermissions
      */
-    public function handle(User $actor, User $user, array $roleIds): void
+    public function handle(User $actor, User $user, array $roleIds, Channel $channel): void
     {
         $roleIds = array_values(array_unique($roleIds));
         $currentRoleIds = $user->roles()->pluck((new Role)->qualifyColumn('id'))->all();
@@ -38,6 +39,12 @@ class SyncUserRolesAction
             $user->unsetRelation('roles');
             app(PermissionRegistrar::class)->forgetCachedPermissions();
         });
+
+        $channel->logInfo('User roles synced', [
+            'actor_id' => $actor->id,
+            'user_id' => $user->id,
+            'role_ids' => $roleIds,
+        ]);
     }
 
     /**
