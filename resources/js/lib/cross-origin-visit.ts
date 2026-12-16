@@ -11,19 +11,31 @@ export type CrossOriginVisitAction =
  * Non-GET visits are never silently canceled so form submissions do not drop
  * without a visible response or error.
  */
+/**
+ * Give a *.localhost URL without a port the local dev server's port, in place. Returns whether it
+ * changed the URL.
+ */
+export function keepLocalDevPort(url: URL, port: string): boolean {
+    if (
+        port === '' ||
+        url.port !== '' ||
+        !(url.hostname === 'localhost' || url.hostname.endsWith('.localhost'))
+    ) {
+        return false;
+    }
+
+    url.port = port;
+
+    return true;
+}
+
 export function resolveInertiaBeforeVisit(
     visit: { url: URL; method: string; prefetch: boolean },
     currentLocation: { origin: string; port: string },
 ): CrossOriginVisitAction {
     const { url } = visit;
 
-    if (
-        currentLocation.port !== '' &&
-        url.port === '' &&
-        (url.hostname === 'localhost' || url.hostname.endsWith('.localhost'))
-    ) {
-        url.port = currentLocation.port;
-    }
+    keepLocalDevPort(url, currentLocation.port);
 
     if (
         url.origin !== currentLocation.origin &&

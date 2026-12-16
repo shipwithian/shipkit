@@ -3,7 +3,10 @@ import type { ComponentType } from 'react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
-import { resolveInertiaBeforeVisit } from '@/lib/cross-origin-visit';
+import {
+    keepLocalDevPort,
+    resolveInertiaBeforeVisit,
+} from '@/lib/cross-origin-visit';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
@@ -104,13 +107,8 @@ document.addEventListener('click', (event) => {
 
     const parsed = new URL(`${window.location.protocol}${rawHref}`);
 
-    if (
-        parsed.port === '' &&
-        (parsed.hostname === 'localhost' ||
-            parsed.hostname.endsWith('.localhost'))
-    ) {
+    if (keepLocalDevPort(parsed, port)) {
         event.preventDefault();
-        parsed.port = port;
         window.location.assign(parsed.toString());
     }
 });
