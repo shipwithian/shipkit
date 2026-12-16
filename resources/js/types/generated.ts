@@ -34,6 +34,13 @@ export type ConnectedAppListItem = {
     readonly approved_at: string | null;
     readonly last_used_at: string | null;
 };
+export type ErrorProps = {
+    readonly status: number;
+    readonly title: string;
+    readonly description: string;
+    readonly home_url: string;
+    readonly app_name: string;
+};
 export type ForgotPasswordProps = {
     readonly status: string | null;
 };

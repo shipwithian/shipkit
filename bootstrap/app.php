@@ -5,12 +5,15 @@ use App\Exceptions\DomainException;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ShareChannel;
+use App\Http\Props\ErrorProps;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -45,4 +48,32 @@ return Application::configure(basePath: dirname(__DIR__))
                 $exception->field() => $exception->getMessage(),
             ]),
         );
+
+        // A web visitor sees the app's own page for an HTTP error; the API, MCP, JSON requests, a
+        // page that already answered with Inertia, and a 500 in debug mode keep Laravel's response.
+        $exceptions->respond(function (Response $response, Throwable $exception, Request $request): Response {
+            $status = $response->getStatusCode();
+
+            if (! in_array($status, [401, 403, 404, 419, 429, 500, 503], true)
+                || $request->is('api/*', 'mcp', 'mcp/*')
+                || $request->expectsJson()
+                || $response->headers->has('X-Inertia')
+                || ($status === 500 && config('app.debug'))) {
+                return $response;
+            }
+
+            if ($status === 419 && $request->header('X-Inertia')) {
+                Inertia::flash('toast', ['type' => 'error', 'message' => __('Your session expired. Please try again.')]);
+
+                return back();
+            }
+
+            $props = ErrorProps::forStatus($status);
+
+            try {
+                return Inertia::render('errors/show', $props)->toResponse($request)->setStatusCode($status);
+            } catch (Throwable) {
+                return response()->view('errors.fallback', $props->toViewData(), $status);
+            }
+        });
     })->create();
