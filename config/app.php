@@ -56,6 +56,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Application Domains
+    |--------------------------------------------------------------------------
+    |
+    | Optional hosts that split the public site (landing page, public MCP
+    | server) from the signed-in app (sign-in, app pages, API, signed-in MCP
+    | server). Leave either unset to serve everything from one host.
+    | See App\Support\AppDomains.
+    |
+    */
+
+    'public_domain' => env('PUBLIC_DOMAIN') ?: null,
+
+    'app_domain' => env('APP_DOMAIN') ?: null,
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

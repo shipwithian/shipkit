@@ -404,6 +404,8 @@ Also review `PERSONAL_ACCESS_TOKEN_LIFETIME_DAYS` and the API authentication rou
 
 SQLite is configured by default. Update the `DB_*` variables before setup if the project will use PostgreSQL. ShipKit supports SQLite and PostgreSQL; CI proves its row-lock guards on PostgreSQL only.
 
+To serve the public site and the signed-in app from different hosts, set `PUBLIC_DOMAIN` (the landing page and the public MCP server) and `APP_DOMAIN` (sign-in, the app, the API, and the signed-in MCP server), such as `example.com` and `app.example.com`. Leave them unset to serve everything from one host. `App\Support\AppDomains` scopes the routes, and links between the two hosts load as full pages. Set `PASSKEYS_RELYING_PARTY_ID` to the shared parent domain if passkeys should work on both.
+
 Seed the protected access-control defaults:
 
 ```bash

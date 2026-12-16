@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools\AppInfo;
 
+use App\Support\AppDomains;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request;
@@ -32,7 +33,7 @@ class ShowAppInfoTool extends Tool
         return Response::structured([
             'name' => (string) config('app.name'),
             'description' => is_string($description) && $description !== '' ? $description : null,
-            'signed_in_server_url' => url('/mcp'),
+            'signed_in_server_url' => AppDomains::appUrl('/mcp'),
         ]);
     }
 

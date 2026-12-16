@@ -7,6 +7,7 @@ use App\Http\Props\Settings\AiAssistantsEditProps;
 use App\Http\Props\Settings\ConnectedAppListItem;
 use App\Models\User;
 use App\Queries\Auth\ConnectedAppListQuery;
+use App\Support\AppDomains;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -26,8 +27,8 @@ class AiAssistantController extends Controller
 
         return Inertia::render('settings/ai-assistants', new AiAssistantsEditProps(
             serverName: (string) config('app.name'),
-            mcpUrl: url('/mcp'),
-            publicMcpUrl: url('/mcp/public'),
+            mcpUrl: AppDomains::appUrl('/mcp'),
+            publicMcpUrl: AppDomains::publicUrl('/mcp/public'),
             connectedApps: array_values(array_map(ConnectedAppListItem::from(...), $connectedAppList->handle($user)->all())),
         ));
     }

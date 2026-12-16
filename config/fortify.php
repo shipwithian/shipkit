@@ -88,7 +88,9 @@ return [
 
     'prefix' => '',
 
-    'domain' => null,
+    'domain' => env('PUBLIC_DOMAIN') && env('APP_DOMAIN') && env('PUBLIC_DOMAIN') !== env('APP_DOMAIN')
+        ? env('APP_DOMAIN')
+        : null,
 
     /*
     |--------------------------------------------------------------------------
@@ -143,8 +145,24 @@ return [
     */
 
     'passkeys' => [
-        'relying_party_id' => parse_url(config('app.url'), PHP_URL_HOST),
-        'allowed_origins' => [config('app.url')],
+        'relying_party_id' => env('PASSKEYS_RELYING_PARTY_ID') ?: parse_url((string) config('app.url'), PHP_URL_HOST),
+        'allowed_origins' => (static function (): array {
+            $appUrl = (string) config('app.url');
+            $origins = [$appUrl];
+            $appDomain = env('APP_DOMAIN');
+
+            if (is_string($appDomain) && $appDomain !== '') {
+                $scheme = parse_url($appUrl, PHP_URL_SCHEME) ?: 'https';
+                $port = parse_url($appUrl, PHP_URL_PORT);
+                $appOrigin = $scheme.'://'.$appDomain.(is_int($port) ? ':'.$port : '');
+
+                if (! in_array($appOrigin, $origins, true)) {
+                    $origins[] = $appOrigin;
+                }
+            }
+
+            return $origins;
+        })(),
         'user_handle_secret' => env('PASSKEYS_USER_HANDLE_SECRET', config('app.key')),
         'timeout' => 60000,
     ],

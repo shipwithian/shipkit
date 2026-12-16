@@ -7,6 +7,7 @@ use App\Http\Middleware\RecordApiTokenUse;
 use App\Http\Middleware\ShareChannel;
 use App\Mcp\Servers\AppServer;
 use App\Mcp\Servers\PublicServer;
+use App\Support\AppDomains;
 use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Facades\Mcp;
 use Laravel\Passport\Http\Middleware\CheckToken;
@@ -18,16 +19,20 @@ use Laravel\Passport\Http\Middleware\CheckToken;
 | account: its tools are read-only, return only public facts, and are rate-limited per address.
 */
 
-Route::middleware(['throttle:mcp-register', LimitRegisteredClientsToMcp::class])->group(function (): void {
-    Mcp::oauthRoutes();
+AppDomains::group(AppDomains::appDomain(), function (): void {
+    Route::middleware(['throttle:mcp-register', LimitRegisteredClientsToMcp::class])->group(function (): void {
+        Mcp::oauthRoutes();
+    });
+
+    Mcp::web('/mcp', AppServer::class)->middleware([
+        'auth:api',
+        CheckToken::using(ApiScope::McpUse->value),
+        'throttle:mcp',
+        RecordApiTokenUse::class,
+        ShareChannel::class.':'.ChannelKind::Mcp->value,
+    ]);
 });
 
-Mcp::web('/mcp', AppServer::class)->middleware([
-    'auth:api',
-    CheckToken::using(ApiScope::McpUse->value),
-    'throttle:mcp',
-    RecordApiTokenUse::class,
-    ShareChannel::class.':'.ChannelKind::Mcp->value,
-]);
-
-Mcp::web('/mcp/public', PublicServer::class)->middleware(['throttle:mcp-public']);
+AppDomains::group(AppDomains::publicDomain(), function (): void {
+    Mcp::web('/mcp/public', PublicServer::class)->middleware(['throttle:mcp-public']);
+});
