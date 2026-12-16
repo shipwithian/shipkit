@@ -10,11 +10,13 @@ use App\Models\User;
 use App\Support\Flags\Flags;
 use Database\Seeders\AccessControlSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Process\FakeProcessResult;
 use Illuminate\Process\FakeProcessSequence;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Illuminate\Testing\Fluent\AssertableJson;
@@ -23,6 +25,7 @@ use Inertia\Testing\AssertableInertia;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
 use Laravel\Passport\Token;
+use Symfony\Component\Mime\Email;
 use Symfony\Component\Process\ExecutableFinder;
 use Tests\TestCase;
 
@@ -98,6 +101,20 @@ function protectedPermission(): Permission
 function protectedUser(): User
 {
     return protectedRole()->users()->firstOrFail();
+}
+
+/**
+ * The only email sent so far, as its recipient's mail app receives it.
+ */
+function sentEmail(): Email
+{
+    $transport = Mail::mailer()->getSymfonyTransport();
+    assert($transport instanceof ArrayTransport);
+
+    $email = $transport->messages()->sole()->getOriginalMessage();
+    assert($email instanceof Email);
+
+    return $email;
 }
 
 /**
