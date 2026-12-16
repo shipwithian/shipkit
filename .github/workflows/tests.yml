@@ -31,7 +31,7 @@ jobs:
           coverage: none
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
 
@@ -99,7 +99,7 @@ jobs:
 
       - name: Setup Node
         if: steps.flags.outputs.present == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
 
@@ -121,28 +121,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - database: mysql
-            port: 3306
-            username: root
           - database: pgsql
             port: 5432
             username: postgres
 
     services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: password
-          MYSQL_DATABASE: testing
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -ppassword"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=20
       postgres:
-        image: postgres:17
+        # The major version production runs.
+        image: postgres:18
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: testing
@@ -172,7 +158,7 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.4'
-          extensions: pdo_mysql, pdo_pgsql
+          extensions: pdo_pgsql
           tools: composer:v2
           coverage: none
 

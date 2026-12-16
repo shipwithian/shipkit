@@ -19,7 +19,7 @@ A Query may also resolve a single record the actor owns, such as `ApiTokenQuery`
 
 ## Search with SearchesText
 
-A Query behind a list page takes its search and filters as nullable typed parameters, so its other callers pass nothing and get every row. For a search box, use `whereContains()` from `App\Concerns\SearchesText`: it matches any of the given columns, ignoring case, with `%` and `_` taken literally, on SQLite, MySQL, and Postgres alike.
+A Query behind a list page takes its search and filters as nullable typed parameters, so its other callers pass nothing and get every row. For a search box, use `whereContains()` from `App\Concerns\SearchesText`: it matches any of the given columns, ignoring case, with `%` and `_` taken literally, on SQLite and Postgres alike.
 
 ## Never write
 

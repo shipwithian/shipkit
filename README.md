@@ -387,7 +387,7 @@ composer setup
 
 ### 3. Configure the environment and seed defaults
 
-Run `php artisan shipkit:init` to set the project's Composer package name, `APP_NAME`, `APP_URL`, and database driver (`sqlite`, `pgsql`, or `mysql`), then review the generated `.env` file:
+Run `php artisan shipkit:init` to set the project's Composer package name, `APP_NAME`, `APP_URL`, and database driver (`sqlite` or `pgsql`), then review the generated `.env` file:
 
 ```env
 APP_NAME="Your Project"
@@ -402,7 +402,7 @@ The example Super Admin credentials are for local setup only. Replace them befor
 
 Also review `PERSONAL_ACCESS_TOKEN_LIFETIME_DAYS` and the API authentication routes before exposing the application to API clients.
 
-SQLite is configured by default. Update the `DB_*` variables before setup if the project will use PostgreSQL, MySQL, or another supported database.
+SQLite is configured by default. Update the `DB_*` variables before setup if the project will use PostgreSQL. ShipKit supports SQLite and PostgreSQL; CI proves its row-lock guards on PostgreSQL only.
 
 Seed the protected access-control defaults:
 

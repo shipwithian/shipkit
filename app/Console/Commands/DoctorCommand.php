@@ -58,7 +58,7 @@ class DoctorCommand extends Command
      *
      * @var list<string>
      */
-    private const array REQUIRED_STATUS_CHECKS = ['ci', 'flags-on', 'concurrency (mysql)', 'concurrency (pgsql)'];
+    private const array REQUIRED_STATUS_CHECKS = ['ci', 'flags-on', 'concurrency (pgsql)'];
 
     /**
      * What is wrong, each with the change that would fix it when the command can make it.

@@ -53,7 +53,7 @@ If a teammate runs a plain `git push` instead of `php artisan shipkit:ship` (or 
 Teams that require human approval before code lands (for compliance or while onboarding junior developers) can opt in without losing ShipKit's checks:
 
 1. Set `SHIPKIT_REQUIRE_APPROVAL=true` (and optionally `SHIPKIT_APPROVALS=1` and `shipkit.workflow.approval_bypass_actors` in `config/shipkit.php` so trusted maintainers can bypass while others go through approval).
-2. Run `php artisan shipkit:doctor --fix` to update the trunk ruleset with `pull_request` approval and `required_status_checks` (`ci`, `flags-on`, `concurrency (mysql)`, `concurrency (pgsql)`).
+2. Run `php artisan shipkit:doctor --fix` to update the trunk ruleset with `pull_request` approval and `required_status_checks` (`ci`, `flags-on`, `concurrency (pgsql)`).
 3. Developers commit on a short-lived local branch and run `php artisan shipkit:ship` (or `--pr`), which rebases onto the trunk, runs `composer ci:check` and `shipkit:checks`, pushes the branch, opens or updates a pull request, and either runs `php artisan shipkit:review --pr=<number> --publish` locally (`SHIPKIT_SHIP_REVIEW=now`) or lets `.github/workflows/review.yml` review the same-repo pull request in CI (`SHIPKIT_SHIP_REVIEW=ci`).
 
 ## Outside contributors

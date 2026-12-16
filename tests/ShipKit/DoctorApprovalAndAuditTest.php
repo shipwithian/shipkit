@@ -174,7 +174,7 @@ it('requires pull request approval and status checks on the trunk ruleset when r
             && $payload['bypass_actors'] === $bypass
             && array_column($payload['rules'], 'type') === ['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks']
             && $payload['rules'][2]['parameters']['required_approving_review_count'] === 2
-            && array_column($payload['rules'][3]['parameters']['required_status_checks'], 'context') === ['ci', 'flags-on', 'concurrency (mysql)', 'concurrency (pgsql)'];
+            && array_column($payload['rules'][3]['parameters']['required_status_checks'], 'context') === ['ci', 'flags-on', 'concurrency (pgsql)'];
     });
 });
 
@@ -197,7 +197,6 @@ it('verifies the approval count and required CI status checks when require_appro
         ['type' => 'required_status_checks', 'parameters' => ['required_status_checks' => [
             ['context' => 'ci'],
             ['context' => 'flags-on'],
-            ['context' => 'concurrency (mysql)'],
             ['context' => 'concurrency (pgsql)'],
         ]]],
     ], true],
@@ -208,7 +207,6 @@ it('verifies the approval count and required CI status checks when require_appro
         ['type' => 'required_status_checks', 'parameters' => ['required_status_checks' => [
             ['context' => 'ci'],
             ['context' => 'flags-on'],
-            ['context' => 'concurrency (mysql)'],
             ['context' => 'concurrency (pgsql)'],
         ]]],
     ], false],

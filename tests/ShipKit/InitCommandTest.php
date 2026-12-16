@@ -105,25 +105,6 @@ it('creates .env from .env.example and creates database.sqlite when configured f
         ->and($env)->toContain('# DB_HOST=127.0.0.1');
 });
 
-it('configures mysql defaults when --db=mysql is selected', function () {
-    $project = initScratchProject('billing-api');
-
-    $this->artisan('shipkit:init', [
-        '--db' => 'mysql',
-        '--no-interaction' => true,
-    ])->assertSuccessful();
-
-    $composer = json_decode(File::get("{$project}/composer.json"), true);
-    $env = File::get("{$project}/.env");
-
-    expect($composer['name'])->toBe('app/billing-api')
-        ->and($env)->toContain('APP_NAME="Billing Api"')
-        ->and($env)->toContain('DB_CONNECTION=mysql')
-        ->and($env)->toContain("\nDB_PORT=3306\n")
-        ->and($env)->toContain("\nDB_DATABASE=billing_api\n")
-        ->and($env)->toContain("\nDB_USERNAME=root\n");
-});
-
 it('prompts interactively when options are omitted', function () {
     $project = initScratchProject('roaster');
 
@@ -132,7 +113,7 @@ it('prompts interactively when options are omitted', function () {
         ->expectsQuestion('Composer package name (vendor/project)', 'roaster/hq')
         ->expectsQuestion('Project description', 'Roastery operations app.')
         ->expectsQuestion('Application URL', 'http://roaster.test')
-        ->expectsChoice('Database connection', 'sqlite', ['sqlite', 'pgsql', 'mysql'])
+        ->expectsChoice('Database connection', 'sqlite', ['sqlite', 'pgsql'])
         ->assertSuccessful();
 
     $composer = json_decode(File::get("{$project}/composer.json"), true);
@@ -202,5 +183,6 @@ it('refuses invalid options without modifying composer.json or .env', function (
     'empty name' => [['--name' => '   '], 'Application name cannot be empty'],
     'invalid package' => [['--package' => 'NotValid'], 'vendor/name format'],
     'unsupported db' => [['--db' => 'oracle'], 'Unsupported database driver'],
+    'mysql is not supported' => [['--db' => 'mysql'], 'Unsupported database driver'],
     'invalid url' => [['--url' => 'not-a-url'], 'must be a valid http:// or https:// URL'],
 ]);

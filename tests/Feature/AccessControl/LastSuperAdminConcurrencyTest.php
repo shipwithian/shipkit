@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 /*
  * Proves that `Role::ensureCanLoseHolder()` serializes two removals of the last two super admins.
  *
- * SQLite ignores `FOR UPDATE`, so this group runs only on MySQL and Postgres: phpunit.xml excludes
+ * SQLite ignores `FOR UPDATE`, so this group runs only on Postgres: phpunit.xml excludes
  * it, and the `concurrency` job in .github/workflows/tests.yml runs it with `--group=concurrency`.
  *
  * Each case interleaves two connections in a fixed order on one process. The holder removes one
@@ -24,8 +24,8 @@ use Illuminate\Support\Facades\DB;
 pest()->group('concurrency');
 
 beforeEach(function () {
-    if (! in_array(DB::getDriverName(), ['mysql', 'mariadb', 'pgsql'], true)) {
-        $this->markTestSkipped('Row locks need MySQL or Postgres: run with DB_CONNECTION=mysql or DB_CONNECTION=pgsql.');
+    if (DB::getDriverName() !== 'pgsql') {
+        $this->markTestSkipped('Row locks need Postgres: run with DB_CONNECTION=pgsql.');
     }
 
     $connection = config('database.connections.'.config('database.default'));
@@ -35,9 +35,7 @@ beforeEach(function () {
         'database.connections.contender' => $connection,
     ]);
 
-    DB::connection('contender')->statement(DB::connection('contender')->getDriverName() === 'pgsql'
-        ? "set lock_timeout = '1s'"
-        : 'set session innodb_lock_wait_timeout = 1');
+    DB::connection('contender')->statement("set lock_timeout = '1s'");
 });
 
 afterEach(function () {
@@ -125,10 +123,7 @@ function expectLockTimeout(Closure $removal): void
     try {
         $removal();
     } catch (QueryException $exception) {
-        $mysqlLockWaitTimeout = ($exception->errorInfo[1] ?? null) === 1205;
-        $postgresLockNotAvailable = $exception->getCode() === '55P03';
-
-        expect($mysqlLockWaitTimeout || $postgresLockNotAvailable)->toBeTrue($exception->getMessage());
+        expect($exception->getCode())->toBe('55P03', $exception->getMessage());
 
         return;
     }

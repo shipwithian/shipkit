@@ -20,14 +20,14 @@ use RuntimeException;
     {--package= : Composer package name (vendor/project) written to composer.json}
     {--description= : Project description written to composer.json}
     {--url= : Application URL written to APP_URL in .env}
-    {--db= : Database connection (sqlite, pgsql, mysql) written to DB_CONNECTION in .env}')]
+    {--db= : Database connection (sqlite, pgsql) written to DB_CONNECTION in .env}')]
 #[Description('Configure a fresh ShipKit project (composer.json, .env, and database defaults)')]
 class InitCommand extends Command
 {
     use ReadsStringOptions;
 
     /** @var list<string> */
-    public const array DATABASE_DRIVERS = ['sqlite', 'pgsql', 'mysql'];
+    public const array DATABASE_DRIVERS = ['sqlite', 'pgsql'];
 
     private const string PACKAGE_PATTERN = '/^[a-z0-9]([_.-]?[a-z0-9]+)*\/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*$/';
 
@@ -215,7 +215,7 @@ class InitCommand extends Command
                 $env = $this->commentEnvKey($env, $key);
             }
         } else {
-            foreach ($this->databaseDefaults($db, $package, $slug) as $key => $value) {
+            foreach ($this->postgresDefaults($package, $slug) as $key => $value) {
                 $env = $this->setEnvKey($env, $key, $value, uncomment: true);
             }
         }
@@ -226,14 +226,12 @@ class InitCommand extends Command
     /**
      * @return array<string, string>
      */
-    private function databaseDefaults(string $db, string $package, string $slug): array
+    private function postgresDefaults(string $package, string $slug): array
     {
         $projectSegment = Str::slug(Str::after($package, '/'), '_');
         $database = $projectSegment !== '' ? $projectSegment : str_replace('-', '_', $slug);
 
-        return $db === 'pgsql'
-            ? ['DB_HOST' => '127.0.0.1', 'DB_PORT' => '5432', 'DB_DATABASE' => $database, 'DB_USERNAME' => 'postgres', 'DB_PASSWORD' => '']
-            : ['DB_HOST' => '127.0.0.1', 'DB_PORT' => '3306', 'DB_DATABASE' => $database, 'DB_USERNAME' => 'root', 'DB_PASSWORD' => ''];
+        return ['DB_HOST' => '127.0.0.1', 'DB_PORT' => '5432', 'DB_DATABASE' => $database, 'DB_USERNAME' => 'postgres', 'DB_PASSWORD' => ''];
     }
 
     private function readEnvValue(string $key): ?string
