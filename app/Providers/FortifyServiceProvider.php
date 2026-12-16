@@ -73,7 +73,7 @@ class FortifyServiceProvider extends ServiceProvider
             ->greeting(__('Reset your password'))
             ->line(__('Choose a new password to get back into your :app account.', ['app' => config()->string('app.name')]))
             ->action(__('Choose a new password'), route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()]))
-            ->line(__('This link works for :count minutes.', ['count' => config('auth.passwords.'.config('fortify.passwords').'.expire')]))
+            ->line(__('This link works for :count minutes.', ['count' => self::resetLinkMinutes()]))
             ->line(__('If you did not ask for this, ignore this email. Your password stays the same.')));
 
         VerifyEmail::toMailUsing(fn (User $user, string $url): MailMessage => (new MailMessage)
@@ -85,8 +85,24 @@ class FortifyServiceProvider extends ServiceProvider
             ->greeting(__('Confirm your email address'))
             ->line(__('Confirm that this address is yours to finish setting up your :app account.', ['app' => config()->string('app.name')]))
             ->action(__('Confirm email address'), $url)
-            ->line(__('This link works for :count minutes.', ['count' => config('auth.verification.expire', 60)]))
+            ->line(__('This link works for :count minutes.', ['count' => self::verificationLinkMinutes()]))
             ->line(__('If you do not have an account with us, ignore this email.')));
+    }
+
+    /**
+     * How long a password reset link works, from the password broker Fortify uses.
+     */
+    private static function resetLinkMinutes(): int
+    {
+        return config()->integer('auth.passwords.'.config()->string('fortify.passwords').'.expire');
+    }
+
+    /**
+     * How long an email verification link works.
+     */
+    private static function verificationLinkMinutes(): int
+    {
+        return config()->integer('auth.verification.expire', 60);
     }
 
     private function configureViews(): void
