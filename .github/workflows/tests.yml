@@ -93,6 +93,8 @@ jobs:
           node-version: '22'
 
       - name: Setup Application
+        env:
+          BROWSER_FIXTURES: '1'
         run: composer setup
 
       - name: Install Chromium

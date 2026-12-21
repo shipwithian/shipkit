@@ -55,6 +55,7 @@ A test that reuses a bearer token after revoking it calls `Auth::forgetGuards()`
 
 - **Add every new page** to `browserPages()` in `tests/Browser/PagesTest.php`. The suite then opens it on a phone-sized screen in both themes and fails on script errors, serious accessibility problems, and sideways scrolling; it also fails while a page is missing from the list.
 - **Write a journey** only for a critical flow, or for behaviour that lives in the browser: focus, keyboard use, a dialog opening and closing. Validation, authorization, and database rules stay in feature tests, which are faster and point closer to the cause.
+- **Test a shared component no page uses yet** on a page of its own in `tests/Browser/fixtures`, as `FileDropzoneTest` does. Only `composer test:browser` and CI's `browser` job build it, through `BROWSER_FIXTURES` in `vite.config.ts`.
 - **Find elements as a user does**, by visible text, or by role when the text appears twice: `->click('role=button[name="Create role"]')`. Never select by CSS class.
 - **Never `wait()` for a number of seconds.** Assertions retry until they pass or time out; assert the state you are waiting for.
 - **Fix a flaky test or delete it with approval; never retry it until it passes.** `vendor/bin/pest --testsuite=Browser --trace` records what happened, and `--headed` shows it.

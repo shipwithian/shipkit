@@ -106,6 +106,7 @@ describe('field errors', function () {
     })->with([
         'an input' => '<Input name="email" onChange={(event) => set(event)} />',
         'a password' => '<PasswordInput id="password" name="password" />',
+        'a file' => '<FileDropzone name="photo" accept="image/png" />',
         'a code' => '<InputOTP name="code"><InputOTPGroup /></InputOTP>',
     ]);
 

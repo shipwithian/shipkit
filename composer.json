@@ -110,6 +110,7 @@
         ],
         "test:browser": [
             "Composer\\Config::disableProcessTimeout",
+            "@putenv BROWSER_FIXTURES=1",
             "npm run build",
             "@php vendor/bin/pest --testsuite=Browser --parallel"
         ],

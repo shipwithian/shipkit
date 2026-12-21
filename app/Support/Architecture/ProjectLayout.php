@@ -757,6 +757,33 @@ class ProjectLayout
     }
 
     /**
+     * File inputs built straight from `Input` instead of `FileDropzone`, which adds drag and drop,
+     * paste, previews, and refusals a person can read.
+     *
+     * @return list<string>
+     */
+    public function bareFileInputViolations(): array
+    {
+        $violations = [];
+
+        foreach ($this->frontendFiles() as $relative) {
+            if (! str_ends_with($relative, '.tsx') || str_starts_with($relative, 'resources/js/components/ui/') || $relative === 'resources/js/components/file-dropzone.tsx') {
+                continue;
+            }
+
+            $source = $this->withoutScriptComments((string) file_get_contents($this->path($relative)));
+            preg_match_all('/<Input\s(?:(?!\/>|<).)*?\btype=\{?["\']file["\']/s', $source, $matches, PREG_OFFSET_CAPTURE);
+
+            foreach ($matches[0] as [, $offset]) {
+                $line = substr_count(substr($source, 0, $offset), "\n") + 1;
+                $violations[] = "{$relative}:{$line}: a bare file input; use FileDropzone from @/components/file-dropzone";
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
      * Pages and partials whose form tracks its changes with `isDirty` but lets the user leave
      * without asking.
      *
@@ -848,7 +875,7 @@ class ProjectLayout
             }
 
             $source = $this->withoutScriptComments((string) file_get_contents($this->path($relative)));
-            preg_match_all('/<(Input|PasswordInput|Textarea|InputOTP)\s((?:(?!\/>|<\/).)*?)(?:\/>|<\/)/s', $source, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+            preg_match_all('/<(Input|PasswordInput|Textarea|InputOTP|FileDropzone)\s((?:(?!\/>|<\/).)*?)(?:\/>|<\/)/s', $source, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
 
             foreach ($matches as $match) {
                 $attributes = $match[2][0];

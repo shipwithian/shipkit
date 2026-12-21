@@ -10,7 +10,14 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.tsx'],
+            input: [
+                'resources/css/app.css',
+                'resources/js/app.tsx',
+                // Pages that exist only for tests/Browser; `composer test:browser` sets this.
+                ...(process.env.BROWSER_FIXTURES
+                    ? ['tests/Browser/fixtures/file-dropzone.tsx']
+                    : []),
+            ],
             refresh: true,
             fonts: [
                 bunny('Instrument Sans', {

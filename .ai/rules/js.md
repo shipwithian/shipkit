@@ -41,6 +41,30 @@ const unsaved = useUnsavedChanges(setOpen);
 
 Close the dialog after a save with `setOpen(false)`, which does not ask. A `<Form>` that stays on screen after saving sets `setDefaultsOnSuccess` or `resetOnSuccess`, because otherwise it still counts as changed. The browser's Back button inside the app does not ask: Inertia has no event to stop it. `FrontendPrimitivesTest` fails on a page or partial that reads `isDirty` without the guard.
 
+## Take files through FileDropzone
+
+Every upload uses `FileDropzone` (`@/components/file-dropzone`) in a `FormField`, so people can drag, paste, or pick a file, and see what they chose:
+
+```tsx
+<FormField
+    name="photo"
+    label="Photo"
+    hint="PNG or JPG, up to 2 MB"
+    error={errors.photo}
+>
+    {(control) => (
+        <FileDropzone
+            {...control}
+            accept="image/png,image/jpeg"
+            maxBytes={2 * 1024 * 1024}
+            progress={progress}
+        />
+    )}
+</FormField>
+```
+
+State the types and the limit in the `hint`, and validate the same ones on the server (see the `requests` rule). For a type browsers name differently, such as CSV, list the extension too: `accept="text/csv,.csv"`. `<Form>` reads the files from the input; with `useForm`, set them from `onFilesChange`. `multiple` submits an array. `FrontendPrimitivesTest` fails on a bare `<Input type="file">`.
+
 ## Give navigation items an icon
 
 Every item in a navigation list, the main sidebar and the Settings menu alike, has a `lucide-react` icon (`icon: Users`), so the lists scan at a glance and collapse to icons on a narrow screen.

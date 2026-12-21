@@ -120,6 +120,33 @@ it('passes a dialog that waits for changes, and leaves delete dialogs and other 
     expect($layout->formsSubmittingWithoutChanges())->toBe([]);
 });
 
+describe('file inputs', function () {
+    it('takes files through the drop zone', function () {
+        $violations = ProjectLayout::current()->bareFileInputViolations();
+
+        expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+    });
+
+    it('fails on a bare file input', function (string $input) {
+        $layout = primitivesLayout(['resources/js/pages/orders/create.tsx' => "const x = (\n    {$input}\n);\n"]);
+
+        expect($layout->bareFileInputViolations())->toBe(['resources/js/pages/orders/create.tsx:2: a bare file input; use FileDropzone from @/components/file-dropzone']);
+    })->with([
+        'alone' => '<Input type="file" name="photo" />',
+        'inside FormField, with a handler' => '<Input {...control} onChange={(event) => set(event)} type="file" />',
+        'as an expression' => "<Input type={'file'} />",
+    ]);
+
+    it('passes the drop zone, other inputs, and the component itself', function () {
+        $layout = primitivesLayout([
+            'resources/js/pages/orders/create.tsx' => "<><Input type=\"text\" /><FileDropzone {...control} /></>;\n",
+            'resources/js/components/file-dropzone.tsx' => "<Input type=\"file\" />;\n",
+        ]);
+
+        expect($layout->bareFileInputViolations())->toBe([]);
+    });
+});
+
 describe('unsaved changes', function () {
     it('asks before a form\'s changes are lost', function () {
         $violations = ProjectLayout::current()->formsLosingUnsavedChanges();
