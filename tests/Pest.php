@@ -52,8 +52,9 @@ pest()->extend(TestCase::class)
     ->in('Feature', 'Browser');
 
 // Browser tests drive the built frontend in Chromium through Playwright. `composer test:browser`
-// builds the assets and runs them; the group is excluded from the default suite in phpunit.xml.
-pest()->group('browser')
+// builds the assets and runs them. phpunit.xml leaves the suite out of defaultTestSuite, because
+// loading one of these files starts Playwright, which a run without Node packages does not have.
+pest()
     ->beforeEach(function () {
         $this->withVite();
     })

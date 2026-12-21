@@ -101,7 +101,7 @@ jobs:
       # composer setup built the frontend. A trace replays a failed test step by step: download the
       # artifact and drop the file on https://trace.playwright.dev.
       - name: Run Browser Tests
-        run: php vendor/bin/pest --ci --group=browser --parallel --trace
+        run: php vendor/bin/pest --ci --testsuite=Browser --parallel --trace
 
       - name: Upload Screenshots and Traces
         if: failure()

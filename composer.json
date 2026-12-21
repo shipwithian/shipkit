@@ -111,7 +111,7 @@
         "test:browser": [
             "Composer\\Config::disableProcessTimeout",
             "npm run build",
-            "@php vendor/bin/pest --group=browser --parallel"
+            "@php vendor/bin/pest --testsuite=Browser --parallel"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

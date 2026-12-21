@@ -70,6 +70,19 @@ it('fails when the project does not run the ShipKit testsuite', function () {
         ->assertFailed();
 });
 
+it('checks that a default testsuite list still includes the ShipKit testsuite', function (string $default, bool $passes) {
+    verifyInScratchProject([
+        'phpunit.xml' => str_replace('<phpunit>', "<phpunit defaultTestSuite=\"{$default}\">", phpunitXml(withShipKitSuite: true)),
+        'config/shipkit.php' => '<?php return [];',
+    ]);
+
+    $command = $this->artisan('shipkit:verify');
+    $passes ? $command->assertSuccessful() : $command->expectsOutputToContain('defaultTestSuite')->assertFailed();
+})->with([
+    'included' => ['Feature,ShipKit', true],
+    'left out' => ['Feature', false],
+]);
+
 it('fails when the project has no ShipKit config', function () {
     verifyInScratchProject([
         'phpunit.xml' => phpunitXml(withShipKitSuite: true),

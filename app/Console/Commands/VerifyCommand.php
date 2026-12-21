@@ -53,15 +53,34 @@ class VerifyCommand extends Command
         }
 
         $xml = simplexml_load_string((string) file_get_contents($path));
-        $directories = $xml instanceof SimpleXMLElement ? $xml->xpath('//testsuites/testsuite/directory') : [];
 
-        foreach ($directories ?: [] as $directory) {
+        if (! $xml instanceof SimpleXMLElement) {
+            return [$missing];
+        }
+
+        foreach ($xml->xpath('//testsuites/testsuite/directory') ?: [] as $directory) {
             if (Str::of((string) $directory)->trim()->chopStart('./')->rtrim('/')->toString() === self::TESTS_DIRECTORY) {
-                return [];
+                return $this->defaultTestsuiteProblems($xml, (string) $directory->xpath('..')[0]['name']);
             }
         }
 
         return [$missing];
+    }
+
+    /**
+     * PHPUnit runs every testsuite unless `defaultTestSuite` lists some, and then only those.
+     *
+     * @return list<string>
+     */
+    private function defaultTestsuiteProblems(SimpleXMLElement $xml, string $suite): array
+    {
+        $default = (string) $xml['defaultTestSuite'];
+
+        if ($default === '' || in_array($suite, array_map(trim(...), explode(',', $default)), true)) {
+            return [];
+        }
+
+        return ["Add {$suite} to defaultTestSuite in phpunit.xml. Without it, a plain test run skips ShipKit's checks."];
     }
 
     /**
