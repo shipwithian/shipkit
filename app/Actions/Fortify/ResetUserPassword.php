@@ -6,6 +6,7 @@ use App\Actions\Auth\RevokeAllApiAccessAction;
 use App\Concerns\PasswordValidationRules;
 use App\Models\User;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\ResetsUserPasswords;
 
@@ -28,14 +29,17 @@ class ResetUserPassword implements ResetsUserPasswords
             'password' => $this->passwordRules(),
         ])->validate();
 
+        $verifiesEmail = ! $user->hasVerifiedEmail();
+
         $user->forceFill([
             'password' => $input['password'],
+            ...($verifiesEmail ? ['email_verified_at' => $user->freshTimestamp()] : []),
         ])->save();
 
-        if (! $user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
-            event(new Verified($user));
-        }
-
         $this->revokeAllApiAccess->handle($user);
+
+        if ($verifiesEmail) {
+            DB::afterCommit(fn () => event(new Verified($user)));
+        }
     }
 }

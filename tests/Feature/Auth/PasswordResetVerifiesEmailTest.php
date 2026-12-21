@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Auth\RevokeAllApiAccessAction;
+use App\Actions\Fortify\ResetUserPassword;
 use App\Models\User;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Event;
@@ -48,5 +50,20 @@ it('keeps the original verification time of an already verified address', functi
     ])->assertSessionHasNoErrors();
 
     expect($user->refresh()->email_verified_at->equalTo($verifiedAt))->toBeTrue();
+    Event::assertNotDispatched(Verified::class);
+});
+
+it('announces the verification only once the reset has revoked every token', function () {
+    Event::fake([Verified::class]);
+    $user = User::factory()->unverified()->create();
+    $this->mock(RevokeAllApiAccessAction::class)
+        ->shouldReceive('handle')
+        ->andThrow(new RuntimeException('Revocation failed.'));
+
+    expect(fn () => app(ResetUserPassword::class)->reset($user, [
+        'password' => 'new-password',
+        'password_confirmation' => 'new-password',
+    ]))->toThrow(RuntimeException::class, 'Revocation failed.');
+
     Event::assertNotDispatched(Verified::class);
 });
