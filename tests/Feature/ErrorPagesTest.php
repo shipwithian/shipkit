@@ -8,6 +8,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 it('shows the error page for a page that does not exist', function () {
     $this->get('/this-page-does-not-exist')
         ->assertNotFound()
+        ->assertHeader('Content-Type', 'text/html; charset=utf-8')
         ->assertInertia(fn (Assert $page) => $page
             ->component('errors/show')
             ->where('status', 404)

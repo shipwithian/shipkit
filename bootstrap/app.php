@@ -2,6 +2,7 @@
 
 use App\Enums\ChannelKind;
 use App\Exceptions\DomainException;
+use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ShareChannel;
@@ -24,6 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+
+        $middleware->append(AddSecurityHeaders::class);
 
         $middleware->web(append: [
             HandleAppearance::class,
@@ -70,10 +73,12 @@ return Application::configure(basePath: dirname(__DIR__))
 
             $props = ErrorProps::forStatus($status);
 
+            // Laravel prepares a response before this callback, so one made here prepares itself. Without
+            // a Content-Type, `nosniff` makes browsers show the page as text on servers that add none.
             try {
-                return Inertia::render('errors/show', $props)->toResponse($request)->setStatusCode($status);
+                return Inertia::render('errors/show', $props)->toResponse($request)->setStatusCode($status)->prepare($request);
             } catch (Throwable) {
-                return response()->view('errors.fallback', $props->toViewData(), $status);
+                return response()->view('errors.fallback', $props->toViewData(), $status)->prepare($request);
             }
         });
     })->create();
