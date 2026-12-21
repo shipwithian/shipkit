@@ -59,10 +59,19 @@ Design the empty, loading, error, and very long version of a screen along with t
 - **Empty:** say what would be here and offer the way to add the first one, when the user may. A filter that hides everything says so.
 - **Loading:** the button keeps its place and says what is happening ("Saving…"). A skeleton has the shape of what replaces it.
 - **Long:** names wrap or truncate without breaking the row; a flex child that truncates needs `min-w-0`.
-- **Destructive:** confirm it, name the thing, and label the button with the verb ("Delete role"), not "OK".
+- **Destructive:** confirm what cannot be undone, name the thing, and label the button with the verb ("Delete role"), not "OK". What can be undone gets an Undo instead (see Interactions).
 - **Addressable:** search, filters, tabs, and pages live in the URL, so refresh, Back, and a shared link keep them.
 
 A control that does nothing yet is not shown.
+
+## Interactions
+
+- **Dragging is a shortcut.** Whatever can be dragged can also be done with a button: a list people order by hand has a visible handle, plus "Move up" and "Move down" on each item. Show where the item will land, and announce its new position in a live region. Use pointer events, because the HTML `draggable` attribute does not work by touch. A drag library is a new dependency, so ask first. Uploads use `FileDropzone` (see the `js` rule).
+- **Undo beats "Are you sure?".** An action that can be reversed, such as archiving, happens at once and shows a toast with Undo.
+- **A switch that saves by itself changes at once,** with an Inertia optimistic update; if the server refuses, it goes back and says why. A switch inside a form waits for Save, like the other fields.
+- **The control fits the choice.** On or off is a switch or checkbox. Up to about five options are radio buttons, so all are visible; more are a `Select`; a list too long to scan can be searched.
+- **Fill in what the app knows,** such as the user's name or the last choice, and let them change it.
+- **Repeated work is done in bulk.** Where people act on many rows at a time, the table has checkboxes, and the button names the count: "Archive 12 orders".
 
 ## Reach and motion
 
