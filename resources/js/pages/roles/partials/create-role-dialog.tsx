@@ -2,7 +2,7 @@ import { Form } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import RoleController from '@/actions/App/Http/Controllers/AccessControl/RoleController';
-import InputError from '@/components/input-error';
+import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -15,7 +15,6 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 
 export function CreateRoleDialog() {
     const [creating, setCreating] = useState(false);
@@ -44,16 +43,16 @@ export function CreateRoleDialog() {
                 >
                     {({ errors, processing, isDirty }) => (
                         <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="new-role-name">Name</Label>
-                                <Input
-                                    id="new-role-name"
-                                    name="name"
-                                    autoFocus
-                                    required
-                                />
-                                <InputError message={errors.name} />
-                            </div>
+                            <FormField
+                                id="new-role-name"
+                                name="name"
+                                label="Name"
+                                error={errors.name}
+                            >
+                                {(control) => (
+                                    <Input {...control} autoFocus required />
+                                )}
+                            </FormField>
                             <DialogFooter>
                                 <DialogClose asChild>
                                     <Button type="button" variant="secondary">

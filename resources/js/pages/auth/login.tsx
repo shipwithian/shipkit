@@ -1,5 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import InputError from '@/components/input-error';
+import { FormField } from '@/components/form-field';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -28,45 +28,49 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                 {({ processing, errors }) => (
                     <>
                         <div className="grid gap-6">
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    name="email"
-                                    required
-                                    autoFocus
-                                    autoComplete="email"
-                                    autoCapitalize="none"
-                                    spellCheck={false}
-                                    aria-invalid={Boolean(errors.email)}
-                                    placeholder="email@example.com"
-                                />
-                                <InputError message={errors.email} />
-                            </div>
+                            <FormField
+                                name="email"
+                                label="Email address"
+                                error={errors.email}
+                            >
+                                {(control) => (
+                                    <Input
+                                        {...control}
+                                        type="email"
+                                        required
+                                        autoFocus
+                                        autoComplete="email"
+                                        autoCapitalize="none"
+                                        spellCheck={false}
+                                        placeholder="email@example.com"
+                                    />
+                                )}
+                            </FormField>
 
-                            <div className="grid gap-2">
-                                <div className="flex items-center">
-                                    <Label htmlFor="password">Password</Label>
-                                    {canResetPassword && (
+                            <FormField
+                                name="password"
+                                label="Password"
+                                error={errors.password}
+                                labelAside={
+                                    canResetPassword && (
                                         <TextLink
                                             href={request()}
-                                            className="ml-auto text-sm"
+                                            className="text-sm"
                                         >
                                             Forgot your password?
                                         </TextLink>
-                                    )}
-                                </div>
-                                <PasswordInput
-                                    id="password"
-                                    name="password"
-                                    required
-                                    autoComplete="current-password"
-                                    aria-invalid={Boolean(errors.password)}
-                                    placeholder="Password"
-                                />
-                                <InputError message={errors.password} />
-                            </div>
+                                    )
+                                }
+                            >
+                                {(control) => (
+                                    <PasswordInput
+                                        {...control}
+                                        required
+                                        autoComplete="current-password"
+                                        placeholder="Password"
+                                    />
+                                )}
+                            </FormField>
 
                             <div className="flex items-center space-x-3">
                                 <Checkbox id="remember" name="remember" />
@@ -95,7 +99,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
             {status && (
                 <div
                     role="status"
-                    className="mb-4 text-center text-sm font-medium text-green-600 dark:text-green-400"
+                    className="text-success mb-4 text-center text-sm font-medium"
                 >
                     {status}
                 </div>

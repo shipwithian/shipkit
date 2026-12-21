@@ -1,9 +1,8 @@
 import { usePasskeyRegister } from '@laravel/passkeys/react';
 import { useState } from 'react';
-import InputError from '@/components/input-error';
+import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 
 type Props = {
@@ -78,23 +77,25 @@ export function PasskeyRegistration({ onSuccess }: Props) {
             onSubmit={handleSubmit}
             className="border-border bg-muted/50 space-y-4 rounded-lg border p-4"
         >
-            <div className="grid gap-2">
-                <Label htmlFor="passkey-name">Passkey name</Label>
-                <Input
-                    id="passkey-name"
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., MacBook Pro, iPhone"
-                    className="border-foreground/20 mt-1 block w-full"
-                    autoFocus
-                />
-                <p className="text-muted-foreground text-xs">
-                    A name helps you identify this passkey later.
-                </p>
-            </div>
-
-            {error && <InputError message={error} />}
+            <FormField
+                id="passkey-name"
+                name="name"
+                label="Passkey name"
+                hint="A name helps you identify this passkey later."
+                error={error ?? undefined}
+            >
+                {(control) => (
+                    <Input
+                        {...control}
+                        type="text"
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        placeholder="MacBook Pro"
+                        autoComplete="off"
+                        autoFocus
+                    />
+                )}
+            </FormField>
 
             <div className="flex gap-2">
                 <Button type="submit" disabled={isLoading || !name.trim()}>

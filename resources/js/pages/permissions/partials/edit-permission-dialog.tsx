@@ -2,7 +2,7 @@ import { Form } from '@inertiajs/react';
 import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import PermissionController from '@/actions/App/Http/Controllers/AccessControl/PermissionController';
-import InputError from '@/components/input-error';
+import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -15,7 +15,6 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import type { PermissionListItem } from '@/types';
 
 export function EditPermissionDialog({
@@ -50,21 +49,21 @@ export function EditPermissionDialog({
                 >
                     {({ errors, processing, isDirty }) => (
                         <>
-                            <div className="grid gap-2">
-                                <Label
-                                    htmlFor={`permission-name-${permission.id}`}
-                                >
-                                    Name
-                                </Label>
-                                <Input
-                                    id={`permission-name-${permission.id}`}
-                                    name="name"
-                                    defaultValue={permission.name}
-                                    autoFocus
-                                    required
-                                />
-                                <InputError message={errors.name} />
-                            </div>
+                            <FormField
+                                id={`permission-name-${permission.id}`}
+                                name="name"
+                                label="Name"
+                                error={errors.name}
+                            >
+                                {(control) => (
+                                    <Input
+                                        {...control}
+                                        defaultValue={permission.name}
+                                        autoFocus
+                                        required
+                                    />
+                                )}
+                            </FormField>
                             <DialogFooter>
                                 <DialogClose asChild>
                                     <Button type="button" variant="secondary">

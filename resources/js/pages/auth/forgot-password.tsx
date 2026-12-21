@@ -1,9 +1,8 @@
 import { Form, Head } from '@inertiajs/react';
-import InputError from '@/components/input-error';
+import { FormField } from '@/components/form-field';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { login } from '@/routes';
 import { email } from '@/routes/password';
@@ -17,7 +16,7 @@ export default function ForgotPassword({ status }: ForgotPasswordProps) {
             {status && (
                 <div
                     role="status"
-                    className="mb-4 text-center text-sm font-medium text-green-600 dark:text-green-400"
+                    className="text-success mb-4 text-center text-sm font-medium"
                 >
                     {status}
                 </div>
@@ -27,23 +26,24 @@ export default function ForgotPassword({ status }: ForgotPasswordProps) {
                 <Form {...email.form()}>
                     {({ processing, errors }) => (
                         <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    name="email"
-                                    required
-                                    autoComplete="email"
-                                    autoCapitalize="none"
-                                    spellCheck={false}
-                                    aria-invalid={Boolean(errors.email)}
-                                    autoFocus
-                                    placeholder="email@example.com"
-                                />
-
-                                <InputError message={errors.email} />
-                            </div>
+                            <FormField
+                                name="email"
+                                label="Email address"
+                                error={errors.email}
+                            >
+                                {(control) => (
+                                    <Input
+                                        {...control}
+                                        type="email"
+                                        required
+                                        autoComplete="email"
+                                        autoCapitalize="none"
+                                        spellCheck={false}
+                                        autoFocus
+                                        placeholder="email@example.com"
+                                    />
+                                )}
+                            </FormField>
 
                             <div className="my-6 flex items-center justify-start">
                                 <Button

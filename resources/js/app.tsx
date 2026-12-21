@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
+import { focusFirstErrorAfterSubmit } from '@/lib/focus-first-error';
 import {
     keepLocalDevPort,
     resolveInertiaBeforeVisit,
@@ -52,12 +53,14 @@ void createInertiaApp({
         );
     },
     progress: {
-        color: '#4B5563',
+        color: 'var(--foreground)',
     },
 });
 
 // This will set light / dark mode on load...
 initializeTheme();
+
+focusFirstErrorAfterSubmit();
 
 // When PUBLIC_DOMAIN and APP_DOMAIN split the site, a link can cross hosts. Inertia cannot visit
 // another origin, so a cross-origin GET becomes a full-page navigation and its prefetch is

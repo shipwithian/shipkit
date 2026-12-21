@@ -1,9 +1,8 @@
 import { Form, Head } from '@inertiajs/react';
-import InputError from '@/components/input-error';
+import { FormField } from '@/components/form-field';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { update } from '@/routes/password';
 import type { ResetPasswordProps } from '@/types';
@@ -24,56 +23,54 @@ export default function ResetPassword({
             >
                 {({ processing, errors }) => (
                     <div className="grid gap-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="email">Email</Label>
-                            <Input
-                                id="email"
-                                type="email"
-                                name="email"
-                                autoComplete="email"
-                                autoCapitalize="none"
-                                spellCheck={false}
-                                value={email ?? ''}
-                                className="mt-1 block w-full"
-                                readOnly
-                            />
-                            <InputError
-                                message={errors.email}
-                                className="mt-2"
-                            />
-                        </div>
+                        <FormField
+                            name="email"
+                            label="Email"
+                            error={errors.email}
+                        >
+                            {(control) => (
+                                <Input
+                                    {...control}
+                                    type="email"
+                                    autoComplete="email"
+                                    autoCapitalize="none"
+                                    spellCheck={false}
+                                    value={email ?? ''}
+                                    readOnly
+                                />
+                            )}
+                        </FormField>
 
-                        <div className="grid gap-2">
-                            <Label htmlFor="password">Password</Label>
-                            <PasswordInput
-                                id="password"
-                                name="password"
-                                autoComplete="new-password"
-                                className="mt-1 block w-full"
-                                autoFocus
-                                placeholder="Password"
-                                passwordrules={passwordRules}
-                            />
-                            <InputError message={errors.password} />
-                        </div>
+                        <FormField
+                            name="password"
+                            label="Password"
+                            error={errors.password}
+                        >
+                            {(control) => (
+                                <PasswordInput
+                                    {...control}
+                                    autoComplete="new-password"
+                                    autoFocus
+                                    placeholder="Password"
+                                    passwordrules={passwordRules}
+                                />
+                            )}
+                        </FormField>
 
-                        <div className="grid gap-2">
-                            <Label htmlFor="password_confirmation">
-                                Confirm password
-                            </Label>
-                            <PasswordInput
-                                id="password_confirmation"
-                                name="password_confirmation"
-                                autoComplete="new-password"
-                                className="mt-1 block w-full"
-                                placeholder="Confirm password"
-                                passwordrules={passwordRules}
-                            />
-                            <InputError
-                                message={errors.password_confirmation}
-                                className="mt-2"
-                            />
-                        </div>
+                        <FormField
+                            name="password_confirmation"
+                            label="Confirm password"
+                            error={errors.password_confirmation}
+                        >
+                            {(control) => (
+                                <PasswordInput
+                                    {...control}
+                                    autoComplete="new-password"
+                                    placeholder="Confirm password"
+                                    passwordrules={passwordRules}
+                                />
+                            )}
+                        </FormField>
 
                         <Button
                             type="submit"

@@ -3,10 +3,9 @@ import { Link } from '@inertiajs/react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import { DeleteUser } from '@/pages/settings/partials/delete-user';
 import Heading from '@/components/heading';
-import InputError from '@/components/input-error';
+import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useAuthUser } from '@/hooks/use-auth-user';
 import { edit } from '@/routes/profile';
 import type { ProfileEditProps } from '@/types';
@@ -35,44 +34,40 @@ export default function Profile({ mustVerifyEmail, status }: ProfileEditProps) {
                 >
                     {({ processing, errors, isDirty }) => (
                         <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="name">Name</Label>
+                            <FormField
+                                name="name"
+                                label="Name"
+                                error={errors.name}
+                            >
+                                {(control) => (
+                                    <Input
+                                        {...control}
+                                        defaultValue={user.name}
+                                        required
+                                        autoComplete="name"
+                                        placeholder="Full name"
+                                    />
+                                )}
+                            </FormField>
 
-                                <Input
-                                    id="name"
-                                    className="mt-1 block w-full"
-                                    defaultValue={user.name}
-                                    name="name"
-                                    required
-                                    autoComplete="name"
-                                    placeholder="Full name"
-                                />
-
-                                <InputError
-                                    className="mt-2"
-                                    message={errors.name}
-                                />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
-
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    className="mt-1 block w-full"
-                                    defaultValue={user.email}
-                                    name="email"
-                                    required
-                                    autoComplete="username"
-                                    placeholder="Email address"
-                                />
-
-                                <InputError
-                                    className="mt-2"
-                                    message={errors.email}
-                                />
-                            </div>
+                            <FormField
+                                name="email"
+                                label="Email address"
+                                error={errors.email}
+                            >
+                                {(control) => (
+                                    <Input
+                                        {...control}
+                                        type="email"
+                                        autoCapitalize="none"
+                                        spellCheck={false}
+                                        defaultValue={user.email}
+                                        required
+                                        autoComplete="username"
+                                        placeholder="Email address"
+                                    />
+                                )}
+                            </FormField>
 
                             {mustVerifyEmail &&
                                 user.email_verified_at === null && (
@@ -82,7 +77,7 @@ export default function Profile({ mustVerifyEmail, status }: ProfileEditProps) {
                                             <Link
                                                 href={send()}
                                                 as="button"
-                                                className="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                                                className="text-foreground underline underline-offset-4 transition-colors duration-300 ease-out"
                                             >
                                                 Click here to re-send the
                                                 verification email.
@@ -91,7 +86,10 @@ export default function Profile({ mustVerifyEmail, status }: ProfileEditProps) {
 
                                         {status ===
                                             'verification-link-sent' && (
-                                            <div className="mt-2 text-sm font-medium text-green-600">
+                                            <div
+                                                role="status"
+                                                className="text-success mt-2 text-sm font-medium"
+                                            >
                                                 A new verification link has been
                                                 sent to your email address.
                                             </div>

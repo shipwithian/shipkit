@@ -1,6 +1,7 @@
 import { Form, Head, setLayoutProps } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { useMemo, useState } from 'react';
+import { FormField } from '@/components/form-field';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,7 +10,6 @@ import {
     InputOTPGroup,
     InputOTPSlot,
 } from '@/components/ui/input-otp';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
 import { store } from '@/routes/two-factor/login';
@@ -65,37 +65,35 @@ export default function TwoFactorChallenge() {
                     {({ errors, processing, clearErrors }) => (
                         <>
                             {showRecoveryInput ? (
-                                <div className="grid gap-2">
-                                    <Label
-                                        htmlFor="recovery_code"
-                                        className="sr-only"
-                                    >
-                                        Recovery code
-                                    </Label>
-                                    <Input
-                                        id="recovery_code"
-                                        name="recovery_code"
-                                        type="text"
-                                        autoComplete="off"
-                                        autoCapitalize="none"
-                                        spellCheck={false}
-                                        aria-invalid={Boolean(
-                                            errors.recovery_code,
-                                        )}
-                                        placeholder="Enter recovery code"
-                                        autoFocus={showRecoveryInput}
-                                        required
-                                    />
-                                    <InputError
-                                        message={errors.recovery_code}
-                                    />
-                                </div>
+                                <FormField
+                                    name="recovery_code"
+                                    label="Recovery code"
+                                    error={errors.recovery_code}
+                                    labelHidden
+                                >
+                                    {(control) => (
+                                        <Input
+                                            {...control}
+                                            type="text"
+                                            autoComplete="off"
+                                            autoCapitalize="none"
+                                            spellCheck={false}
+                                            placeholder="Enter recovery code"
+                                            autoFocus={showRecoveryInput}
+                                            required
+                                        />
+                                    )}
+                                </FormField>
                             ) : (
                                 <div className="flex flex-col items-center justify-center space-y-3 text-center">
                                     <div className="flex w-full items-center justify-center">
                                         <InputOTP
                                             name="code"
                                             aria-label="6-digit authentication code"
+                                            aria-invalid={Boolean(errors.code)}
+                                            aria-describedby={
+                                                errors.code && 'code-error'
+                                            }
                                             autoComplete="one-time-code"
                                             inputMode="numeric"
                                             autoCapitalize="none"
@@ -120,7 +118,10 @@ export default function TwoFactorChallenge() {
                                             </InputOTPGroup>
                                         </InputOTP>
                                     </div>
-                                    <InputError message={errors.code} />
+                                    <InputError
+                                        id="code-error"
+                                        message={errors.code}
+                                    />
                                 </div>
                             )}
 
@@ -142,7 +143,7 @@ export default function TwoFactorChallenge() {
                                 <Button
                                     type="button"
                                     variant="link"
-                                    className="text-foreground h-auto p-0 underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                                    className="text-foreground decoration-muted-foreground/50 h-auto p-0 underline underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current!"
                                     onClick={() =>
                                         toggleRecoveryMode(clearErrors)
                                     }

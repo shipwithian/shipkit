@@ -197,6 +197,14 @@ function TwoFactorVerificationStep({
                                 id="otp"
                                 name="code"
                                 aria-label="6-digit verification code"
+                                aria-invalid={Boolean(
+                                    errors?.confirmTwoFactorAuthentication
+                                        ?.code,
+                                )}
+                                aria-describedby={
+                                    errors?.confirmTwoFactorAuthentication
+                                        ?.code && 'otp-error'
+                                }
                                 autoComplete="one-time-code"
                                 inputMode="numeric"
                                 autoCapitalize="none"
@@ -220,6 +228,7 @@ function TwoFactorVerificationStep({
                                 </InputOTPGroup>
                             </InputOTP>
                             <InputError
+                                id="otp-error"
                                 message={
                                     errors?.confirmTwoFactorAuthentication?.code
                                 }

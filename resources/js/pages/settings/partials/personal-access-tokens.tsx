@@ -4,10 +4,9 @@ import { useEffect, useState } from 'react';
 import PersonalAccessTokenController from '@/actions/App/Http/Controllers/Settings/PersonalAccessTokenController';
 import { CopyButton } from '@/components/copy-button';
 import Heading from '@/components/heading';
-import InputError from '@/components/input-error';
+import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { relativeTime } from '@/lib/relative-time';
 import { RevokeRow } from '@/pages/settings/partials/revoke-row';
 import type { PersonalAccessTokenListItem } from '@/types';
@@ -84,16 +83,20 @@ export function PersonalAccessTokens({
             >
                 {({ errors, processing, isDirty }) => (
                     <>
-                        <div className="grid flex-1 gap-2">
-                            <Label htmlFor="token_name">Token name</Label>
-                            <Input
-                                id="token_name"
-                                name="name"
-                                aria-invalid={Boolean(errors.name)}
-                                placeholder="Deploy script"
-                            />
-                            <InputError message={errors.name} />
-                        </div>
+                        <FormField
+                            id="token_name"
+                            name="name"
+                            label="Token name"
+                            error={errors.name}
+                            className="flex-1"
+                        >
+                            {(control) => (
+                                <Input
+                                    {...control}
+                                    placeholder="Deploy script"
+                                />
+                            )}
+                        </FormField>
                         <Button
                             disabled={processing || !isDirty}
                             className="sm:mt-6"

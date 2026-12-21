@@ -76,7 +76,14 @@ export function EditUserRolesDialog({ user, roles }: Props) {
                     </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={submit} className="space-y-4">
-                    <div className="grid gap-3">
+                    <div
+                        role="group"
+                        aria-label="Roles"
+                        aria-describedby={
+                            form.errors.roles && `user-${user.id}-roles-error`
+                        }
+                        className="grid gap-3"
+                    >
                         {roles.map((role) => (
                             <div
                                 key={role.id}
@@ -102,7 +109,10 @@ export function EditUserRolesDialog({ user, roles }: Props) {
                                 No roles have been created.
                             </p>
                         )}
-                        <InputError message={form.errors.roles} />
+                        <InputError
+                            id={`user-${user.id}-roles-error`}
+                            message={form.errors.roles}
+                        />
                     </div>
                     <DialogFooter>
                         <DialogClose asChild>

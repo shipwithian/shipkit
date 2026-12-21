@@ -1,11 +1,9 @@
 import { Form, Head } from '@inertiajs/react';
-import { useRef } from 'react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import Heading from '@/components/heading';
-import InputError from '@/components/input-error';
+import { FormField } from '@/components/form-field';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/security';
 import { ManagePasskeys } from '@/pages/settings/partials/manage-passkeys';
 import { ManageTwoFactor } from '@/pages/settings/partials/manage-two-factor';
@@ -13,9 +11,6 @@ import { PersonalAccessTokens } from '@/pages/settings/partials/personal-access-
 import type { SecurityEditProps } from '@/types';
 
 export default function Security(props: SecurityEditProps) {
-    const passwordInput = useRef<HTMLInputElement>(null);
-    const currentPasswordInput = useRef<HTMLInputElement>(null);
-
     return (
         <>
             <Head title="Security settings" />
@@ -38,70 +33,53 @@ export default function Security(props: SecurityEditProps) {
                         'current_password',
                     ]}
                     resetOnSuccess
-                    onError={(errors) => {
-                        if (errors.password) {
-                            passwordInput.current?.focus();
-                        }
-
-                        if (errors.current_password) {
-                            currentPasswordInput.current?.focus();
-                        }
-                    }}
                     className="space-y-6"
                 >
                     {({ errors, processing, isDirty }) => (
                         <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="current_password">
-                                    Current password
-                                </Label>
+                            <FormField
+                                name="current_password"
+                                label="Current password"
+                                error={errors.current_password}
+                            >
+                                {(control) => (
+                                    <PasswordInput
+                                        {...control}
+                                        autoComplete="current-password"
+                                        placeholder="Current password"
+                                    />
+                                )}
+                            </FormField>
 
-                                <PasswordInput
-                                    id="current_password"
-                                    ref={currentPasswordInput}
-                                    name="current_password"
-                                    className="mt-1 block w-full"
-                                    autoComplete="current-password"
-                                    placeholder="Current password"
-                                />
+                            <FormField
+                                name="password"
+                                label="New password"
+                                error={errors.password}
+                            >
+                                {(control) => (
+                                    <PasswordInput
+                                        {...control}
+                                        autoComplete="new-password"
+                                        placeholder="New password"
+                                        passwordrules={props.passwordRules}
+                                    />
+                                )}
+                            </FormField>
 
-                                <InputError message={errors.current_password} />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="password">New password</Label>
-
-                                <PasswordInput
-                                    id="password"
-                                    ref={passwordInput}
-                                    name="password"
-                                    className="mt-1 block w-full"
-                                    autoComplete="new-password"
-                                    placeholder="New password"
-                                    passwordrules={props.passwordRules}
-                                />
-
-                                <InputError message={errors.password} />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="password_confirmation">
-                                    Confirm password
-                                </Label>
-
-                                <PasswordInput
-                                    id="password_confirmation"
-                                    name="password_confirmation"
-                                    className="mt-1 block w-full"
-                                    autoComplete="new-password"
-                                    placeholder="Confirm password"
-                                    passwordrules={props.passwordRules}
-                                />
-
-                                <InputError
-                                    message={errors.password_confirmation}
-                                />
-                            </div>
+                            <FormField
+                                name="password_confirmation"
+                                label="Confirm password"
+                                error={errors.password_confirmation}
+                            >
+                                {(control) => (
+                                    <PasswordInput
+                                        {...control}
+                                        autoComplete="new-password"
+                                        placeholder="Confirm password"
+                                        passwordrules={props.passwordRules}
+                                    />
+                                )}
+                            </FormField>
 
                             <div className="flex items-center gap-4">
                                 <Button
