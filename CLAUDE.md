@@ -76,7 +76,7 @@ Details: `.ai/rules/controllers.md`, `requests.md`, `routes.md`, `policies.md`, 
 
 ## Frontend
 
-Screens are built from the shadcn/ui primitives in `resources/js/components/ui` (`Button`, `Input`, `Label`, `Select`, `Table`, `Dialog`, and the rest), never hand-built `<button>`, `<input>`, `<label>`, `<select>`, `<textarea>`, `<table>`, or `<dialog>` elements. A missing primitive is added with `npx shadcn@latest add {name}`, and a primitive is adapted with its variants and `className`. A form that edits or creates something keeps its save button disabled until it has changes (`processing || !isDirty`), list pages use the shared list components, and every navigation item has a lucide icon. Details: `.ai/rules/js.md`.
+Screens are built from the shadcn/ui primitives in `resources/js/components/ui` (`Button`, `Input`, `Label`, `Select`, `Table`, `Dialog`, and the rest), never hand-built `<button>`, `<input>`, `<label>`, `<select>`, `<textarea>`, `<table>`, or `<dialog>` elements. A missing primitive is added with `npx shadcn@latest add {name}`, and a primitive is adapted with its variants and `className`. A form that edits or creates something keeps its save button disabled until it has changes (`processing || !isDirty`), list pages use the shared list components, and every navigation item has a lucide icon. Colours come from the theme tokens in `resources/css/app.css`, each labelled field is a `FormField`, and a new public page starts from the project's brand or one named reference, never from generic defaults. Details: `.ai/rules/js.md`, `.ai/rules/design.md`.
 
 ## AI clients
 

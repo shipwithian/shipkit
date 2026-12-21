@@ -326,6 +326,10 @@ Only the access-control bootstrap (`BootstrapAccessControlAction`), which the ac
 - Stops with `SystemRecordIsNotProtected` when a record with a system name exists without protection, instead of adopting it
 - Can be run repeatedly without duplicating or rewriting system records
 
+### Design system
+
+Colours, radius, and font live in `resources/css/app.css`; change them there to rebrand every screen. `composer ci:check` fails when text or focus rings in either theme drop below WCAG contrast, when a screen uses a colour outside the theme, or when a field's error is not tied to its control. [`.ai/rules/design.md`](.ai/rules/design.md) holds the rest: how to choose a direction instead of generic defaults, and how forms, states, motion, and copy work.
+
 ### Frontend abilities contract
 
 The frontend never reads permission names. Each page receives the abilities its controls need, computed on the server with `Gate::allows()` against the same policy ability the controller authorizes, and the shared `auth` prop carries the navigation abilities:

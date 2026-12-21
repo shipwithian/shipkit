@@ -16,4 +16,5 @@ The reviewer's standards beyond what `composer ci:check` already enforces. Rows 
 - [ ] Every invariant change and bug fix has a regression test recorded as failing without the production change.
 - [ ] Feature tests prove observable behavior and persisted state, grouped by feature with a `describe()` block per action.
 - [ ] Pages compose partials named for their controller action; payload types come from `app/Http/Props` through `composer types:generate`, never hand-written.
+- [ ] A changed screen follows `.ai/rules/design.md` where no check reaches: no needless cards or decoration, no invented data or dead controls, and its empty, loading, error, and long states are handled.
 - [ ] Supporting classes exist because they clarify a real responsibility.

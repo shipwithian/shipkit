@@ -191,6 +191,9 @@ return [
         'audience_words' => [],
         'audience_exceptions' => [],
         'raw_element_exceptions' => [],
+        'design_token_exceptions' => [
+            'resources/js/pages/settings/partials/two-factor-setup-modal.tsx' => 'a QR code needs a white background to scan',
+        ],
         'models_without_factories' => [
             'app/Models/OAuthClient.php' => 'Passport creates OAuth clients; tests use its ClientRepository',
             'app/Models/OAuthToken.php' => 'Passport issues tokens; tests create them through createToken() or the OAuth flow',

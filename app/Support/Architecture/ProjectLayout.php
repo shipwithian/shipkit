@@ -757,6 +757,84 @@ class ProjectLayout
     }
 
     /**
+     * Classes that step outside the design system, by pattern, with what to do instead.
+     */
+    private const array OFF_SYSTEM_CLASSES = [
+        '/(?<![\w-])(?:bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|stroke|fill|from|via|to|decoration|outline|divide(?:-[xy])?|shadow|accent|caret|placeholder)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}|black|white)(?![\w-])/' => 'use a theme colour from resources/css/app.css, such as text-muted-foreground, text-success, or bg-destructive/5',
+        '/(?<![\w-])(?:bg|text|border(?:-[trblxyse])?|ring|stroke|fill|from|via|to|decoration|outline|shadow)-\[(?:#|rgb|hsl|oklch)[^\]]*\]/' => 'add the colour to resources/css/app.css as a token, with a light and a dark value',
+        '/(?<![\w-])bg-clip-text(?![\w-])/' => 'gradient text is a generated-design cliché and has no checked contrast; use text-foreground',
+        '/(?<![\w-])transition-all(?![\w-])/' => 'name what changes, such as transition-colors or transition-transform',
+    ];
+
+    /**
+     * Styling in the project's screens that bypasses the theme (a named Tailwind colour or a colour
+     * written in place, which dark mode and a rebrand both miss), gradient text, and
+     * `transition-all`. The primitives in `components/ui` and the files listed in
+     * `shipkit.architecture.design_token_exceptions` are skipped.
+     *
+     * @return list<string>
+     */
+    public function designSystemViolations(): array
+    {
+        /** @var array<string, string> $exceptions */
+        $exceptions = (array) $this->config('architecture.design_token_exceptions', []);
+        $violations = [];
+
+        foreach ($this->frontendFiles() as $relative) {
+            if (str_starts_with($relative, 'resources/js/components/ui/') || array_key_exists($relative, $exceptions)) {
+                continue;
+            }
+
+            $source = $this->withoutScriptComments((string) file_get_contents($this->path($relative)));
+
+            foreach (self::OFF_SYSTEM_CLASSES as $pattern => $instead) {
+                preg_match_all($pattern, $source, $matches, PREG_OFFSET_CAPTURE);
+
+                foreach ($matches[0] as [$class, $offset]) {
+                    $line = substr_count(substr($source, 0, $offset), "\n") + 1;
+                    $violations[] = "{$relative}:{$line}: {$class}: {$instead}";
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Named text controls in the project's screens that no error message is tied to, so a screen
+     * reader does not read the error with the field. `FormField` hands the control its `name` with
+     * the rest, so a control inside one never writes its own.
+     *
+     * @return list<string>
+     */
+    public function unlinkedFieldViolations(): array
+    {
+        $violations = [];
+
+        foreach ($this->frontendFiles() as $relative) {
+            if (! str_ends_with($relative, '.tsx') || str_starts_with($relative, 'resources/js/components/ui/')) {
+                continue;
+            }
+
+            $source = $this->withoutScriptComments((string) file_get_contents($this->path($relative)));
+            preg_match_all('/<(Input|PasswordInput|Textarea|InputOTP)\s((?:(?!\/>|<\/).)*?)(?:\/>|<\/)/s', $source, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+            foreach ($matches as $match) {
+                $attributes = $match[2][0];
+
+                if (! preg_match('/\bname=/', $attributes) || str_contains($attributes, 'aria-describedby=') || preg_match('/\btype="hidden"/', $attributes)) {
+                    continue;
+                }
+
+                $line = substr_count(substr($source, 0, $match[0][1]), "\n") + 1;
+                $violations[] = "{$relative}:{$line}: <{$match[1][0]}> has no error tied to it; wrap it in FormField from @/components/form-field, or set aria-invalid and aria-describedby";
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
      * TypeScript source with its comments blanked out, keeping line numbers, so a comment that
      * mentions an element is not mistaken for one.
      */
