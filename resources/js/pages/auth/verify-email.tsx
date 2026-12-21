@@ -15,7 +15,7 @@ export default function VerifyEmail({ status }: VerifyEmailProps) {
             {status === 'verification-link-sent' && (
                 <div
                     role="status"
-                    className="mb-4 text-center text-sm font-medium text-green-600 dark:text-green-400"
+                    className="text-success mb-4 text-center text-sm font-medium"
                 >
                     A new verification link has been sent to the email address
                     you provided during registration.

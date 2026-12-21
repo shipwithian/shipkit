@@ -1,4 +1,5 @@
 import { Head, usePage } from '@inertiajs/react';
+import { SkipLink } from '@/components/skip-link';
 import { CallToAction } from '@/pages/welcome/partials/call-to-action';
 import { FeatureGrid } from '@/pages/welcome/partials/feature-grid';
 import { Hero } from '@/pages/welcome/partials/hero';
@@ -13,9 +14,14 @@ export default function Welcome() {
         <>
             <Head title="Welcome" />
 
-            <div className="bg-background text-foreground flex min-h-screen flex-col">
+            <div className="bg-background text-foreground flex min-h-svh flex-col">
+                <SkipLink />
                 <SiteHeader name={name} isAuthenticated={isAuthenticated} />
-                <main className="flex-1">
+                <main
+                    id="main-content"
+                    tabIndex={-1}
+                    className="flex-1 focus:outline-none"
+                >
                     <Hero isAuthenticated={isAuthenticated} />
                     <FeatureGrid />
                     <CallToAction isAuthenticated={isAuthenticated} />

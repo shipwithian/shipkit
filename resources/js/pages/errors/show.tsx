@@ -22,7 +22,7 @@ export default function ErrorsShow({
                         href={home_url}
                         className="flex items-center gap-2 font-medium"
                     >
-                        <AppLogoIcon className="size-9 fill-current text-[var(--foreground)] dark:text-white" />
+                        <AppLogoIcon className="size-9 fill-current" />
                         <span className="sr-only">{name}</span>
                     </a>
 
