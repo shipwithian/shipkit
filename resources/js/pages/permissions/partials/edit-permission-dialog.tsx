@@ -15,6 +15,8 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { UnsavedChanges } from '@/components/unsaved-changes';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import type { PermissionListItem } from '@/types';
 
 export function EditPermissionDialog({
@@ -23,9 +25,10 @@ export function EditPermissionDialog({
     permission: PermissionListItem;
 }) {
     const [open, setOpen] = useState(false);
+    const unsaved = useUnsavedChanges(setOpen);
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={unsaved.onOpenChange}>
             <DialogTrigger asChild>
                 <Button
                     variant="outline"
@@ -49,6 +52,10 @@ export function EditPermissionDialog({
                 >
                     {({ errors, processing, isDirty }) => (
                         <>
+                            <UnsavedChanges
+                                when={isDirty && !processing}
+                                onChange={unsaved.track}
+                            />
                             <FormField
                                 id={`permission-name-${permission.id}`}
                                 name="name"

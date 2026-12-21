@@ -17,6 +17,8 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { UnsavedChanges } from '@/components/unsaved-changes';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import type { AssignableRole, UserRoleListItem } from '@/types';
 
 type Props = {
@@ -39,6 +41,8 @@ export function EditUserRolesDialog({ user, roles }: Props) {
         setOpen(next);
     }
 
+    const unsaved = useUnsavedChanges(openChange);
+
     function toggleRole(roleId: number, enabled: boolean): void {
         form.setData(
             'roles',
@@ -57,7 +61,7 @@ export function EditUserRolesDialog({ user, roles }: Props) {
     }
 
     return (
-        <Dialog open={open} onOpenChange={openChange}>
+        <Dialog open={open} onOpenChange={unsaved.onOpenChange}>
             <DialogTrigger asChild>
                 <Button
                     variant="outline"
@@ -76,6 +80,10 @@ export function EditUserRolesDialog({ user, roles }: Props) {
                     </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={submit} className="space-y-4">
+                    <UnsavedChanges
+                        when={form.isDirty && !form.processing}
+                        onChange={unsaved.track}
+                    />
                     <div
                         role="group"
                         aria-label="Roles"

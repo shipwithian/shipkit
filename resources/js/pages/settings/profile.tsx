@@ -6,6 +6,7 @@ import Heading from '@/components/heading';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { UnsavedChanges } from '@/components/unsaved-changes';
 import { useAuthUser } from '@/hooks/use-auth-user';
 import { edit } from '@/routes/profile';
 import type { ProfileEditProps } from '@/types';
@@ -30,10 +31,12 @@ export default function Profile({ mustVerifyEmail, status }: ProfileEditProps) {
                     options={{
                         preserveScroll: true,
                     }}
+                    setDefaultsOnSuccess
                     className="space-y-6"
                 >
                     {({ processing, errors, isDirty }) => (
                         <>
+                            <UnsavedChanges when={isDirty && !processing} />
                             <FormField
                                 name="name"
                                 label="Name"

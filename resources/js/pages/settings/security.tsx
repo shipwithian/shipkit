@@ -4,6 +4,7 @@ import Heading from '@/components/heading';
 import { FormField } from '@/components/form-field';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
+import { UnsavedChanges } from '@/components/unsaved-changes';
 import { edit } from '@/routes/security';
 import { ManagePasskeys } from '@/pages/settings/partials/manage-passkeys';
 import { ManageTwoFactor } from '@/pages/settings/partials/manage-two-factor';
@@ -37,6 +38,7 @@ export default function Security(props: SecurityEditProps) {
                 >
                     {({ errors, processing, isDirty }) => (
                         <>
+                            <UnsavedChanges when={isDirty && !processing} />
                             <FormField
                                 name="current_password"
                                 label="Current password"

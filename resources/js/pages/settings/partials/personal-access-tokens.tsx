@@ -7,6 +7,7 @@ import Heading from '@/components/heading';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { UnsavedChanges } from '@/components/unsaved-changes';
 import { relativeTime } from '@/lib/relative-time';
 import { RevokeRow } from '@/pages/settings/partials/revoke-row';
 import type { PersonalAccessTokenListItem } from '@/types';
@@ -83,6 +84,7 @@ export function PersonalAccessTokens({
             >
                 {({ errors, processing, isDirty }) => (
                     <>
+                        <UnsavedChanges when={isDirty && !processing} />
                         <FormField
                             id="token_name"
                             name="name"

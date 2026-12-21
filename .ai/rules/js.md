@@ -27,6 +27,20 @@ The template's linter (`vp check`, oxlint's `react/forbid-elements`) flags a han
 
 A form that edits or creates something keeps its submit button disabled until the form has changes, and while it is submitting: `disabled={processing || !isDirty}` with `<Form>`, or `disabled={form.processing || !form.isDirty}` with `useForm`. Saving an unchanged form only reloads the page, and a button that wakes up as you type tells you the change was noticed. Actions are not edits, so a sign-in, confirmation, delete, revoke, or two-factor button keeps `disabled={processing}` only; a sign-in form also cannot rely on `isDirty`, because browser autofill does not always mark it changed. `FrontendPrimitivesTest` fails on a `pages/{feature}/partials/edit-*.tsx` or `create-*.tsx` dialog whose form never reads `isDirty`; review covers forms with other names, such as the profile page.
 
+## Protect unsaved changes
+
+A form that reads `isDirty` renders `<UnsavedChanges when={isDirty && !processing} />` from `@/components/unsaved-changes` inside itself, so a link, a refresh, or closing the tab asks first. A dialog also asks before Escape, a click outside, or Cancel closes it:
+
+```tsx
+const [open, setOpen] = useState(false);
+const unsaved = useUnsavedChanges(setOpen);
+
+<Dialog open={open} onOpenChange={unsaved.onOpenChange}>
+    … <UnsavedChanges when={isDirty && !processing} onChange={unsaved.track} />
+```
+
+Close the dialog after a save with `setOpen(false)`, which does not ask. A `<Form>` that stays on screen after saving sets `setDefaultsOnSuccess` or `resetOnSuccess`, because otherwise it still counts as changed. The browser's Back button inside the app does not ask: Inertia has no event to stop it. `FrontendPrimitivesTest` fails on a page or partial that reads `isDirty` without the guard.
+
 ## Give navigation items an icon
 
 Every item in a navigation list, the main sidebar and the Settings menu alike, has a `lucide-react` icon (`icon: Users`), so the lists scan at a glance and collapse to icons on a narrow screen.

@@ -15,12 +15,15 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { UnsavedChanges } from '@/components/unsaved-changes';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 
 export function CreatePermissionDialog() {
     const [creating, setCreating] = useState(false);
+    const unsaved = useUnsavedChanges(setCreating);
 
     return (
-        <Dialog open={creating} onOpenChange={setCreating}>
+        <Dialog open={creating} onOpenChange={unsaved.onOpenChange}>
             <DialogTrigger asChild>
                 <Button>
                     <Plus />
@@ -43,6 +46,10 @@ export function CreatePermissionDialog() {
                 >
                     {({ errors, processing, isDirty }) => (
                         <>
+                            <UnsavedChanges
+                                when={isDirty && !processing}
+                                onChange={unsaved.track}
+                            />
                             <FormField
                                 id="new-permission-name"
                                 name="name"

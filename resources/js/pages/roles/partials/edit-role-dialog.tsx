@@ -15,13 +15,16 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { UnsavedChanges } from '@/components/unsaved-changes';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import type { RoleListItem } from '@/types';
 
 export function EditRoleDialog({ role }: { role: RoleListItem }) {
     const [open, setOpen] = useState(false);
+    const unsaved = useUnsavedChanges(setOpen);
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={unsaved.onOpenChange}>
             <DialogTrigger asChild>
                 <Button
                     variant="outline"
@@ -43,6 +46,10 @@ export function EditRoleDialog({ role }: { role: RoleListItem }) {
                 >
                     {({ errors, processing, isDirty }) => (
                         <>
+                            <UnsavedChanges
+                                when={isDirty && !processing}
+                                onChange={unsaved.track}
+                            />
                             <FormField
                                 id={`role-name-${role.id}`}
                                 name="name"

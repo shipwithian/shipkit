@@ -15,6 +15,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Label } from '@/components/ui/label';
+import { UnsavedChanges } from '@/components/unsaved-changes';
 import { index as rolesIndex } from '@/routes/roles';
 import type { RolePermissionsEditProps } from '@/types';
 
@@ -57,6 +58,7 @@ export default function RolePermissions({
                 </div>
 
                 <form onSubmit={submit} className="space-y-4">
+                    <UnsavedChanges when={form.isDirty && !form.processing} />
                     {Object.keys(form.errors).length > 0 && (
                         <AlertError errors={Object.values(form.errors)} />
                     )}

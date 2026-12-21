@@ -119,3 +119,31 @@ it('passes a dialog that waits for changes, and leaves delete dialogs and other 
 
     expect($layout->formsSubmittingWithoutChanges())->toBe([]);
 });
+
+describe('unsaved changes', function () {
+    it('asks before a form\'s changes are lost', function () {
+        $violations = ProjectLayout::current()->formsLosingUnsavedChanges();
+
+        expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+    });
+
+    it('fails on a form that lets its changes go', function (string $form, string $lost) {
+        $layout = primitivesLayout(['resources/js/pages/menu/partials/edit-item-dialog.tsx' => $form]);
+
+        expect($layout->formsLosingUnsavedChanges())->toHaveCount(1)
+            ->and($layout->formsLosingUnsavedChanges()[0])->toStartWith("resources/js/pages/menu/partials/edit-item-dialog.tsx: {$lost}");
+    })->with([
+        'leaving the page' => ['<Form>{({ isDirty }) => <Button disabled={!isDirty} />}</Form>', 'leaving'],
+        'closing the dialog' => ['<Dialog onOpenChange={setOpen}><Form>{({ isDirty }) => <UnsavedChanges when={isDirty} />}</Form></Dialog>', 'closing the dialog'],
+    ]);
+
+    it('passes a guarded page, a guarded dialog, and a form with nothing to save', function () {
+        $layout = primitivesLayout([
+            'resources/js/pages/menu/edit.tsx' => '<Form>{({ isDirty }) => <UnsavedChanges when={isDirty} />}</Form>',
+            'resources/js/pages/menu/partials/edit-item-dialog.tsx' => 'const unsaved = useUnsavedChanges(setOpen); <Dialog><Form>{({ isDirty }) => <UnsavedChanges when={isDirty} onChange={unsaved.track} />}</Form></Dialog>',
+            'resources/js/pages/menu/partials/delete-item-dialog.tsx' => '<Dialog><Form>{({ processing }) => <Button disabled={processing} />}</Form></Dialog>',
+        ]);
+
+        expect($layout->formsLosingUnsavedChanges())->toBe([]);
+    });
+});

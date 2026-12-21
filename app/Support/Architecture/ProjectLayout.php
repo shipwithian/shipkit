@@ -757,6 +757,37 @@ class ProjectLayout
     }
 
     /**
+     * Pages and partials whose form tracks its changes with `isDirty` but lets the user leave
+     * without asking.
+     *
+     * @return list<string>
+     */
+    public function formsLosingUnsavedChanges(): array
+    {
+        $violations = [];
+
+        foreach ($this->frontendFiles() as $relative) {
+            if (! str_starts_with($relative, 'resources/js/pages/') || ! str_ends_with($relative, '.tsx')) {
+                continue;
+            }
+
+            $source = $this->withoutScriptComments((string) file_get_contents($this->path($relative)));
+
+            if (! str_contains($source, 'isDirty')) {
+                continue;
+            }
+
+            if (! str_contains($source, '<UnsavedChanges')) {
+                $violations[] = "{$relative}: leaving discards the form's changes without asking; render <UnsavedChanges when={isDirty && !processing} /> from @/components/unsaved-changes inside the form";
+            } elseif (preg_match('/<Dialog[\s>]/', $source) && ! str_contains($source, 'useUnsavedChanges(')) {
+                $violations[] = "{$relative}: closing the dialog discards the form's changes without asking; pass it onOpenChange from useUnsavedChanges in @/hooks/use-unsaved-changes";
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
      * Classes that step outside the design system, by pattern, with what to do instead.
      */
     private const array OFF_SYSTEM_CLASSES = [
