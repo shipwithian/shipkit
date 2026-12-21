@@ -42,5 +42,9 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="INERTIA_SSR_ENABLED" value="false"/>
+        <env name="PUBLIC_DOMAIN" value=""/>
+        <env name="APP_DOMAIN" value=""/>
+        <env name="PASSKEYS_RELYING_PARTY_ID" value=""/>
+        <env name="SHIPKIT_REVIEW_CODEX_EFFORT" value="medium"/>
     </php>
 </phpunit>
