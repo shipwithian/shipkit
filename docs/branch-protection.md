@@ -53,19 +53,19 @@ If a teammate runs a plain `git push` instead of `php artisan shipkit:ship` (or 
 Teams that require human approval before code lands (for compliance or while onboarding junior developers) can opt in without losing ShipKit's checks:
 
 1. Set `SHIPKIT_REQUIRE_APPROVAL=true` (and optionally `SHIPKIT_APPROVALS=1` and `shipkit.workflow.approval_bypass_actors` in `config/shipkit.php` so trusted maintainers can bypass while others go through approval).
-2. Run `php artisan shipkit:doctor --fix` to update the trunk ruleset with `pull_request` approval and `required_status_checks` (`ci`, `flags-on`, `concurrency (pgsql)`).
+2. Run `php artisan shipkit:doctor --fix` to update the trunk ruleset with `pull_request` approval and `required_status_checks` (`ci`, `browser`, `flags-on`, `concurrency (pgsql)`).
 3. Developers commit on a short-lived local branch and run `php artisan shipkit:ship` (or `--pr`), which rebases onto the trunk, runs `composer ci:check` and `shipkit:checks`, pushes the branch, opens or updates a pull request, and either runs `php artisan shipkit:review --pr=<number> --publish` locally (`SHIPKIT_SHIP_REVIEW=now`) or lets `.github/workflows/review.yml` review the same-repo pull request in CI (`SHIPKIT_SHIP_REVIEW=ci`).
 
 ## Outside contributors
 
 Contributors without push access to the trunk open pull requests from a fork:
 
-- `.github/workflows/tests.yml` runs `composer ci:check`, `flags-on`, `concurrency`, and `shipkit:checks` on `pull_request` events so external PRs cannot weaken protected tests.
+- `.github/workflows/tests.yml` runs `composer ci:check`, `browser`, `flags-on`, `concurrency`, and `shipkit:checks` on `pull_request` events so external PRs cannot weaken protected tests.
 - Repository API key secrets are never exposed to fork workflows automatically. Maintainers review external PRs locally with `php artisan shipkit:review --pr=<number> --publish`, which fetches the PR commits, posts actionable findings as a PR comment, and sets the `shipkit/review` commit status on the PR head commit.
 
 ## Check that it works
 
 1. Commit a one-line change on `main` and run `php artisan shipkit:ship`. It pushes, and the `tests` workflow runs on `main`.
 2. `shipkit:ship` reviews the push and sets the `shipkit/review` status on the commit. A finding opens an issue labelled `review` assigned to the commit author.
-3. With the deploy hook set, the `deploy` job runs only after `ci`, `flags-on`, and both `concurrency` jobs pass.
+3. With the deploy hook set, the `deploy` job runs only after the `ci`, `browser`, `flags-on`, and `concurrency` jobs pass.
 4. Try `git push --force origin main`. GitHub rejects it.

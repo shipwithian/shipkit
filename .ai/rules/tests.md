@@ -47,7 +47,18 @@ A test that reuses a bearer token after revoking it calls `Auth::forgetGuards()`
 
 ## Tests do not need built assets
 
-`tests/TestCase.php` calls `withoutVite()`, so tests pass without `npm run build`. Run the build only to check the app in a browser.
+`tests/TestCase.php` calls `withoutVite()`, so tests pass without `npm run build`. Only the `browser` group needs the build, and `composer test:browser` makes it.
+
+## Test in a browser what only a browser can show
+
+`tests/Browser` drives Chromium through Pest's Playwright plugin. Run it with `composer test:browser` after changing anything under `resources/js` or `resources/css`; it is not part of `composer ci:check`, and CI's `browser` job runs it before a deploy. Install the browser once with `npx playwright install --only-shell chromium`.
+
+- **Add every new page** to `browserPages()` in `tests/Browser/PagesTest.php`. The suite then opens it on a phone-sized screen in both themes and fails on script errors, serious accessibility problems, and sideways scrolling; it also fails while a page is missing from the list.
+- **Write a journey** only for a critical flow, or for behaviour that lives in the browser: focus, keyboard use, a dialog opening and closing. Validation, authorization, and database rules stay in feature tests, which are faster and point closer to the cause.
+- **Find elements as a user does**, by visible text, or by role when the text appears twice: `->click('role=button[name="Create role"]')`. Never select by CSS class.
+- **Never `wait()` for a number of seconds.** Assertions retry until they pass or time out; assert the state you are waiting for.
+- **Fix a flaky test or delete it with approval; never retry it until it passes.** `vendor/bin/pest --group=browser --trace` records what happened, and `--headed` shows it.
+- A pass is not proof of accessibility: automated checks miss reading order, unclear names, and confusing focus, so review those by hand.
 
 ## Cover isolation and prefer real behavior
 

@@ -69,6 +69,49 @@ jobs:
             php artisan shipkit:checks "${PUSH_BEFORE}..${PUSH_AFTER}"
           fi
 
+  # The journeys and pages of tests/Browser in Chromium, against the built frontend.
+  browser:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: sockets
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Setup Application
+        run: composer setup
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+
+      # composer setup built the frontend. A trace replays a failed test step by step: download the
+      # artifact and drop the file on https://trace.playwright.dev.
+      - name: Run Browser Tests
+        run: php vendor/bin/pest --ci --group=browser --parallel --trace
+
+      - name: Upload Screenshots and Traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-tests
+          path: |
+            tests/Browser/Screenshots
+            tests/Browser/Traces
+
   # The suite again with every flag in app/Flags switched on, so unfinished work merged behind a
   # flag is tested on as well as off. Without flags there is nothing more to test.
   flags-on:
@@ -177,7 +220,7 @@ jobs:
   # on that exact commit. Set the repository secret LARAVEL_CLOUD_DEPLOY_HOOK to the environment's
   # deploy hook URL; without it this job does nothing.
   deploy:
-    needs: [ci, flags-on, concurrency]
+    needs: [ci, browser, flags-on, concurrency]
     if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', vars.SHIPKIT_TRUNK || 'main')
     runs-on: ubuntu-latest
 

@@ -41,6 +41,10 @@ updates:
       # vite-plus requires paired updates to the `vite` alias (`@voidzero-dev/vite-plus-core`)
       # and `overrides.vitest`, which Dependabot cannot synchronize in one bump.
       - dependency-name: "vite-plus"
+      # Pest's browser plugin 5.3 starts Playwright with stdin closed, and Playwright 1.66 exits when
+      # stdin closes, so every browser test fails: https://github.com/pestphp/pest/issues/2140.
+      # Drop this and the exact version in package.json once a plugin release fixes it.
+      - dependency-name: "playwright"
       # Keep @types/node aligned with CI's Node 22 runtime while still taking 22.x updates.
       - dependency-name: "@types/node"
         update-types:

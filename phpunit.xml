@@ -11,12 +11,16 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
+        <testsuite name="Browser">
+            <directory>tests/Browser</directory>
+        </testsuite>
         <testsuite name="ShipKit">
             <directory>tests/ShipKit</directory>
         </testsuite>
     </testsuites>
     <groups>
         <exclude>
+            <group>browser</group>
             <group>concurrency</group>
         </exclude>
     </groups>

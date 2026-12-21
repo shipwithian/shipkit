@@ -602,6 +602,12 @@ Run the complete CI-oriented check:
 composer ci:check
 ```
 
+Run the browser tests, which build the frontend and drive it in Chromium (install it once with `npx playwright install --only-shell chromium`):
+
+```bash
+composer test:browser
+```
+
 Preview pending Laravel upgrade transformations:
 
 ```bash

@@ -49,7 +49,15 @@ pest()->extend(TestCase::class)
             app(Flags::class)->switchAllOn();
         }
     })
-    ->in('Feature');
+    ->in('Feature', 'Browser');
+
+// Browser tests drive the built frontend in Chromium through Playwright. `composer test:browser`
+// builds the assets and runs them; the group is excluded from the default suite in phpunit.xml.
+pest()->group('browser')
+    ->beforeEach(function () {
+        $this->withVite();
+    })
+    ->in('Browser');
 
 /*
 |--------------------------------------------------------------------------
