@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\AppDomains;
 use Laravel\Fortify\Features;
 
 return [
@@ -145,7 +146,9 @@ return [
     */
 
     'passkeys' => [
-        'relying_party_id' => env('PASSKEYS_RELYING_PARTY_ID') ?: parse_url((string) config('app.url'), PHP_URL_HOST),
+        // When the site is split, people sign in only on the app domain, so passkeys belong to it.
+        'relying_party_id' => env('PASSKEYS_RELYING_PARTY_ID')
+            ?: (AppDomains::appDomain() ?? parse_url((string) config('app.url'), PHP_URL_HOST)),
         'allowed_origins' => (static function (): array {
             $appUrl = (string) config('app.url');
             $origins = [$appUrl];

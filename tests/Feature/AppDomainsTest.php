@@ -68,6 +68,17 @@ it('builds split-domain urls with APP_URL\'s scheme and port', function () {
         ->and(AppDomains::publicUrl('/mcp/public'))->toBe('http://localhost:8000/mcp/public');
 });
 
+it('registers passkeys for the app domain when split, and for APP_URL\'s host when not', function () {
+    $relyingPartyId = fn (): string => (require config_path('fortify.php'))['passkeys']['relying_party_id'];
+    config(['app.url' => 'http://localhost:8000']);
+
+    config(['app.public_domain' => null, 'app.app_domain' => null]);
+    expect($relyingPartyId())->toBe('localhost');
+
+    config(['app.public_domain' => 'localhost', 'app.app_domain' => 'app.localhost']);
+    expect($relyingPartyId())->toBe('app.localhost');
+});
+
 it('advertises the app domain\'s MCP url to AI clients and on the AI assistants page', function () {
     config([
         'app.url' => 'https://example.com',
