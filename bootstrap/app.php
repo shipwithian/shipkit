@@ -5,6 +5,7 @@ use App\Exceptions\DomainException;
 use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\KeepLinkPrivate;
 use App\Http\Middleware\ShareChannel;
 use App\Http\Props\ErrorProps;
 use Illuminate\Foundation\Application;
@@ -12,6 +13,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
@@ -34,6 +36,9 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
             ShareChannel::class,
         ]);
+
+        // Outside the throttle, so a throttled answer carries the private link's headers too.
+        $middleware->prependToPriorityList(before: ThrottleRequests::class, prepend: KeepLinkPrivate::class);
 
         $middleware->api(append: [
             ShareChannel::class.':'.ChannelKind::Api->value,

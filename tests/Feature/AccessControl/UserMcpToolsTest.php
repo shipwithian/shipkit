@@ -10,7 +10,7 @@ use App\Models\Role;
 use App\Models\User;
 
 describe('list_users', function () {
-    it('refuses signed-in users without role-assignment permission', function () {
+    it('refuses signed-in users without user or role-assignment permission', function () {
         AppServer::actingAs(User::factory()->create())->tool(ListUsersTool::class)
             ->assertHasErrors(['This action is unauthorized.']);
     });

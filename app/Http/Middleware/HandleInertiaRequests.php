@@ -7,6 +7,7 @@ use App\Http\Props\NavigationAbilities;
 use App\Http\Props\SharedProps;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\User;
 use App\Support\Flags\Flags;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -56,7 +57,7 @@ class HandleInertiaRequests extends Middleware
                 auth: AuthProps::for($request->user(), new NavigationAbilities(
                     viewRoles: Gate::allows('viewAny', Role::class),
                     viewPermissions: Gate::allows('viewAny', Permission::class),
-                    viewUsers: Gate::allows('assignToUsers', Role::class),
+                    viewUsers: Gate::allows('viewAny', User::class),
                 )),
                 sidebarOpen: ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
                 flags: $this->flags->activeFor($request->user()),

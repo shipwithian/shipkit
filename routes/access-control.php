@@ -1,9 +1,13 @@
 <?php
 
+use App\Http\Controllers\AccessControl\InviteAcceptanceController;
+use App\Http\Controllers\AccessControl\InviteLinkController;
 use App\Http\Controllers\AccessControl\PermissionController;
 use App\Http\Controllers\AccessControl\RoleController;
 use App\Http\Controllers\AccessControl\RolePermissionController;
+use App\Http\Controllers\AccessControl\UserController;
 use App\Http\Controllers\AccessControl\UserRoleController;
+use App\Http\Middleware\KeepLinkPrivate;
 use Illuminate\Routing\RedirectController;
 use Illuminate\Support\Facades\Route;
 
@@ -28,8 +32,23 @@ Route::middleware(['auth', 'verified'])->prefix('settings')->group(function () {
     Route::get('users', [UserRoleController::class, 'index'])
         ->name('users.index');
 
+    Route::post('users', [UserController::class, 'store'])
+        ->name('users.store');
+
     Route::put('users/{user}/roles', [UserRoleController::class, 'update'])
         ->name('users.roles.update');
+
+    Route::resource('invite-links', InviteLinkController::class)
+        ->only(['store', 'destroy']);
+});
+
+/*
+| Opened by someone with an invite link, who has no account yet.
+*/
+
+Route::middleware(['guest', KeepLinkPrivate::class, 'throttle:invite-accept'])->prefix('invites/{token}')->name('invites.')->group(function () {
+    Route::get('/', [InviteAcceptanceController::class, 'show'])->name('show');
+    Route::post('/', [InviteAcceptanceController::class, 'store'])->name('store');
 });
 
 /*

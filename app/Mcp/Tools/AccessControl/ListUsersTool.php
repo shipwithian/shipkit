@@ -3,7 +3,6 @@
 namespace App\Mcp\Tools\AccessControl;
 
 use App\Concerns\AccessControlValidationRules;
-use App\Models\Role;
 use App\Models\User;
 use App\Queries\AccessControl\UserRoleListQuery;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -21,7 +20,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_users')]
 #[Title('List users')]
-#[Description('List users, 25 to a page, with their email verification state, protected flag, and assigned roles. Optionally filter by search text or role_id. Requires permission to assign roles.')]
+#[Description('List users, 25 to a page, with their email verification state, protected flag, and assigned roles. Optionally filter by search text or role_id. Requires permission to manage users or assign roles.')]
 #[IsReadOnly]
 #[IsIdempotent]
 class ListUsersTool extends Tool
@@ -31,7 +30,7 @@ class ListUsersTool extends Tool
     public function handle(Request $request, UserRoleListQuery $userList): Response|ResponseFactory
     {
         $user = $request->user();
-        Gate::forUser($user)->authorize('assignToUsers', Role::class);
+        Gate::forUser($user)->authorize('viewAny', User::class);
 
         /** @var array{page?: int|null, search?: string|null, role_id?: string|null} $validated */
         $validated = $request->validate([

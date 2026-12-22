@@ -1,5 +1,10 @@
 // Generated from app/Http/Props by `composer types:generate`. Do not edit.
 
+export type AcceptInviteProps = {
+    readonly token: string;
+    readonly roleName: string;
+    readonly passwordRules: string;
+};
 export type AiAssistantsEditProps = {
     readonly serverName: string;
     readonly mcpUrl: string;
@@ -44,6 +49,23 @@ export type ErrorProps = {
 };
 export type ForgotPasswordProps = {
     readonly status: string | null;
+};
+export type InviteLinkAbilities = {
+    readonly viewUrl: boolean;
+    readonly revoke: boolean;
+};
+export type InviteLinkListItem = {
+    readonly id: string;
+    readonly label: string | null;
+    readonly role_name: string | null;
+    readonly creator_name: string | null;
+    readonly url: string | null;
+    readonly uses_count: number;
+    readonly max_uses: number | null;
+    readonly status: string;
+    readonly expires_at: string | null;
+    readonly created_at: string;
+    readonly can: InviteLinkAbilities;
 };
 export type LoginProps = {
     readonly canResetPassword: boolean;
@@ -175,6 +197,11 @@ export type SharedProps = {
     readonly sidebarOpen: boolean;
     readonly flags: Record<string, boolean>;
 };
+export type UserIndexAbilities = {
+    readonly create: boolean;
+    readonly assignRoles: boolean;
+    readonly manageInvites: boolean;
+};
 export type UserListFilters = {
     readonly search: string | null;
     readonly role: string | null;
@@ -184,6 +211,8 @@ export type UserRoleIndexProps = {
     readonly pagination: Pagination;
     readonly roles: AssignableRole[];
     readonly filters: UserListFilters;
+    readonly inviteLinks: InviteLinkListItem[];
+    readonly can: UserIndexAbilities;
 };
 export type UserRoleListItem = {
     readonly id: string;

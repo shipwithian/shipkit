@@ -2,11 +2,14 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Tools\AccessControl\CreateInviteLinkTool;
 use App\Mcp\Tools\AccessControl\CreateRoleTool;
 use App\Mcp\Tools\AccessControl\DeleteRoleTool;
+use App\Mcp\Tools\AccessControl\ListInviteLinksTool;
 use App\Mcp\Tools\AccessControl\ListPermissionsTool;
 use App\Mcp\Tools\AccessControl\ListRolesTool;
 use App\Mcp\Tools\AccessControl\ListUsersTool;
+use App\Mcp\Tools\AccessControl\RevokeInviteLinkTool;
 use App\Mcp\Tools\AccessControl\SyncRolePermissionsTool;
 use App\Mcp\Tools\AccessControl\SyncUserRolesTool;
 use App\Mcp\Tools\Settings\ShowMyProfileTool;
@@ -41,6 +44,9 @@ class AppServer extends Server
         DeleteRoleTool::class,
         SyncUserRolesTool::class,
         SyncRolePermissionsTool::class,
+        ListInviteLinksTool::class,
+        CreateInviteLinkTool::class,
+        RevokeInviteLinkTool::class,
     ];
 
     protected function boot(): void

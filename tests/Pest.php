@@ -9,6 +9,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Support\Flags\Flags;
 use Database\Seeders\AccessControlSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Process\FakeProcessResult;
@@ -540,4 +541,43 @@ function doctorInScratchProject(array $boostAgents): string
     app()->setBasePath($basePath);
 
     return $basePath;
+}
+
+/**
+ * Run the callback with the given connection as the default, so models and the transaction that
+ * `GuardsInvariants` opens both use it.
+ *
+ * @template TResult
+ *
+ * @param  Closure(): TResult  $callback
+ * @return TResult
+ */
+function onConnection(string $connection, Closure $callback): mixed
+{
+    $default = DB::getDefaultConnection();
+    DB::setDefaultConnection($connection);
+
+    try {
+        return $callback();
+    } finally {
+        DB::setDefaultConnection($default);
+    }
+}
+
+/**
+ * Assert the write waited on another transaction's lock until the lock timeout cancelled it, and
+ * that it waited while reading what it counts, not later while saving.
+ */
+function expectLockTimeout(Closure $write): void
+{
+    try {
+        $write();
+    } catch (QueryException $exception) {
+        expect($exception->getCode())->toBe('55P03', $exception->getMessage());
+        expect($exception->getSql())->toEndWith('for update', 'The write waited only once it was saving, after it had already read what it counts, so it needs lockForUpdate() on that read.');
+
+        return;
+    }
+
+    test()->fail('The second write ran without waiting for the first one to commit, so both could pass the guard.');
 }

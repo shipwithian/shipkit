@@ -4,7 +4,6 @@ use App\Enums\SystemRole;
 use App\Exceptions\LastSuperAdminCannotBeRemoved;
 use App\Models\Role;
 use App\Models\User;
-use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 
@@ -72,27 +71,6 @@ it('lets only one of two concurrent removals take the last two super admins', fu
 ]);
 
 /**
- * Run the callback with the given connection as the default, so models and the transaction that
- * `GuardsInvariants` opens both use it.
- *
- * @template TResult
- *
- * @param  Closure(): TResult  $callback
- * @return TResult
- */
-function onConnection(string $connection, Closure $callback): mixed
-{
-    $default = DB::getDefaultConnection();
-    DB::setDefaultConnection($connection);
-
-    try {
-        return $callback();
-    } finally {
-        DB::setDefaultConnection($default);
-    }
-}
-
-/**
  * Two removable super admins. The bootstrap's super admin is protected and cannot be deleted, so
  * the guard, which recognises the role by name, is given an unprotected role with two holders.
  *
@@ -113,20 +91,4 @@ function twoSuperAdmins(): array
 function superAdminIds(): array
 {
     return Role::findByName(SystemRole::SuperAdmin->value, 'web')->users()->pluck('id')->all();
-}
-
-/**
- * Assert the removal waited on another transaction's lock until the lock timeout cancelled it.
- */
-function expectLockTimeout(Closure $removal): void
-{
-    try {
-        $removal();
-    } catch (QueryException $exception) {
-        expect($exception->getCode())->toBe('55P03', $exception->getMessage());
-
-        return;
-    }
-
-    test()->fail('The second removal ran without waiting for the first one to commit, so both could pass the guard and remove every super admin.');
 }

@@ -33,6 +33,9 @@ it('lists the tools with their read-only, destructive, and idempotent annotation
         'delete_role',
         'sync_user_roles',
         'sync_role_permissions',
+        'list_invite_links',
+        'create_invite_link',
+        'revoke_invite_link',
     ])
         ->and($tools['show_my_profile']['annotations'])->toMatchArray(['readOnlyHint' => true, 'idempotentHint' => true])
         ->and($tools['list_roles']['annotations'])->toMatchArray(['readOnlyHint' => true])
@@ -44,6 +47,9 @@ it('lists the tools with their read-only, destructive, and idempotent annotation
         ->and($tools['delete_role']['annotations'])->toMatchArray(['destructiveHint' => true, 'idempotentHint' => true])
         ->and($tools['sync_user_roles']['annotations'])->toMatchArray(['destructiveHint' => true, 'idempotentHint' => true])
         ->and($tools['sync_role_permissions']['annotations'])->toMatchArray(['destructiveHint' => true, 'idempotentHint' => true])
+        ->and($tools['list_invite_links']['annotations'])->toMatchArray(['readOnlyHint' => true, 'idempotentHint' => true])
+        ->and($tools['create_invite_link']['annotations'])->toMatchArray(['destructiveHint' => true])
+        ->and($tools['revoke_invite_link']['annotations'])->toMatchArray(['destructiveHint' => true, 'idempotentHint' => true])
         ->and($tools['show_my_profile'])->toHaveKey('outputSchema');
 });
 

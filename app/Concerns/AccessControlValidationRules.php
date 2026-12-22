@@ -33,6 +33,30 @@ trait AccessControlValidationRules
     }
 
     /**
+     * Get the validation rules for choosing one web-guard role.
+     *
+     * @return array<int, ValidationRule|array<mixed>|string>
+     */
+    protected function roleIdRules(): array
+    {
+        return ['required', 'uuid', Rule::exists((new Role)->getTable(), 'id')->where('guard_name', 'web')];
+    }
+
+    /**
+     * Get the validation rules for an invite link's label, lifetime, and usage limit.
+     *
+     * @return array<string, array<int, ValidationRule|array<mixed>|string>>
+     */
+    protected function inviteLinkRules(): array
+    {
+        return [
+            'label' => ['nullable', 'string', 'max:100'],
+            'expires_in_days' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'max_uses' => ['nullable', 'integer', 'min:1', 'max:1000'],
+        ];
+    }
+
+    /**
      * Get the validation rules for a new role's name.
      *
      * @return array<int, ValidationRule|array<mixed>|string>

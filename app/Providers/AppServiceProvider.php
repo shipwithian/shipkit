@@ -51,7 +51,7 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * Throttle authenticated API requests that change state and MCP calls, per user, and AI client
-     * self-registration and public MCP calls, per address.
+     * self-registration, public MCP calls, and opening an invite, per address.
      */
     protected function configureRateLimiting(): void
     {
@@ -66,6 +66,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('mcp-register', fn (Request $request): Limit => $request->isMethod('POST')
             ? Limit::perMinute(10)->by($request->ip())
             : Limit::none());
+
+        RateLimiter::for('invite-accept', fn (Request $request): Limit => $request->isMethod('POST')
+            ? Limit::perMinute(10)->by('accept:'.$request->ip())
+            : Limit::perMinute(30)->by('show:'.$request->ip()));
     }
 
     /**

@@ -2,7 +2,6 @@
 
 namespace App\Actions\AccessControl;
 
-use App\Enums\SystemPermission;
 use App\Exceptions\RoleExceedsActorPermissions;
 use App\Models\Role;
 use App\Models\User;
@@ -15,8 +14,7 @@ class SyncUserRolesAction
     /**
      * Give the user exactly these roles. The actor must hold every permission of each role they add
      * or remove, so nobody can grant themselves more access or strip it from someone who has more.
-     * An actor who holds `assign permissions` is exempt: they can already put any permission on their
-     * own role, so the check would only add steps, not stop them.
+     * {@see Role::isAssignableBy()} says who is exempt.
      *
      * @param  array<int, string>  $roleIds
      *
@@ -31,7 +29,7 @@ class SyncUserRolesAction
             ...array_diff($currentRoleIds, $roleIds),
         ];
 
-        $this->ensureActorHoldsPermissionsOf($actor, $changedRoleIds);
+        Role::ensureAssignableBy($actor, $changedRoleIds);
 
         DB::transaction(function () use ($user, $roleIds): void {
             $user->roles()->sync($roleIds);
@@ -45,35 +43,5 @@ class SyncUserRolesAction
             'user_id' => $user->id,
             'role_ids' => $roleIds,
         ]);
-    }
-
-    /**
-     * @param  array<int, string>  $roleIds
-     *
-     * @throws RoleExceedsActorPermissions
-     */
-    private function ensureActorHoldsPermissionsOf(User $actor, array $roleIds): void
-    {
-        if ($roleIds === []) {
-            return;
-        }
-
-        $actorPermissions = $actor->getAllPermissions();
-
-        if ($actorPermissions->contains('name', SystemPermission::AssignPermissions->value)) {
-            return;
-        }
-
-        $actorPermissionIds = $actorPermissions->pluck('id');
-
-        $exceedsActor = Role::query()
-            ->whereKey($roleIds)
-            ->with('permissions:id')
-            ->get()
-            ->contains(fn (Role $role): bool => $role->permissions->pluck('id')->diff($actorPermissionIds)->isNotEmpty());
-
-        if ($exceedsActor) {
-            throw new RoleExceedsActorPermissions;
-        }
     }
 }

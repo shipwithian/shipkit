@@ -4,6 +4,9 @@ import { ListFilter } from '@/components/list-filter';
 import { ListPagination } from '@/components/list-pagination';
 import { ListToolbar } from '@/components/list-toolbar';
 import { useListFilters } from '@/hooks/use-list-filters';
+import { CreateInviteLinkDialog } from '@/pages/users/partials/create-invite-link-dialog';
+import { CreateUserDialog } from '@/pages/users/partials/create-user-dialog';
+import { InviteLinksSection } from '@/pages/users/partials/invite-links-section';
 import { UsersTable } from '@/pages/users/partials/users-table';
 import { index } from '@/routes/users';
 import type { UserRoleIndexProps } from '@/types';
@@ -13,6 +16,8 @@ export default function UsersIndex({
     pagination,
     roles,
     filters,
+    inviteLinks,
+    can,
 }: UserRoleIndexProps) {
     const { apply } = useListFilters(filters);
     const filtered = filters.search !== null || filters.role !== null;
@@ -22,10 +27,18 @@ export default function UsersIndex({
             <Head title="Users" />
 
             <div className="flex flex-col gap-6">
-                <Heading
-                    title="Users"
-                    description="Choose the roles each user holds."
-                />
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                    <Heading
+                        title="Users"
+                        description="Everyone who can sign in, and the roles they hold."
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                        {can.manageInvites && (
+                            <CreateInviteLinkDialog roles={roles} />
+                        )}
+                        {can.create && <CreateUserDialog roles={roles} />}
+                    </div>
+                </div>
 
                 <ListToolbar
                     search={filters.search}
@@ -46,6 +59,7 @@ export default function UsersIndex({
                 <UsersTable
                     users={users}
                     roles={roles}
+                    canAssignRoles={can.assignRoles}
                     emptyMessage={
                         filtered
                             ? 'No users match these filters.'
@@ -53,6 +67,10 @@ export default function UsersIndex({
                     }
                 />
                 <ListPagination pagination={pagination} noun="users" />
+
+                {can.manageInvites && (
+                    <InviteLinksSection inviteLinks={inviteLinks} />
+                )}
             </div>
         </>
     );

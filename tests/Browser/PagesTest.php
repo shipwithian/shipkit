@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\InviteLink;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\File;
@@ -46,6 +47,8 @@ function browserPages(): array
             'code_challenge' => strtr(rtrim(base64_encode(hash('sha256', 'verifier', true)), '='), '+/', '-_'),
             'code_challenge_method' => 'S256',
         ]))),
+        'auth/accept-invite' => fn (): string => route('invites.show', InviteLink::factory()->create()->token),
+        'auth/invite-unavailable' => fn (): string => route('invites.show', 'unknown-token'),
         'permissions/index' => fn (): string => $as(protectedUser(), route('permissions.index')),
         'roles/index' => fn (): string => $as(protectedUser(), route('roles.index')),
         'roles/permissions' => fn (): string => $as(protectedUser(), route('roles.permissions.edit', Role::create(['name' => 'editor', 'guard_name' => 'web']))),

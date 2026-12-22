@@ -26,6 +26,7 @@ it('shares the navigation abilities each permission grants through a role', func
     'role resource management' => [['manage roles resource'], ['viewRoles' => true, 'viewPermissions' => false, 'viewUsers' => false]],
     'permission assignment' => [['assign permissions'], ['viewRoles' => true, 'viewPermissions' => false, 'viewUsers' => false]],
     'permission resource management' => [['manage permissions resource'], ['viewRoles' => false, 'viewPermissions' => true, 'viewUsers' => false]],
+    'user management' => [['manage users resource'], ['viewRoles' => false, 'viewPermissions' => false, 'viewUsers' => true]],
     'role assignment' => [['assign roles'], ['viewRoles' => false, 'viewPermissions' => false, 'viewUsers' => true]],
 ]);
 

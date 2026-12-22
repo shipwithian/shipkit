@@ -3,11 +3,13 @@
 namespace App\Models;
 
 use App\Concerns\GuardsInvariants;
+use App\Enums\SystemPermission;
 use App\Enums\SystemRole;
 use App\Exceptions\LastSuperAdminCannotBeRemoved;
 use App\Exceptions\ProtectedRoleCannotBeDeleted;
 use App\Exceptions\ProtectedRoleCannotBeRenamed;
 use App\Exceptions\ProtectionMarkerCannotBeChanged;
+use App\Exceptions\RoleExceedsActorPermissions;
 use App\Exceptions\RoleIsInUse;
 use Database\Factories\RoleFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -123,6 +125,40 @@ class Role extends SpatieRole
 
         if ($holders->count() === 1 && $holders->first()?->getKey() === $holderId) {
             throw new LastSuperAdminCannotBeRemoved;
+        }
+    }
+
+    /**
+     * Whether the actor holds every permission of this role, so giving it to someone grants nothing
+     * the actor lacks. An actor who holds `assign permissions` is exempt: they can already put any
+     * permission on their own role, so the check would only add steps, not stop them. Load the
+     * role's permissions first.
+     */
+    public function isAssignableBy(User $actor): bool
+    {
+        $actorPermissions = $actor->getAllPermissions();
+
+        return $actorPermissions->contains('name', SystemPermission::AssignPermissions->value)
+            || $this->permissions->pluck('id')->diff($actorPermissions->pluck('id'))->isEmpty();
+    }
+
+    /**
+     * Refuse to let the actor give or take any of these roles when one holds a permission they lack.
+     *
+     * @param  array<int, string>  $roleIds
+     *
+     * @throws RoleExceedsActorPermissions
+     */
+    public static function ensureAssignableBy(User $actor, array $roleIds): void
+    {
+        $assignable = self::query()
+            ->whereKey($roleIds)
+            ->with('permissions:id')
+            ->get()
+            ->every(fn (self $role): bool => $role->isAssignableBy($actor));
+
+        if (! $assignable) {
+            throw new RoleExceedsActorPermissions;
         }
     }
 }
