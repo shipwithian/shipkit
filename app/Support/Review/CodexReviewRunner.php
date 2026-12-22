@@ -53,7 +53,7 @@ class CodexReviewRunner implements ReviewRunner
         $standardsBrief = $this->agentBrief('shipkit-standards-reviewer.md');
         $specBrief = $this->agentBrief('shipkit-spec-reviewer.md');
 
-        $directory = storage_path(ReviewContract::MATERIAL_DIRECTORY);
+        $directory = base_path(dirname($material['diff.patch']));
         $schemaPath = "{$directory}/output-schema.json";
         file_put_contents($schemaPath, ReviewContract::schemaJson());
 

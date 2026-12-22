@@ -374,6 +374,16 @@ function reviewerFinds(array $findings, string $report = "## Standards\n\nThe re
 }
 
 /**
+ * The absolute path of the folder a review wrote its material to, read from the reviewer's prompt.
+ */
+function reviewMaterialDirectory(string $prompt): string
+{
+    preg_match('#storage/framework/cache/shipkit-review/[^/\s]+#', $prompt, $match);
+
+    return base_path($match[0] ?? throw new RuntimeException('The prompt names no review material.'));
+}
+
+/**
  * Fake JSON returned by `gh issue view <n> --json title,body,comments`.
  *
  * @param  list<array{author: array{login: string}, body: string}>  $comments

@@ -57,15 +57,16 @@ it('runs Standards and Spec as two read-only codex exec calls when codex is conf
         && str_contains($process->command, '--output-schema ')
         && str_contains($process->command, 'standards-output.json')
         && ! str_contains($process->command, '--model ')
-        && str_contains((string) $process->input, 'storage/framework/cache/shipkit-review/diff.patch'));
+        && str_contains((string) $process->input, '/diff.patch'));
 
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'codex exec ')
         && str_contains($process->command, '--ignore-user-config')
         && str_contains($process->command, 'spec-output.json')
-        && str_contains((string) $process->input, 'storage/framework/cache/shipkit-review/spec.md')
+        && str_contains((string) $process->input, '/spec.md')
         && str_contains((string) $process->input, '#41'));
 
-    expect(is_dir(storage_path('framework/cache/shipkit-review')))->toBeFalse();
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'codex exec ')
+        && ! is_dir(reviewMaterialDirectory((string) $process->input)));
 });
 
 it('runs the Spec codex exec call against commit messages when no spec issue is referenced', function () {
@@ -91,7 +92,7 @@ it('runs the Spec codex exec call against commit messages when no spec issue is 
 
     Process::assertRanTimes(fn ($process) => str_starts_with($process->command, 'codex exec '), 2);
     Process::assertRan(fn ($process) => str_contains($process->command, 'spec-output.json')
-        && str_contains((string) $process->input, 'storage/framework/cache/shipkit-review/commits.txt'));
+        && str_contains((string) $process->input, '/commits.txt'));
 });
 
 it('stops the codex review, running nothing, when a reviewer brief is missing', function () {

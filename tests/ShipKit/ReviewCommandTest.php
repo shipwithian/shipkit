@@ -5,7 +5,9 @@ use App\Support\Review\ReviewContract;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Process\FakeProcessResult;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Str;
 
 uses(TestCase::class);
 
@@ -178,8 +180,8 @@ it('fetches the spec issue as JSON so non-TTY gh calls populate spec.md with tit
             'Add an Order::total() method.',
             [['author' => ['login' => 'alice'], 'body' => 'Also cover zero-line orders.']],
         ),
-        'claude -p *' => function () use (&$specContents) {
-            $specContents = (string) file_get_contents(storage_path(ReviewContract::MATERIAL_DIRECTORY.'/spec.md'));
+        'claude -p *' => function ($process) use (&$specContents) {
+            $specContents = (string) file_get_contents(reviewMaterialDirectory($process->command).'/spec.md');
 
             return reviewerFinds([]);
         },
@@ -200,8 +202,8 @@ it('writes the unreadable fallback to spec.md and warns when gh issue view fails
 
     fakeReview(overrides: [
         "gh issue view '41' --json title,body,comments" => $ghResult(),
-        'claude -p *' => function () use (&$specContents) {
-            $specContents = (string) file_get_contents(storage_path(ReviewContract::MATERIAL_DIRECTORY.'/spec.md'));
+        'claude -p *' => function ($process) use (&$specContents) {
+            $specContents = (string) file_get_contents(reviewMaterialDirectory($process->command).'/spec.md');
 
             return reviewerFinds([]);
         },
@@ -381,20 +383,53 @@ it('lets the reviewer read but never write', function () {
 });
 
 it('hands the reviewers the diff, commits, and spec as files, so they need no shell, and clears them after', function () {
-    fakeReview();
-    $material = storage_path('framework/cache/shipkit-review');
+    $material = null;
+    $written = [];
+
+    fakeReview(overrides: [
+        'claude -p *' => function ($process) use (&$material, &$written) {
+            $material = reviewMaterialDirectory($process->command);
+            $written = array_map(basename(...), glob("{$material}/*") ?: []);
+
+            return reviewerFinds([]);
+        },
+    ]);
 
     $this->artisan('shipkit:review')->assertSuccessful();
 
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p ')
-        && str_contains($process->command, 'storage/framework/cache/shipkit-review/diff.patch')
-        && str_contains($process->command, 'storage/framework/cache/shipkit-review/commits.txt')
-        && str_contains($process->command, 'storage/framework/cache/shipkit-review/spec.md')
+        && str_contains($process->command, '/diff.patch')
+        && str_contains($process->command, '/commits.txt')
+        && str_contains($process->command, '/spec.md')
         && str_contains($process->command, 'shipkit-standards-reviewer')
         && str_contains($process->command, 'shipkit-spec-reviewer')
         && str_contains($process->command, 'never blocks a push'));
 
-    expect(is_dir($material))->toBeFalse();
+    expect($written)->toContain('diff.patch', 'commits.txt', 'spec.md')
+        ->and(is_dir((string) $material))->toBeFalse();
+});
+
+it('leaves the material of a review running at the same time alone, and clears what a killed one left', function () {
+    $running = storage_path(ReviewContract::MATERIAL_DIRECTORY.'/running-'.Str::uuid());
+    $killed = storage_path(ReviewContract::MATERIAL_DIRECTORY.'/killed-'.Str::uuid());
+
+    foreach ([$running, $killed] as $directory) {
+        File::ensureDirectoryExists($directory);
+        File::put("{$directory}/diff.patch", 'another review');
+    }
+
+    touch($killed, now()->subDays(2)->getTimestamp());
+    fakeReview();
+
+    try {
+        $this->artisan('shipkit:review')->assertSuccessful();
+
+        expect(File::get("{$running}/diff.patch"))->toBe('another review')
+            ->and(is_dir($killed))->toBeFalse();
+    } finally {
+        File::deleteDirectory($running);
+        File::deleteDirectory($killed);
+    }
 });
 
 it('has the Claude Spec reviewer compare against the commit messages when no spec issue is referenced', function () {
@@ -406,7 +441,7 @@ it('has the Claude Spec reviewer compare against the commit messages when no spe
 
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p ')
         && str_contains($process->command, 'There is no spec issue')
-        && str_contains($process->command, 'commit messages in storage/framework/cache/shipkit-review/commits.txt')
+        && str_contains($process->command, 'commit messages in storage/framework/cache/shipkit-review/')
         && ! str_contains($process->command, 'spec.md'));
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue view'));
 });

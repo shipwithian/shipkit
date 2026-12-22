@@ -106,7 +106,7 @@
             "@php artisan config:clear --ansi",
             "@lint:check",
             "@types:check",
-            "@php artisan test"
+            "@php artisan test --parallel"
         ],
         "test:browser": [
             "Composer\\Config::disableProcessTimeout",

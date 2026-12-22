@@ -15,7 +15,8 @@ class ReviewContract
     public const array SEVERITIES = ['fix-first', 'fix-next', 'note'];
 
     /**
-     * Where the material for one review is written, inside the project's gitignored cache.
+     * Holds one folder of material per running review, inside the project's gitignored cache, so
+     * reviews that run at the same time never share files.
      */
     public const string MATERIAL_DIRECTORY = 'framework/cache/shipkit-review';
 

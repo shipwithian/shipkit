@@ -13,7 +13,9 @@ use App\Support\Review\ReviewRunners;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Symfony\Component\Process\ExecutableFinder;
 
@@ -83,7 +85,7 @@ class ReviewCommand extends Command
             try {
                 [$review, $usedRunner] = $this->runWithFallback($available, $base, $end, $issue, $material->paths, (int) config('shipkit.review.timeout', 1800));
             } finally {
-                $this->clearMaterial();
+                File::deleteDirectory($material->directory);
             }
         } catch (RuntimeException $exception) {
             $this->components->error($exception->getMessage());
@@ -297,9 +299,9 @@ class ReviewCommand extends Command
             }
         }
 
-        $directory = storage_path(ReviewContract::MATERIAL_DIRECTORY);
-        $this->clearMaterial();
-        mkdir($directory, 0755, true);
+        $this->clearAbandonedMaterial();
+        $directory = storage_path(ReviewContract::MATERIAL_DIRECTORY.'/'.Str::uuid());
+        File::makeDirectory($directory, 0755, true);
 
         $paths = [];
 
@@ -308,18 +310,20 @@ class ReviewCommand extends Command
             $paths[$name] = substr("{$directory}/{$name}", strlen(base_path()) + 1);
         }
 
-        return new ReviewMaterial($paths, $unreadableIssue, $unreadableReason);
+        return new ReviewMaterial($directory, $paths, $unreadableIssue, $unreadableReason);
     }
 
-    private function clearMaterial(): void
+    /**
+     * Delete the folders of reviews that were killed before they could clean up: any older than a
+     * day, so a review running now keeps its own.
+     */
+    private function clearAbandonedMaterial(): void
     {
-        $directory = storage_path(ReviewContract::MATERIAL_DIRECTORY);
-
-        foreach (glob("{$directory}/*") ?: [] as $file) {
-            @unlink($file);
+        foreach (glob(storage_path(ReviewContract::MATERIAL_DIRECTORY.'/*'), GLOB_ONLYDIR) ?: [] as $directory) {
+            if ((int) @filemtime($directory) < now()->subDay()->getTimestamp()) {
+                File::deleteDirectory($directory);
+            }
         }
-
-        @rmdir($directory);
     }
 
     /**

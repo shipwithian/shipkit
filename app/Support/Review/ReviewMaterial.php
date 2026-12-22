@@ -9,9 +9,11 @@ namespace App\Support\Review;
 final readonly class ReviewMaterial
 {
     /**
+     * @param  string  $directory  the absolute path of this review's own folder
      * @param  array<string, string>  $paths
      */
     public function __construct(
+        public string $directory,
         public array $paths,
         public ?string $unreadableIssue = null,
         public ?string $unreadableReason = null,
