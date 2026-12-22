@@ -25,7 +25,7 @@ paths:
 - **Super admin**: a user holding the `super-admin` role (`App\Enums\SystemRole::SuperAdmin`).
 - **Assign roles**: give a user exactly a set of roles (`SyncUserRolesAction`), gated by the `assign roles` system permission.
 - **Add a member**: create someone's account with one role and email them a link to set their own password (`AddMemberAction`), gated by `App\Enums\UserPermission::ManageUsersResource`, an ordinary permission seeded by `UserPermissionSeeder`.
-- **Invite link**: a link that lets new people create their own account with a role chosen in advance (`Models\InviteLink`). It is **active** until it is revoked, expires, reaches its sign-up limit, or loses its role (`App\Enums\InviteLinkStatus`). It works whether or not public registration is on. `InviteLink::prunable()` deletes it 90 days after it stops working.
+- **Invite link**: a link that lets new people create their own account with a role chosen in advance (`Models\InviteLink`). It is **active** until it is revoked, expires, reaches its sign-up limit, or loses its role (`App\Enums\InviteLinkStatus`). It works whether or not public registration is on. `InviteLink::prunable()` deletes it 90 days after it expires, is revoked, or reaches its limit.
 - **Role permission** and **role assignment**: the pivot rows that give a role a permission (`Models\RolePermission`) and a user a role (`Models\RoleAssignment`). They carry the relationship guards.
 
 ## Invariants

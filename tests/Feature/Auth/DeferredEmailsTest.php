@@ -5,6 +5,7 @@ use App\Models\User;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 
 it('sends account emails after the response, so no page waits for the mail server', function (Closure $request) {
     $responded = false;
@@ -39,3 +40,15 @@ it('sends account emails after the response, so no page waits for the mail serve
         ])->assertSessionHasNoErrors();
     }],
 ]);
+
+it('reports an email that cannot be sent, and the page still works', function () {
+    Exceptions::fake();
+    Event::listen(MessageSending::class, fn () => throw new RuntimeException('The mail server is down.'));
+
+    $this->post(route('password.email'), ['email' => User::factory()->create()->email])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect();
+
+    Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'The mail server is down.');
+    Exceptions::assertReportedCount(1);
+});

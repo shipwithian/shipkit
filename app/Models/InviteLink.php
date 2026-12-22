@@ -132,8 +132,8 @@ class InviteLink extends Model
 
     /**
      * The links that stopped working long enough ago to delete, once a day (`routes/console.php`).
-     * A link that ran out of sign-ups or lost its role has no date of its own, so its last change
-     * counts.
+     * One that ran out of sign-ups last changed with its last sign-up. One that lost its role has no
+     * date for that, because the database clears the role, so it stays until it expires or is revoked.
      *
      * @return Builder<self>
      */
@@ -146,9 +146,7 @@ class InviteLink extends Model
             ->orWhere('expires_at', '<=', $cutoff)
             ->orWhere(fn (Builder $query) => $query
                 ->where('updated_at', '<=', $cutoff)
-                ->where(fn (Builder $query) => $query
-                    ->whereNull('role_id')
-                    ->orWhereColumn('uses_count', '>=', 'max_uses'))));
+                ->whereColumn('uses_count', '>=', 'max_uses')));
     }
 
     public function status(): InviteLinkStatus
