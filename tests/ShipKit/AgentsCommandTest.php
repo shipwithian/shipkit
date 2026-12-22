@@ -42,8 +42,10 @@ it('installs ShipKit\'s agent definitions for Claude Code', function () {
         ->and(File::get("{$basePath}/.claude/agents/shipkit-explorer.md"))->toContain("model: haiku\neffort: medium\n");
 });
 
-it('installs the default sonnet reviewer overrides from config/shipkit.php', function () {
+it('installs the reviewers as their definitions pin them, with no override shipped', function () {
     $basePath = agentsInScratchProject(['claude_code']);
+
+    expect(config('shipkit.agents'))->toBe([]);
 
     $this->artisan('shipkit:agents')->assertSuccessful();
 
@@ -53,12 +55,12 @@ it('installs the default sonnet reviewer overrides from config/shipkit.php', fun
 
 it('applies a project\'s override of an agent\'s model and effort', function () {
     $basePath = agentsInScratchProject(['claude_code']);
-    config(['shipkit.agents' => ['shipkit-standards-reviewer' => ['model' => 'sonnet', 'effort' => 'high']]]);
+    config(['shipkit.agents' => ['shipkit-standards-reviewer' => ['model' => 'opus', 'effort' => 'low']]]);
 
     $this->artisan('shipkit:agents')->assertSuccessful();
 
-    expect(File::get("{$basePath}/.claude/agents/shipkit-standards-reviewer.md"))->toContain("model: sonnet\neffort: high\n")
-        ->and(File::get("{$basePath}/.claude/agents/shipkit-spec-reviewer.md"))->toContain("model: opus\neffort: low\n");
+    expect(File::get("{$basePath}/.claude/agents/shipkit-standards-reviewer.md"))->toContain("model: opus\neffort: low\n")
+        ->and(File::get("{$basePath}/.claude/agents/shipkit-spec-reviewer.md"))->toContain("model: sonnet\neffort: medium\n");
 });
 
 it('overrides only the field a project sets', function () {

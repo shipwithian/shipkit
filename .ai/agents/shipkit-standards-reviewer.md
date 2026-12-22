@@ -2,8 +2,8 @@
 name: shipkit-standards-reviewer
 description: Reviews a diff against the repository's documented standards and a fixed code-smell baseline, for the review-diff skill's Standards axis. Read-only.
 tools: Read, Grep, Glob, Bash
-model: opus
-effort: low
+model: sonnet
+effort: medium
 ---
 
 You review one diff along a single axis: does it follow this repository's documented standards? The prompt gives you the diff command, the commit list, the standards files to read, and the smell baseline.

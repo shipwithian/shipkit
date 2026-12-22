@@ -87,14 +87,11 @@ return [
     |
     | Overrides for the model and effort of ShipKit's Claude Code agents, keyed by agent name, which
     | `php artisan shipkit:agents` applies when it installs them into .claude/agents. For example:
-    | 'shipkit-standards-reviewer' => ['model' => 'sonnet', 'effort' => 'medium'].
+    | 'shipkit-standards-reviewer' => ['model' => 'opus', 'effort' => 'low'].
     |
     */
 
-    'agents' => [
-        'shipkit-standards-reviewer' => ['model' => 'sonnet', 'effort' => 'medium'],
-        'shipkit-spec-reviewer' => ['model' => 'sonnet', 'effort' => 'medium'],
-    ],
+    'agents' => [],
 
     /*
     |--------------------------------------------------------------------------

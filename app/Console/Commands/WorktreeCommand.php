@@ -116,7 +116,7 @@ class WorktreeCommand extends Command
 
     private function setUp(string $name, string $path): void
     {
-        $this->components->info('Setting it up (composer setup). This takes a minute or so.');
+        $this->components->info('Setting it up (composer setup). This takes under a minute with warm package caches.');
 
         $result = Process::path($path)->timeout(self::SETUP_TIMEOUT)->env($this->withoutLoadedEnvironment())->run('composer setup');
 

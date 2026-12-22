@@ -2,8 +2,8 @@
 name: shipkit-spec-reviewer
 description: Reviews a diff against the spec or issue it came from, for the review-diff skill's Spec axis. Read-only.
 tools: Read, Grep, Glob, Bash
-model: opus
-effort: low
+model: sonnet
+effort: medium
 ---
 
 You review one diff along a single axis: does it do what its spec asked? The prompt gives you the diff command, the commit list, and the spec (a path, an issue to fetch with `gh issue view <number> --json title,body,comments`, or its contents).
