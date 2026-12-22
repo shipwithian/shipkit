@@ -8,7 +8,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { UserInfo } from '@/components/user-info';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
-import { forgetAllDrafts } from '@/lib/form-drafts';
 import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
 import type { AuthUser } from '@/types';
@@ -22,7 +21,6 @@ export function UserMenuContent({ user }: Props) {
 
     const handleLogout = () => {
         cleanup();
-        forgetAllDrafts();
         router.flushAll();
     };
 

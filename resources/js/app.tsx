@@ -4,6 +4,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import { focusFirstErrorAfterSubmit } from '@/lib/focus-first-error';
+import { forgetDraftsOnSignOut } from '@/lib/form-drafts';
 import {
     keepLocalDevPort,
     resolveInertiaBeforeVisit,
@@ -61,6 +62,7 @@ void createInertiaApp({
 initializeTheme();
 
 focusFirstErrorAfterSubmit();
+forgetDraftsOnSignOut();
 
 // When PUBLIC_DOMAIN and APP_DOMAIN split the site, a link can cross hosts. Inertia cannot visit
 // another origin, so a cross-origin GET becomes a full-page navigation and its prefetch is

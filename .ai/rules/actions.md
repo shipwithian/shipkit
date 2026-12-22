@@ -5,6 +5,10 @@ paths:
 
 # Actions
 
+## Choose an Action for a workflow
+
+Use an Action when the operation creates a record, changes state, coordinates several models or systems, needs a transaction, or deserves its own test. Keep a small change to one model's own values as a method on that model.
+
 ## Represent one named use case
 
 Each Action is one workflow named `{Verb}{Model}Action` in `app/Actions/{Feature}/`, with a single public `handle()` method. Do not create catch-all classes with unrelated methods. A helper two Actions or Queries share goes on the model (a scope, or a small static such as `OAuthClient::personalAccessIds()`) or in a service in `app/Services`, never as a second public method another class calls. When `handle()` takes a user, the first one is the acting user and is named `$actor`. `ArchitectureTest` checks both. `app/Actions/Fortify` holds Fortify's own actions, which keep Fortify's names and methods.

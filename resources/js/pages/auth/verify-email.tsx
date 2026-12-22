@@ -3,7 +3,6 @@ import { Form, Head } from '@inertiajs/react';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { forgetAllDrafts } from '@/lib/form-drafts';
 import { logout } from '@/routes';
 import { send } from '@/routes/verification';
 import type { VerifyEmailProps } from '@/types';
@@ -35,7 +34,6 @@ export default function VerifyEmail({ status }: VerifyEmailProps) {
 
                         <TextLink
                             href={logout()}
-                            onClick={forgetAllDrafts}
                             className="mx-auto block text-sm"
                         >
                             Log out

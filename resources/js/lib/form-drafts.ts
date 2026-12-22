@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/react';
+import { logout } from '@/routes';
 
 const PREFIX = 'draft:';
 const LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
@@ -64,7 +65,7 @@ export function forgetDraft(key: string): void {
 }
 
 /** Forget every draft on this device, at sign-out. */
-export function forgetAllDrafts(): void {
+function forgetAllDrafts(): void {
     try {
         Object.keys(localStorage)
             .filter((key) => key.startsWith(PREFIX))
@@ -80,6 +81,7 @@ export function forgetAllDrafts(): void {
  */
 export function forgetDraftOnceSaved(key: string, onSaved: () => void): void {
     let visitId: string | undefined;
+    const stop = () => stops.forEach((stopListening) => stopListening());
     const stops = [
         router.on('start', ({ detail: { visit } }) => {
             if (visit.method !== 'get') {
@@ -94,10 +96,18 @@ export function forgetDraftOnceSaved(key: string, onSaved: () => void): void {
         }),
         router.on('finish', ({ detail: { visit } }) => {
             if (visitId === undefined || visit.id === visitId) {
-                stops.forEach((stop) => stop());
+                stop();
             }
         }),
     ];
+
+    // Inertia starts the visit while it handles the submit event. When something cancelled it, stop
+    // listening, so a later save from another form does not clear this draft.
+    window.setTimeout(() => {
+        if (visitId === undefined) {
+            stop();
+        }
+    });
 }
 
 /** Secrets and files never go in a draft, nor does a field marked `data-no-draft`. */
@@ -196,4 +206,15 @@ function setValue(field: Field, value: string): void {
             bubbles: true,
         }),
     );
+}
+
+/** Called once by `app.tsx`, so every way to sign out clears what was typed on this device. */
+export function forgetDraftsOnSignOut(): void {
+    const { pathname } = new URL(logout().url, window.location.origin);
+
+    router.on('start', ({ detail: { visit } }) => {
+        if (visit.method === 'post' && visit.url.pathname === pathname) {
+            forgetAllDrafts();
+        }
+    });
 }
