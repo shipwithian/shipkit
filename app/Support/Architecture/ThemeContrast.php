@@ -23,7 +23,7 @@ final readonly class ThemeContrast
         ['token' => 'accent-foreground', 'surfaces' => ['accent'], 'minimum' => 4.5],
         ['token' => 'muted-foreground', 'surfaces' => ['background', 'card', 'popover', 'muted'], 'minimum' => 4.5],
         ['token' => 'destructive', 'surfaces' => ['background', 'card', 'popover'], 'minimum' => 4.5],
-        ['token' => 'destructive-foreground', 'surfaces' => ['background', 'card', 'popover'], 'minimum' => 4.5],
+        ['token' => 'destructive-foreground', 'surfaces' => ['destructive'], 'minimum' => 4.5],
         ['token' => 'success', 'surfaces' => ['background', 'card', 'popover'], 'minimum' => 4.5],
         ['token' => 'sidebar-foreground', 'surfaces' => ['sidebar'], 'minimum' => 4.5],
         ['token' => 'sidebar-primary-foreground', 'surfaces' => ['sidebar-primary'], 'minimum' => 4.5],
@@ -39,10 +39,12 @@ final readonly class ThemeContrast
      */
     public function violations(): array
     {
-        $light = $this->tokens(':root');
+        $light = [...$this->tokens('@theme'), ...$this->tokens(':root')];
         $violations = [];
 
         foreach (['light' => $light, 'dark' => [...$light, ...$this->tokens('.dark')]] as $theme => $tokens) {
+            $tokens = array_map(fn (string $colour): string => $this->resolve($colour, $tokens), $tokens);
+
             foreach (self::PAIRS as ['token' => $token, 'surfaces' => $surfaces, 'minimum' => $minimum]) {
                 foreach ($surfaces as $surface) {
                     $colour = $this->luminance($tokens[$token] ?? '');
@@ -81,6 +83,20 @@ final readonly class ThemeContrast
         preg_match_all('/--([\w-]+):\s*([^;]+);/', $rule[1], $matches);
 
         return array_combine($matches[1], $matches[2]);
+    }
+
+    /**
+     * Follow a token that names another one, such as `var(--color-brand)`, to its colour.
+     *
+     * @param  array<string, string>  $tokens
+     */
+    private function resolve(string $colour, array $tokens): string
+    {
+        for ($depth = 0; $depth < 5 && preg_match('/^var\(--([\w-]+)\)$/', trim($colour), $reference); $depth++) {
+            $colour = $tokens[$reference[1]] ?? '';
+        }
+
+        return $colour;
     }
 
     /**

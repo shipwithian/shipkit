@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Illuminate\Testing\TestResponse;
@@ -57,6 +58,10 @@ pest()->extend(TestCase::class)
 pest()
     ->beforeEach(function () {
         $this->withVite();
+
+        // The built assets, even while a dev server runs or left `public/hot` behind: a page whose
+        // scripts come from a server that is gone stays blank, and a blank page has no errors.
+        Vite::useHotFile(storage_path('framework/testing/vite.hot'));
     })
     ->in('Browser');
 

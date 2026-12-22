@@ -51,6 +51,39 @@ describe('theme contrast', function () {
         expect((new ThemeContrast(":root {\n    --ring: tomato;\n}\n"))->violations())
             ->toContain('light theme: --ring is missing or not a solid oklch() or #rrggbb colour, so its contrast cannot be checked');
     });
+
+    it('follows a token that names a brand colour', function (string $brand, int $violations) {
+        $css = (string) file_get_contents(ProjectLayout::current()->path('resources/css/app.css'));
+        $css = str_replace('@theme {', "@theme {\n    --color-brand: {$brand};", $css);
+        $css = (string) preg_replace('/--primary: [^;]+;/', '--primary: var(--color-brand);', $css, 1);
+
+        expect((new ThemeContrast($css))->violations())->toHaveCount($violations);
+    })->with([
+        'a readable brand' => ['#0b7a41', 0],
+        'a brand too light for its text' => ['#2bd97c', 1],
+    ]);
+});
+
+describe('destructive colours', function () {
+    it('puts readable text on and off a destructive surface', function () {
+        $violations = ProjectLayout::current()->misplacedDestructiveColours();
+
+        expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+    });
+
+    it('fails on a destructive colour with the wrong partner', function (string $classes) {
+        $layout = designLayout('resources/js/components/ui/alert.tsx', "const x = '{$classes}';\n");
+
+        expect($layout->misplacedDestructiveColours())->toHaveCount(1);
+    })->with([
+        'the on-colour with nothing behind it' => 'border text-destructive-foreground',
+        'the on-colour on a tint' => 'text-destructive-foreground focus:bg-destructive/10',
+        'white on the filled colour' => 'bg-destructive text-white',
+    ]);
+
+    it('passes errors on the page and text on a filled surface', function (string $classes) {
+        expect(designLayout('resources/js/components/ui/alert.tsx', "const x = '{$classes}';\n")->misplacedDestructiveColours())->toBe([]);
+    })->with(['text-destructive bg-destructive/5', 'bg-destructive text-destructive-foreground hover:bg-destructive/90']);
 });
 
 describe('design system classes', function () {

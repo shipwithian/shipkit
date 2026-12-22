@@ -53,7 +53,7 @@ A test that reuses a bearer token after revoking it calls `Auth::forgetGuards()`
 
 `tests/Browser` drives Chromium through Pest's Playwright plugin. Run it with `composer test:browser` after changing anything under `resources/js` or `resources/css`; it is not part of `composer ci:check` or a plain `php artisan test`, because loading a browser test file already starts Playwright, and CI's `browser` job runs it before a deploy. Install the browser once with `npx playwright install --only-shell chromium`.
 
-- **Add every new page** to `browserPages()` in `tests/Browser/PagesTest.php`. The suite then opens it on a phone-sized screen in both themes and fails on script errors, serious accessibility problems, and sideways scrolling; it also fails while a page is missing from the list.
+- **Add every new page** to `browserPages()` in `tests/Browser/PagesTest.php`. The suite then opens it on a phone-sized screen in both themes and fails on script errors, serious accessibility problems, and sideways scrolling, or when nothing rendered; it also fails while a page is missing from the list.
 - **Write a journey** only for a critical flow, or for behaviour that lives in the browser: focus, keyboard use, a dialog opening and closing. Validation, authorization, and database rules stay in feature tests, which are faster and point closer to the cause.
 - **Test a shared component no page uses yet** on a page of its own in `tests/Browser/fixtures`, as `FileDropzoneTest` does. Only `composer test:browser` and CI's `browser` job build it, through `BROWSER_FIXTURES` in `vite.config.ts`.
 - **Find elements as a user does**, by visible text, or by role when the text appears twice: `->click('role=button[name="Create role"]')`. Never select by CSS class.

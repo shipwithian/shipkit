@@ -30,6 +30,31 @@ it('asks before Escape discards what was typed in a dialog', function () {
         ->assertScript('window.asked', 1);
 });
 
+it('asks when Escape comes right after the first change', function () {
+    $this->actingAs(protectedUser());
+
+    $page = visit(route('roles.index'))->press('New role');
+    $page->script(answerConfirm(false));
+
+    // Escape is pressed in the first task after React shows the change.
+    $page->script(<<<'JS'
+        new Promise((resolve) => {
+            const field = document.querySelector('#new-role-name');
+            const submit = field.form.querySelector('button:not([type="button"])');
+            new MutationObserver((_, observer) => {
+                observer.disconnect();
+                field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+                resolve(true);
+            }).observe(submit, { attributeFilter: ['disabled'] });
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, 'e');
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        })
+        JS);
+
+    $page->assertScript('window.asked', 1)
+        ->assertValue('#new-role-name', 'e');
+});
+
 it('closes an unchanged dialog, and a saved one, without asking', function () {
     $this->actingAs(protectedUser());
 

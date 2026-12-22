@@ -859,6 +859,36 @@ class ProjectLayout
     }
 
     /**
+     * Class lists, the primitives included, that mix up `--destructive` and the colour of what sits
+     * on it. `text-destructive-foreground` is only readable on `bg-destructive`; an error on the
+     * page itself is `text-destructive`.
+     *
+     * @return list<string>
+     */
+    public function misplacedDestructiveColours(): array
+    {
+        $violations = [];
+
+        foreach ($this->frontendFiles() as $relative) {
+            $source = $this->withoutScriptComments((string) file_get_contents($this->path($relative)));
+
+            foreach (explode("\n", $source) as $index => $line) {
+                $isFilled = preg_match('/(?<![\w:\]-])bg-destructive(?![\w\/-])/', $line) === 1;
+
+                if (! $isFilled && str_contains($line, 'text-destructive-foreground')) {
+                    $violations[] = "{$relative}:".($index + 1).': text-destructive-foreground without bg-destructive behind it cannot be read; use text-destructive';
+                }
+
+                if ($isFilled && ! str_contains($line, 'text-destructive-foreground')) {
+                    $violations[] = "{$relative}:".($index + 1).': bg-destructive needs text-destructive-foreground, which is readable on it in both themes';
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
      * Named text controls in the project's screens that no error message is tied to, so a screen
      * reader does not read the error with the field. `FormField` hands the control its `name` with
      * the rest, so a control inside one never writes its own.

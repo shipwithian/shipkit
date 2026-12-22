@@ -78,6 +78,7 @@ it('opens without script errors, accessibility problems, or sideways scrolling',
     $page = $theme === 'dark' ? $page->inDarkMode() : $page->inLightMode();
 
     $page->assertScript('JSON.parse(document.querySelector("script[data-page]").textContent).component', $component)
+        ->assertPresent('#app > *')
         ->assertNoSmoke()
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth', true)
         ->assertNoAccessibilityIssues();

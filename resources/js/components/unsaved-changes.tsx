@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useEffectEvent, useLayoutEffect } from 'react';
 import { holdUnsavedChanges } from '@/lib/unsaved-changes';
 
 type Props = {
@@ -17,7 +17,8 @@ export function UnsavedChanges({ when, onChange }: Props) {
         onChange?.(hasChanges),
     );
 
-    useEffect(() => {
+    // Before the change is painted, so an Escape right after the first keystroke asks too.
+    useLayoutEffect(() => {
         if (!when) {
             return;
         }
