@@ -432,15 +432,19 @@ A ShipKit project has one branch, `main`, and no pull requests. Every change rea
 
 ```mermaid
 flowchart LR
-    A["1. Open agent session"] --> B["2. Plan feature (/plan)"]
+    A["1. Ask for a change"] --> B["2. Plan it, if it is a feature"]
     B --> C{"3. Accept plan?"}
     C -- Revise --> B
-    C -- Accept --> D["4. Build & test"]
-    D --> E["5. Ship (shipkit:ship)"]
+    C -- Accept --> D["4. Own worktree: build & test"]
+    D --> E["5. Ship when green"]
     E --> F["6. Auto-review & deploy"]
+    F --> G["7. You review in production"]
+    G -- "Something to fix" --> A
 ```
 
 - **Small work** (bug fixes, refactors, copy, styling, and minor tweaks) skips planning and goes straight to build → `shipkit:ship`.
+- **One session, one change, one worktree.** The agent runs `php artisan shipkit:worktree {name}`, which cuts a branch from the latest `main` with its own dependencies and database, so several sessions build at once. Each ships as soon as its checks pass; when `main` moved, it rebases and checks again, and it asks you only when two changes disagree about behaviour or a revert could not undo the change.
+- **You review in production.** After the deploy, the agent shows a table of what changed and where to see it. Set `SHIPKIT_PRODUCTION_URL` so it can link there, and open a new session for anything you want fixed.
 - **Large, multi-session, or unattended features (optional):** use `to-spec` → `to-tickets` → `implement`, tracked in GitHub Issues.
 
 The idea is trunk-based development:
@@ -506,7 +510,7 @@ flowchart TD
     end
 ```
 
-Commit one working step at a time on `main`, or on a local branch or worktree that lives a few hours, each with its test, and reference the ticket in the message ("Refs #41"). Then ship it:
+Agents do this themselves. By hand, commit one working step at a time on `main`, or in a worktree, each with its test, and reference the ticket in the message ("Refs #41"). Then ship it:
 
 ```bash
 php artisan shipkit:ship

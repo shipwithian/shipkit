@@ -60,6 +60,9 @@ return [
     | it, and deployed once CI passes on the trunk. `php artisan shipkit:doctor --fix` makes it
     | GitHub's default branch.
     |
+    | production_url: where the deployed app runs, such as https://example.com. The user reviews each
+    | change there after it ships, so agents link to it in their output table.
+    |
     | require_approval: opt into pre-merge human approval (for compliance or onboarding juniors).
     | When true, `shipkit:doctor --fix` requires pull request approvals and passing CI checks on the
     | trunk, and `shipkit:ship` pushes a topic branch and opens or updates a pull request.
@@ -71,6 +74,7 @@ return [
 
     'workflow' => [
         'trunk' => env('SHIPKIT_TRUNK', 'main'),
+        'production_url' => env('SHIPKIT_PRODUCTION_URL'),
         'require_approval' => (bool) env('SHIPKIT_REQUIRE_APPROVAL', false),
         'approvals' => (int) env('SHIPKIT_APPROVALS', 1),
         'approval_bypass_actors' => [],

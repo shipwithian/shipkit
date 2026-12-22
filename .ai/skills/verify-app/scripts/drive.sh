@@ -16,13 +16,24 @@
 
 set -euo pipefail
 
-VERIFY_PORT="${VERIFY_PORT:-8137}"
-VERIFY_DIR="${VERIFY_DIR:-${TMPDIR:-/tmp}/shipkit-verify}"
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+
+# In a linked worktree .git is a file. Each worktree gets its own port and folder, derived from its
+# path, so sessions verify at the same time.
+DEFAULT_PORT=8137
+DEFAULT_DIR="${TMPDIR:-/tmp}/shipkit-verify"
+if [[ -f "$PROJECT_ROOT/.git" ]]; then
+  WORKTREE_ID="$(printf '%s' "$PROJECT_ROOT" | cksum | cut -d' ' -f1)"
+  DEFAULT_PORT=$((8200 + WORKTREE_ID % 1000))
+  DEFAULT_DIR="$DEFAULT_DIR-$WORKTREE_ID"
+fi
+
+VERIFY_PORT="${VERIFY_PORT:-$DEFAULT_PORT}"
+VERIFY_DIR="${VERIFY_DIR:-$DEFAULT_DIR}"
 VERIFY_DIR="${VERIFY_DIR%/}"
 BASE_URL="http://127.0.0.1:${VERIFY_PORT}"
 JAR="$VERIFY_DIR/cookies.txt"
 EVIDENCE="$VERIFY_DIR/evidence"
-PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 
 export APP_URL="$BASE_URL"
 export DB_CONNECTION=sqlite

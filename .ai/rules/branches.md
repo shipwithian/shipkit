@@ -7,11 +7,36 @@ paths:
 
 Every change goes to one branch, the trunk: `php artisan config:show shipkit.workflow.trunk`, `main` unless the project set `SHIPKIT_TRUNK`. By default there are no pull requests. Small increments reach the trunk often, each one checked before the push, reviewed after it, and deployed once CI is green on the trunk. Big batches are where integration goes wrong; small increments, validated often, are what keep the trunk deployable. `php artisan shipkit:doctor` checks everything the flow relies on: `gh` signed in to a GitHub origin, the configured review runner (`shipkit.review.runner`, `claude` or `codex`), the trunk as GitHub's default branch, a ruleset that blocks deleting and force-pushing it, and the `review` label; `--fix` sets up what it can. Where a private repository's plan offers no rulesets, it only warns that the trunk is unprotected, unless `shipkit.workflow.require_approval` is on. `shipkit:ship` refuses to start when the review could not run; if it does, run `shipkit:doctor` and tell the user what it reports, rather than shipping with `--review=later`.
 
+## One session, one change, one worktree
+
+Before its first edit, a session that will change the project moves into a worktree of its own, so sessions never touch each other's files. Reading, planning, and answering questions need none, and neither does a session that already runs in one.
+
+1. From the main checkout, run `php artisan shipkit:worktree {name}`, named after the change (`orders-export`). It cuts a branch from the latest trunk and gives it its own dependencies, `.env`, and database. In a worktree a client made without dependencies, run the main checkout's copy to finish it: `php "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/artisan" shipkit:worktree "$(basename "$PWD")"`.
+2. Move the session into it: in Claude Code, call `EnterWorktree` with its `path`; elsewhere, change directory and use only paths inside it.
+3. Build, commit, and ship there. Later increments of the same change stay in the same worktree; an unrelated change gets a new session.
+
+Finished worktrees are cleared when a later one is created: those the command made, a day after they last moved, with nothing uncommitted or unshipped. `php artisan shipkit:worktree {name} --remove` does it at once, and refuses while work would be lost.
+
 ## Ship each increment
 
-Work on the trunk, or on a short-lived local branch: a worktree, or a branch you cut for a few hours. Commit one working step at a time, each with its test, and ship it with `php artisan shipkit:ship`, which rebases onto the trunk, runs `composer ci:check`, pushes, and then reviews what it pushed. A red check pushes nothing: fix it and ship again. Sessions in worktrees of the same clone take turns: `shipkit:ship` waits while another one is between its rebase and its push, so let it wait rather than stopping it. A clone on another machine is not covered, and there `shipkit:ship` rebases and checks once more when someone pushed first. From a branch, `shipkit:ship` pushes to the trunk, never to the branch: a branch stays local, lives a few hours, and is shipped at least daily, and `shipkit:ship` warns when the oldest commit it ships, from a branch or the trunk, is older than `shipkit.ship.max_age_hours`. When `shipkit:ship` warns that the batch is big, ship the next change in smaller steps.
+Work in the session's worktree. Commit one working step at a time, each with its test, and ship it with `php artisan shipkit:ship`, which rebases onto the trunk, runs `composer ci:check`, pushes, and then reviews what it pushed. A red check pushes nothing: fix it and ship again. Sessions in worktrees of the same clone take turns: `shipkit:ship` waits while another one is between its rebase and its push, so let it wait rather than stopping it. A clone on another machine is not covered, and there `shipkit:ship` rebases and checks once more when someone pushed first. From a branch, `shipkit:ship` pushes to the trunk, never to the branch: a branch stays local, lives a few hours, and is shipped at least daily, and `shipkit:ship` warns when the oldest commit it ships, from a branch or the trunk, is older than `shipkit.ship.max_age_hours`. When `shipkit:ship` warns that the batch is big, ship the next change in smaller steps.
 
 Reference the ticket in the commit message ("Refs #41", or "Closes #41" on its last increment), so the review reads the spec and the issue closes itself.
+
+## When the trunk moved
+
+Other sessions ship while this one builds, so a moved trunk is normal and no reason to stop: `shipkit:ship` rebases onto it and runs every check again. When the rebase conflicts, run `git pull --rebase origin main` (the trunk's name), and:
+
+- **Both changes can stand** (imports, neighbouring lines, a list both added to): keep both, run the affected tests, and ship.
+- **They disagree about behaviour** (a rule, a name, or what a screen does): read the other commit's message, and ask the user which one wins. Never drop another session's work to make a conflict go away.
+
+Regenerate a conflicted lock file or generated file instead of merging it by hand.
+
+## After the push
+
+A push is finished when CI is, not when it lands. Follow the `tests` run of the pushed commit in the background (`gh run watch <id> --exit-status`), then show the output table (the `general` rule). A run cancelled by a newer push is replaced by that push's run. When it fails, "When the trunk breaks" below applies to the session that pushed.
+
+The user reviews in production and opens a new session for what they want changed, so treat a report about production as the most urgent work there is: reproduce it, fix it with a test, and ship.
 
 ## Keep the trunk deployable
 

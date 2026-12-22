@@ -15,7 +15,7 @@ If the user passes a ticket reference, fetch it with `gh issue view <number> --j
 
 Before writing code, open `.ai/rules/index.md` and read every rule file whose globs match the files you will touch, including the feature rule file in `.ai/rules/features/`. If the work needs a new feature, run `php artisan make:feature {Name}` first.
 
-Work on the trunk, in increments: the smallest working step, with its test, that can reach users or ship switched off (`.ai/rules/branches.md`). When the ticket names a flag, its first increment adds the flag class in `app/Flags`, off, and every later increment builds behind it and tests it on and off (`.ai/rules/flags.md`). For each increment, work test-first at the seams agreed in the spec: call the Skill tool with "testing-best-practices", write a failing Pest test, then make it pass. New business rules become `ensure...()` methods called from the model's `guardCreate()`/`guardUpdate()`/`guardDelete()` (with `GuardsInvariants`), each throwing a named exception from `app/Exceptions`, and get a row in the feature rule file.
+Work in the session's own worktree (`.ai/rules/branches.md`), in increments: the smallest working step, with its test, that can reach users or ship switched off (`.ai/rules/branches.md`). When the ticket names a flag, its first increment adds the flag class in `app/Flags`, off, and every later increment builds behind it and tests it on and off (`.ai/rules/flags.md`). For each increment, work test-first at the seams agreed in the spec: call the Skill tool with "testing-best-practices", write a failing Pest test, then make it pass. New business rules become `ensure...()` methods called from the model's `guardCreate()`/`guardUpdate()`/`guardDelete()` (with `GuardsInvariants`), each throwing a named exception from `app/Exceptions`, and get a row in the feature rule file.
 
 Run `composer types:check` and the single test files you touch regularly (`php artisan test --compact <path>`). Before committing, run `composer fix`. Fix every failure; never weaken an architecture check to get green.
 
@@ -32,6 +32,6 @@ Work ships on evidence, not on your summary. Collect both items for every increm
 
 Commit each increment with a message that says what changed and why, references the ticket ("Refs #41", or "Closes #41" on the ticket's last increment), and carries the regression evidence. Then run `php artisan shipkit:ship`. It rebases onto the trunk, runs every check, pushes, and reviews what it pushed in a fresh session that did not write the code.
 
-After each ship, show the user the output table ("Show the output" in `.ai/rules/general.md`); in an unattended run, post it as a comment on the ticket.
+After each ship, once CI has finished, show the user the output table ("Show the output" in `.ai/rules/general.md`); in an unattended run, post it as a comment on the ticket.
 
 Read the review it prints. When it files a `review` issue, fix it in the next increment, before the next piece of new work. Never weaken, skip, or move a check to get a change pushed; a change to a check, a test listed in `.ai/rules/enforcement.md`, or agent guidance says why in its commit message.

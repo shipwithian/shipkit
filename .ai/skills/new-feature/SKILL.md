@@ -25,4 +25,4 @@ If the work has no agreed plan or ticket yet, follow "Before building a feature"
 
     See `app/Models/Role.php` for the complete pattern.
 
-6. **Verify.** Run `composer ci:check`. Done when it passes with no architecture check weakened.
+6. **Verify.** Run `composer ci:check`. Done when it passes with no architecture check weakened. Then commit and ship, as `.ai/rules/general.md` describes.

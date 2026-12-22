@@ -383,11 +383,12 @@ it('lets the next session ship once it has pushed, or failed', function (Closure
     'after a failed check' => [fn (): array => ['composer ci:check' => Process::result('', 'FAILED', 1)]],
 ]);
 
-it('ends by asking for the output table', function (string $options) {
+it('ends by asking for the output table, with links to production', function (string $options) {
+    config(['shipkit.workflow.production_url' => 'https://cafe.example.com']);
     fakeShip();
 
     expect(Artisan::call("shipkit:ship {$options}"))->toBe(0)
-        ->and(trim(Artisan::output()))->toEndWith('the output table in .ai/rules/general.md.');
+        ->and(trim(Artisan::output()))->toEndWith('with links to https://cafe.example.com: the output table in .ai/rules/general.md.');
 })->with(['after the review' => '', 'when the review is left for later' => '--review=later']);
 
 it('leaves the review for later when asked', function () {

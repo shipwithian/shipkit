@@ -5,7 +5,7 @@ description: Drive the running ShipKit app the way a user does and capture evide
 
 # Verify the app
 
-`scripts/drive.sh` runs an isolated copy of the app: its own SQLite database under `$VERIFY_DIR` (default `$TMPDIR/shipkit-verify`), its own port (`$VERIFY_PORT`, default `8137`), migrated and seeded from scratch. It never touches the developer's `database/database.sqlite` or their running dev server. Every response it prints is also saved as evidence.
+`scripts/drive.sh` runs an isolated copy of the app: its own SQLite database under `$VERIFY_DIR` (default `$TMPDIR/shipkit-verify`), its own port (`$VERIFY_PORT`, default `8137`; each worktree has its own default port and folder), migrated and seeded from scratch. It never touches the developer's `database/database.sqlite` or their running dev server. Every response it prints is also saved as evidence.
 
 Web pages are driven through Inertia's JSON protocol: a request with `X-Inertia: true` returns `{component, props, url}` instead of HTML. That is exactly the data the React page renders, so assert on `component`, `props`, `props.errors`, and `flash`.
 
@@ -15,7 +15,7 @@ Web pages are driven through Inertia's JSON protocol: a request with `X-Inertia:
 .ai/skills/verify-app/scripts/drive.sh launch
 ```
 
-Ready when it prints `ready at http://127.0.0.1:8137`. It refuses to start if its own instance is already running or the port is taken. The seeded super admin is `admin@example.com` / `password`, with every system permission.
+Ready when it prints `ready at` and the address. It refuses to start if its own instance is already running or the port is taken. The seeded super admin is `admin@example.com` / `password`, with every system permission.
 
 ## Doctor
 

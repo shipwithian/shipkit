@@ -30,5 +30,5 @@ Proof of a refusal: the error in `props.errors` **and** `sqlite3 "$VERIFY_DIR/da
 
 ## Gotchas
 
-- `$VERIFY_DIR` defaults to `$TMPDIR/shipkit-verify`; export it before using `sqlite3` paths.
+- `$VERIFY_DIR` defaults to `$TMPDIR/shipkit-verify`, with a suffix in a worktree (`drive.sh doctor` prints it); export it before using `sqlite3` paths.
 - Deleting a role assigned to users needs a second user holding it; create one with tinker against the scratch database first.

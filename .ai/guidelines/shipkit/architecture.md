@@ -83,7 +83,7 @@ The app is an MCP server at `/mcp`: AI clients connect through OAuth and call to
 
 Feature tests are the main confidence layer, organized by feature. Test Actions and Query objects directly for invariants with several branches or non-trivial filtering. Details: `.ai/rules/tests.md`.
 
-Before handing work back, run `composer ci:check`, which runs every check except the browser tests, and `composer test:browser` as well when anything under `resources/js` or `resources/css` changed, and once it is green recommend shipping with `php artisan shipkit:ship`. Lead the hand-back with the output table ("Show the output" in `.ai/rules/general.md`): the user judges what the change delivers, and proving how it was built is your job. `composer fix` repairs formatting and Rector findings. The layout and boundary rules live in `tests/ShipKit` (`tests/ShipKit/ArchitectureTest.php`) and belong to the project: change one deliberately, with the reason in the commit. Add a check for a project-specific rule under `tests/` rather than relying on review, and record a deliberate exception in `config/shipkit.php` with its reason.
+Before shipping, run `composer ci:check`, which runs every check except the browser tests, and `composer test:browser` as well when anything under `resources/js` or `resources/css` changed, and once it is green commit and ship with `php artisan shipkit:ship`, without waiting for the user to look: they review in production. After the deploy, lead with the output table ("Show the output" in `.ai/rules/general.md`): the user judges what the change delivers, and proving how it was built is your job. `composer fix` repairs formatting and Rector findings. The layout and boundary rules live in `tests/ShipKit` (`tests/ShipKit/ArchitectureTest.php`) and belong to the project: change one deliberately, with the reason in the commit. Add a check for a project-specific rule under `tests/` rather than relying on review, and record a deliberate exception in `config/shipkit.php` with its reason.
 
 ## Agent Workflow
 
@@ -96,6 +96,10 @@ The path rules live in `.ai/rules/`, mapped by `.ai/rules/index.md`, and the wor
 - **Shaping a feature's language:** `domain-modeling`, or `grilling`, which records terms and invariants through it as they settle.
 - **After a session, or when the same correction repeats:** `retro` and `correct`. `.ai/rules/enforcement.md` pairs every rule with the check that enforces it; prefer adding a check over adding a rule.
 
+### Every change gets its own worktree
+
+Before the first edit, run `php artisan shipkit:worktree {name}` from the main checkout and move the session into the folder it prints (in Claude Code, `EnterWorktree` with its `path`), unless the session already runs in a worktree. One session builds one change, ships it when every check is green, and shows the user where to see it in production. Details: `.ai/rules/branches.md`.
+
 ### Before building a feature
 
 When the user asks for a new feature without a ticket, plan first — enter plan mode or suggest `/plan` for mid-size and full features when not already in it. Read the code it touches, settle its scope, vocabulary, invariants, and AI-client access with the user (through `grilling` when much is open), and present a clear plan. Wait for the user to accept or revise it; once accepted, build it directly in clean, testable increments. Only use `to-spec`, `to-tickets`, and `implement` when the user asks for GitHub Issues or invokes them for a large, multi-session, or unattended feature.
@@ -104,7 +108,7 @@ A feature here is new user-facing behaviour, or work that adds a business term, 
 
 ### The trunk
 
-Every change is pushed to the trunk, `main` unless `php artisan config:show shipkit.workflow.trunk` says otherwise. There are no pull requests. Commit small working increments on the trunk, or on a local branch that lives a few hours, each with its test, and ship each one with `php artisan shipkit:ship`: it rebases, runs `composer ci:check`, pushes only when every check is green, then reviews what it pushed. CI on the trunk deploys. Unfinished work ships switched off, a broken trunk is reverted before anything else, and open `review` issues are fixed before new work. Details: `.ai/rules/branches.md`.
+Every change is pushed to the trunk, `main` unless `php artisan config:show shipkit.workflow.trunk` says otherwise. There are no pull requests. Commit small working increments in the session's worktree, each with its test, and ship each one with `php artisan shipkit:ship`: it rebases, runs `composer ci:check`, pushes only when every check is green, then reviews what it pushed. CI on the trunk deploys. Unfinished work ships switched off, a broken trunk is reverted before anything else, and open `review` issues are fixed before new work. Details: `.ai/rules/branches.md`.
 
 ### What agents may push
 
