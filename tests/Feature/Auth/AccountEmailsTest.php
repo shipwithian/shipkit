@@ -2,13 +2,14 @@
 
 use App\Models\User;
 use App\Notifications\ApiVerifyEmailNotification;
-use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Auth\Notifications\VerifyEmail;
+use App\Notifications\ResetPasswordNotification;
+use App\Notifications\VerifyEmailNotification;
 use Illuminate\Notifications\Notification;
 
 it('sends each account email in the app\'s own words, with its own link', function (Notification $notification, string $subject, string $linkPath) {
     $user = User::factory()->unverified()->create(['email' => 'ana@example.com']);
 
+    $this->withoutDefer();
     $user->notify($notification);
 
     $email = sentEmail();
@@ -21,7 +22,7 @@ it('sends each account email in the app\'s own words, with its own link', functi
         ->toContain($subject, $linkPath)
         ->not->toContain('Hello!', 'Regards', '<', '# ');
 })->with([
-    'password reset' => [fn () => new ResetPassword('the-token'), 'Reset your password', '/reset-password/the-token?email=ana%40example.com'],
-    'web verification' => [fn () => new VerifyEmail, 'Confirm your email address', '/email/verify/'],
+    'password reset' => [fn () => new ResetPasswordNotification('the-token'), 'Reset your password', '/reset-password/the-token?email=ana%40example.com'],
+    'web verification' => [fn () => new VerifyEmailNotification, 'Confirm your email address', '/email/verify/'],
     'API verification' => [fn () => new ApiVerifyEmailNotification, 'Confirm your email address', '/api/v1/email/verify/'],
 ]);

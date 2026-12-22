@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\ResetPasswordNotification;
 use Illuminate\Support\Facades\Notification;
 
 it('sends a reset link, resets the password, and revokes every token and connected app', function () {
@@ -15,7 +15,7 @@ it('sends a reset link, resets the password, and revokes every token and connect
         ->assertAccepted();
 
     $notification = null;
-    Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $sent) use (&$notification): bool {
+    Notification::assertSentTo($user, ResetPasswordNotification::class, function (ResetPasswordNotification $sent) use (&$notification): bool {
         $notification = $sent;
 
         return true;

@@ -3,13 +3,12 @@
 namespace App\Notifications;
 
 use Closure;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
  * Welcomes a member an admin added, with a password reset link to set their first password.
  */
-class MemberAddedNotification extends ResetPassword
+class MemberAddedNotification extends ResetPasswordNotification
 {
     /**
      * Declared again so this email keeps its own text: the password reset email's text is set on

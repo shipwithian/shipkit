@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
@@ -42,7 +43,12 @@ use Illuminate\Support\Str;
 class InviteLink extends Model
 {
     /** @use HasFactory<InviteLinkFactory> */
-    use GuardsInvariants, HasFactory, HasUuids;
+    use GuardsInvariants, HasFactory, HasUuids, Prunable;
+
+    /**
+     * How long a link stays listed after it stops working.
+     */
+    public const int KEEP_UNUSABLE_DAYS = 90;
 
     /**
      * Get the attributes that should be cast.
@@ -122,6 +128,27 @@ class InviteLink extends Model
             'case when role_id is not null and revoked_at is null and (expires_at is null or expires_at > ?) and (max_uses is null or uses_count < max_uses) then 0 else 1 end',
             [now()],
         );
+    }
+
+    /**
+     * The links that stopped working long enough ago to delete, once a day (`routes/console.php`).
+     * A link that ran out of sign-ups or lost its role has no date of its own, so its last change
+     * counts.
+     *
+     * @return Builder<self>
+     */
+    public function prunable(): Builder
+    {
+        $cutoff = now()->subDays(self::KEEP_UNUSABLE_DAYS);
+
+        return self::query()->where(fn (Builder $query) => $query
+            ->where('revoked_at', '<=', $cutoff)
+            ->orWhere('expires_at', '<=', $cutoff)
+            ->orWhere(fn (Builder $query) => $query
+                ->where('updated_at', '<=', $cutoff)
+                ->where(fn (Builder $query) => $query
+                    ->whereNull('role_id')
+                    ->orWhereColumn('uses_count', '>=', 'max_uses'))));
     }
 
     public function status(): InviteLinkStatus

@@ -5,8 +5,8 @@ use App\Exceptions\InviteLinkCannotBeUsed;
 use App\Models\InviteLink;
 use App\Models\Role;
 use App\Models\User;
+use App\Notifications\VerifyEmailNotification;
 use App\Support\Channel;
-use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -81,7 +81,7 @@ describe('store', function () {
         expect($inviteLink->fresh()->uses_count)->toBe(1);
 
         $this->assertAuthenticatedAs($user);
-        Notification::assertSentTo($user, VerifyEmail::class);
+        Notification::assertSentTo($user, VerifyEmailNotification::class);
     });
 
     it('allows reuse up to max_uses and rejects the next attempt', function () {

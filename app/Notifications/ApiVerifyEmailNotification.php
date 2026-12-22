@@ -2,12 +2,11 @@
 
 namespace App\Notifications;
 
-use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\URL;
 
-class ApiVerifyEmailNotification extends VerifyEmail
+class ApiVerifyEmailNotification extends VerifyEmailNotification
 {
     protected function verificationUrl(mixed $notifiable): string
     {

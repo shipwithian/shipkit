@@ -577,6 +577,7 @@ Before starting business features:
 - [ ] Update the root package name, description, and keywords in `composer.json`.
 - [ ] Replace the placeholder landing page copy in `resources/js/pages/welcome/partials/content.ts`.
 - [ ] Configure the database, mail, cache, session, queue, and filesystem for the project.
+- [ ] Turn on the host's scheduler (`php artisan schedule:run` every minute), which deletes expired tokens, old failed jobs, and unusable invite links each day.
 - [ ] Set unique `SUPER_ADMIN_NAME`, `SUPER_ADMIN_EMAIL`, and `SUPER_ADMIN_PASSWORD` values.
 - [ ] Run migrations and seed the access-control defaults.
 - [ ] Sign in as the Super Admin and verify role and permission management.
