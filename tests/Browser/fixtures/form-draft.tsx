@@ -115,6 +115,9 @@ function FormDraftFixture() {
                     </Form>
                 </FormDialogContent>
             </Dialog>
+            <Form action="/form-draft/other" method="post">
+                <Button>Save another form</Button>
+            </Form>
         </main>
     );
 }

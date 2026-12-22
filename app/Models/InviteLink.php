@@ -10,6 +10,8 @@ use Carbon\CarbonImmutable;
 use Database\Factories\InviteLinkFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -105,6 +107,21 @@ class InviteLink extends Model
             && ! $this->isRevoked()
             && ! $this->isExpired()
             && ! $this->isExhausted();
+    }
+
+    /**
+     * Put the links that still work first. It says in SQL what {@see self::isActive()} says, so
+     * change them together.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function activeFirst(Builder $query): void
+    {
+        $query->orderByRaw(
+            'case when role_id is not null and revoked_at is null and (expires_at is null or expires_at > ?) and (max_uses is null or uses_count < max_uses) then 0 else 1 end',
+            [now()],
+        );
     }
 
     public function status(): InviteLinkStatus

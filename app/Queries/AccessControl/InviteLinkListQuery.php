@@ -17,10 +17,7 @@ class InviteLinkListQuery
     {
         return InviteLink::query()
             ->with(['role:id,name', 'role.permissions:id', 'creator:id,name'])
-            ->orderByRaw(
-                'case when role_id is not null and revoked_at is null and (expires_at is null or expires_at > ?) and (max_uses is null or uses_count < max_uses) then 0 else 1 end',
-                [now()],
-            )
+            ->activeFirst()
             ->latest()
             ->latest('id')
             ->limit(50)

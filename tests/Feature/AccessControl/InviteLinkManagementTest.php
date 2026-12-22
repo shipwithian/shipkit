@@ -33,7 +33,8 @@ describe('index', function () {
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('users/index')
-                ->where('can.manageInvites', true)
+                ->where('can.viewInvites', true)
+                ->where('can.createInvites', true)
                 ->has('inviteLinks', 2)
                 ->where('inviteLinks.1.id', $revoked->id)
                 ->where('inviteLinks.1.status', 'revoked')
@@ -86,7 +87,8 @@ describe('index', function () {
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('users/index')
-                ->where('can.manageInvites', false)
+                ->where('can.viewInvites', false)
+                ->where('can.createInvites', false)
                 ->has('inviteLinks', 0)
             );
     });

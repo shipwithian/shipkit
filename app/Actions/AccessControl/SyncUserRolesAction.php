@@ -38,10 +38,11 @@ class SyncUserRolesAction
             app(PermissionRegistrar::class)->forgetCachedPermissions();
         });
 
-        $channel->logInfo('User roles synced', [
+        // `AddMemberAction` calls this inside its own transaction, which may still roll back.
+        DB::afterCommit(fn () => $channel->logInfo('User roles synced', [
             'actor_id' => $actor->id,
             'user_id' => $user->id,
             'role_ids' => $roleIds,
-        ]);
+        ]));
     }
 }

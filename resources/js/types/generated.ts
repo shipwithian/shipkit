@@ -200,7 +200,8 @@ export type SharedProps = {
 export type UserIndexAbilities = {
     readonly create: boolean;
     readonly assignRoles: boolean;
-    readonly manageInvites: boolean;
+    readonly viewInvites: boolean;
+    readonly createInvites: boolean;
 };
 export type UserListFilters = {
     readonly search: string | null;

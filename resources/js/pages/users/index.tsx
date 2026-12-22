@@ -33,7 +33,7 @@ export default function UsersIndex({
                         description="Everyone who can sign in, and the roles they hold."
                     />
                     <div className="flex flex-wrap items-center gap-2">
-                        {can.manageInvites && (
+                        {can.createInvites && (
                             <CreateInviteLinkDialog roles={roles} />
                         )}
                         {can.create && <CreateUserDialog roles={roles} />}
@@ -68,7 +68,7 @@ export default function UsersIndex({
                 />
                 <ListPagination pagination={pagination} noun="users" />
 
-                {can.manageInvites && (
+                {can.viewInvites && (
                     <InviteLinksSection inviteLinks={inviteLinks} />
                 )}
             </div>

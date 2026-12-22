@@ -29,6 +29,8 @@ beforeEach(function () {
 
             return redirect('/form-draft');
         });
+
+        Route::post('/form-draft/other', fn (): RedirectResponse => redirect('/form-draft?saved=other'));
     });
 });
 
@@ -82,6 +84,26 @@ it('forgets the draft once the form is saved', function () {
         ->assertScript("localStorage.getItem('".FORM_DRAFT_KEY."')", null)
         ->press('New order')
         ->assertValue('#customer', '');
+});
+
+it('keeps the draft when another form is saved after a submit that was stopped', function () {
+    $page = answeredOrder();
+    $page->script("(() => {
+        const form = document.querySelector('[role=\"dialog\"] form');
+        form.parentElement.addEventListener('submit', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+        }, { once: true });
+        form.requestSubmit();
+        return true;
+    })()");
+
+    $page->press('Cancel')
+        ->assertNotPresent('[role="dialog"]')
+        ->press('Save another form')
+        ->assertQueryStringHas('saved', 'other')
+        ->press('New order')
+        ->assertValue('#customer', 'Ada Lovelace');
 });
 
 it('keeps the draft when the server refuses the form', function () {

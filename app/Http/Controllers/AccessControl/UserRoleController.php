@@ -36,7 +36,7 @@ class UserRoleController extends Controller
     ): Response {
         Gate::authorize('viewAny', User::class);
 
-        $canManageInvites = Gate::allows('viewAny', InviteLink::class);
+        $canViewInvites = Gate::allows('viewAny', InviteLink::class);
         $users = $userRoleList->handle($request->search(), $request->roleId());
 
         return Inertia::render('users/index', new UserRoleIndexProps(
@@ -44,7 +44,7 @@ class UserRoleController extends Controller
             pagination: Pagination::from($users),
             roles: array_values(array_map(AssignableRole::from(...), $assignableRoleList->handle()->all())),
             filters: new UserListFilters(search: $request->search(), role: $request->roleId()),
-            inviteLinks: $canManageInvites
+            inviteLinks: $canViewInvites
                 ? array_values(array_map(fn (InviteLink $inviteLink): InviteLinkListItem => InviteLinkListItem::from($inviteLink, new InviteLinkAbilities(
                     viewUrl: Gate::allows('viewUrl', $inviteLink),
                     revoke: Gate::allows('delete', $inviteLink),
@@ -53,7 +53,8 @@ class UserRoleController extends Controller
             can: new UserIndexAbilities(
                 create: Gate::allows('create', User::class),
                 assignRoles: Gate::allows('assignToUsers', Role::class),
-                manageInvites: $canManageInvites,
+                viewInvites: $canViewInvites,
+                createInvites: Gate::allows('create', InviteLink::class),
             ),
         ));
     }

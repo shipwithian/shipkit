@@ -13,6 +13,7 @@ final readonly class UserIndexAbilities
     public function __construct(
         public bool $create,
         public bool $assignRoles,
-        public bool $manageInvites,
+        public bool $viewInvites,
+        public bool $createInvites,
     ) {}
 }
