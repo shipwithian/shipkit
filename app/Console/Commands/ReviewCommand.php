@@ -45,6 +45,8 @@ class ReviewCommand extends Command
      */
     public const string ISSUE_LABEL = 'review';
 
+    private bool $statusRefused = false;
+
     public function handle(ExecutableFinder $executables, ReviewRunners $runners, IssueSpec $issues): int
     {
         try {
@@ -121,7 +123,12 @@ class ReviewCommand extends Command
             default => ", and filed the findings: {$publishedUrl}",
         };
 
-        $this->components->info("Reviewed {$base}..{$end}: {$summary}{$runnerNote}. Set ".self::STATUS_CONTEXT.' on '.substr($end, 0, 7).$publishedSuffix);
+        $status = ($this->statusRefused ? 'Could not set ' : 'Set ').self::STATUS_CONTEXT.' on '.substr($end, 0, 7);
+        $this->components->info("Reviewed {$base}..{$end}: {$summary}{$runnerNote}. {$status}{$publishedSuffix}");
+
+        if ($this->statusRefused) {
+            $this->components->warn('GitHub refused the '.self::STATUS_CONTEXT.' status, as it does in a cloud session. The review itself is done.');
+        }
 
         if ($publishedUrl !== null && $pullRequest === null) {
             $this->components->warn('Fix these in the next increment, before new work.');
@@ -378,7 +385,16 @@ class ReviewCommand extends Command
 
         // GitHub mirrors PR head commits (including forks) under refs/pull/{n}/head in the base
         // repository and displays statuses posted there; maintainers cannot write to a fork repo.
-        $this->gh("gh api repos/{$repository}/statuses/{$end} -f state={$state} -f context=".self::STATUS_CONTEXT.' -f '.escapeshellarg("description={$statusDescription}").($publishedUrl === null ? '' : ' -f '.escapeshellarg("target_url={$publishedUrl}")), 'setting the '.self::STATUS_CONTEXT.' status');
+        try {
+            $this->gh("gh api repos/{$repository}/statuses/{$end} -f state={$state} -f context=".self::STATUS_CONTEXT.' -f '.escapeshellarg("description={$statusDescription}").($publishedUrl === null ? '' : ' -f '.escapeshellarg("target_url={$publishedUrl}")), 'setting the '.self::STATUS_CONTEXT.' status');
+        } catch (RuntimeException $exception) {
+            // A cloud session may not set statuses. The pull request comment still carries the review.
+            if ($pullRequest === null) {
+                throw $exception;
+            }
+
+            $this->statusRefused = true;
+        }
 
         if ($publishRefused !== null) {
             throw $publishRefused;

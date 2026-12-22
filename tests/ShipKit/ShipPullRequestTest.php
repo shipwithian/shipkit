@@ -135,3 +135,27 @@ it('pushes a branch GitHub does not have yet, although a stale tracking ref says
 
     $this->artisan('shipkit:ship --pr --review=later')->assertSuccessful();
 });
+
+it('works through pull requests by default only in a cloud session, unless the project says otherwise', function (?string $cloud, ?string $setting, bool $expected) {
+    $set = function (string $name, ?string $value): void {
+        unset($_SERVER[$name], $_ENV[$name]);
+        putenv($value === null ? $name : "{$name}={$value}");
+    };
+    $before = ['CLAUDE_CODE_REMOTE' => env('CLAUDE_CODE_REMOTE'), 'SHIPKIT_PULL_REQUESTS' => env('SHIPKIT_PULL_REQUESTS')];
+
+    try {
+        $set('CLAUDE_CODE_REMOTE', $cloud);
+        $set('SHIPKIT_PULL_REQUESTS', $setting);
+
+        expect((require config_path('shipkit.php'))['workflow']['pull_requests'])->toBe($expected);
+    } finally {
+        foreach ($before as $name => $value) {
+            $set($name, is_bool($value) ? var_export($value, true) : $value);
+        }
+    }
+})->with([
+    'a computer' => [null, null, false],
+    'a cloud session' => ['true', null, true],
+    'a cloud session, turned off' => ['true', 'false', false],
+    'a computer, turned on' => [null, 'true', true],
+]);

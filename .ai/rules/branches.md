@@ -20,8 +20,10 @@ Many Claude Code cloud sessions work at once, each on its own machine, and each 
 GitHub is the only record the sessions share, so one ticket is one session, one branch, and one pull request:
 
 1. Before starting a ticket, look for an open pull request that names it: `gh api 'repos/{owner}/{repo}/pulls?state=open&per_page=100' --jq '.[] | [.number, .title, .body] | @tsv'`. When one does, that ticket is taken: tell the user and stop.
-2. Compare the files you will change with those of the open pull requests (`gh api repos/{owner}/{repo}/pulls/<number>/files --jq '.[].filename'`). When both change a migration, a model, or the same page, tell the user, and wait for the other to merge.
+2. Compare the files you will change with those of the open pull requests (`gh api repos/{owner}/{repo}/pulls/<number>/files?per_page=100 --jq '.[].filename'`). When both change a migration, a model, or the same page, tell the user, and wait for the other to merge.
 3. Ship the first increment early, with "Refs #41" or "Closes #41" in its commit message, so other sessions see the ticket is taken.
+
+The review is posted as a comment on the pull request, not as a `review` issue. Fix its `fix-first` and `fix-next` findings on the same branch and ship again before telling the user it is ready to merge.
 
 Cloud sessions refuse the GraphQL calls behind `gh issue` and `gh pr`: use `gh api`, as `.ai/issue-tracker.md` shows.
 

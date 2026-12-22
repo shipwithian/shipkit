@@ -9,9 +9,9 @@ metadata:
 
 Implement the work described by the user in the spec or tickets.
 
-Before new work, fix the open review findings: `gh issue list --label review --state open`. Each one is fixed in its own increment, `fix-first` findings before any other, and closed from the commit that fixes it ("Fixes #90").
+Before new work, fix the open review findings: `gh api 'repos/{owner}/{repo}/issues?labels=review&state=open' --jq '.[] | [.number, .title] | @tsv'`. Each one is fixed in its own increment, `fix-first` findings before any other, and closed from the commit that fixes it ("Fixes #90").
 
-If the user passes a ticket reference, fetch it with `gh issue view <number> --json title,body,comments` (see `.ai/issue-tracker.md`) and state its title before starting. If the reference is ambiguous, ask.
+If the user passes a ticket reference, fetch it with `gh api repos/{owner}/{repo}/issues/<number>` and the same path with `/comments` (see `.ai/issue-tracker.md`) and state its title before starting. If the reference is ambiguous, ask.
 
 Before writing code, open `.ai/rules/index.md` and read every rule file whose globs match the files you will touch, including the feature rule file in `.ai/rules/features/`. If the work needs a new feature, run `php artisan make:feature {Name}` first.
 
@@ -32,4 +32,4 @@ Work ships on evidence, not on your summary. Collect both items for every increm
 
 Commit each increment with a message that says what changed and why, references the ticket ("Refs #41", or "Closes #41" on the ticket's last increment), and carries the regression evidence. Then run `php artisan shipkit:ship`. It rebases onto the trunk, runs every check, pushes, and reviews what it pushed in a fresh session that did not write the code.
 
-Read the review it prints. When it files a `review` issue, fix it in the next increment, before the next piece of new work. Never weaken, skip, or move a check to get a change pushed; a change to a check, a test listed in `.ai/rules/enforcement.md`, or agent guidance says why in its commit message.
+Read the review it prints. When it has `fix-first` or `fix-next` findings, fix them in the next increment, before the next piece of new work. Never weaken, skip, or move a check to get a change pushed; a change to a check, a test listed in `.ai/rules/enforcement.md`, or agent guidance says why in its commit message.

@@ -78,15 +78,17 @@ it('describes the trunk workflow, with pull requests only for cloud sessions, ou
 
     foreach (agentDocuments() as $document) {
         $relative = Str::after($document, base_path().'/');
-        $inOptInSection = false;
+        $mayDescribePullRequests = false;
 
         foreach (file($document) ?: [] as $number => $line) {
             if ($relative === '.ai/rules/branches.md' && preg_match('/^## /', $line) === 1) {
-                $inOptInSection = Str::startsWith(trim($line), ['## Outside contributors and opt-in approval', '## Cloud sessions']);
+                $mayDescribePullRequests = Str::startsWith(trim($line), ['## Outside contributors and opt-in approval', '## Cloud sessions']);
             }
 
-            $checked = preg_replace('/\b(?:no|without) pull requests\b(?:, except from a Claude Code cloud session)?/i', '', $line) ?? $line;
-            $pattern = $inOptInSection
+            // The architecture guideline points to the cloud section.
+            $pointer = basename($document) === 'architecture.md' ? '(?:, except from a Claude Code cloud session)?' : '';
+            $checked = preg_replace("/\\b(?:no|without) pull requests\\b{$pointer}/i", '', $line) ?? $line;
+            $pattern = $mayDescribePullRequests
                 ? '/merge requests?|CODEOWNERS|GitLab/i'
                 : '/\bPRs?\b|pull requests?|merge requests?|CODEOWNERS|GitLab/i';
 
