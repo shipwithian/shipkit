@@ -167,6 +167,13 @@ it('maps every rule file in the rules index', function () {
     expect($unmapped)->toBeEmpty(implode(PHP_EOL, $unmapped));
 });
 
+it('keeps the largest rule tables free of alignment padding, which every session would load', function (string $ruleFile) {
+    $rows = preg_grep('/^\|/', file(base_path($ruleFile), FILE_IGNORE_NEW_LINES) ?: []);
+
+    expect($rows)->not->toBeEmpty()
+        ->and(preg_grep('/ {2,}|-{4,}/', $rows))->toBeEmpty();
+})->with(['.ai/rules/enforcement.md', '.ai/rules/index.md']);
+
 it('keeps the committed CLAUDE.md and AGENTS.md in step with .ai/guidelines', function () {
     $stale = [];
 

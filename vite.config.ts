@@ -126,6 +126,9 @@ export default defineConfig({
         singleAttributePerLine: false,
         htmlWhitespaceSensitivity: 'css',
         ignorePatterns: [
+            // Aligned tables would triple what every session loads (AgentToolingTest).
+            '.ai/rules/enforcement.md',
+            '.ai/rules/index.md',
             '.github/**',
             '.mcp.json',
             'AGENTS.md',

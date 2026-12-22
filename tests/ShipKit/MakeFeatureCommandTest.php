@@ -108,11 +108,5 @@ it('adds the index row after the existing feature rows', function () {
     $lines = explode("\n", file_get_contents($this->scratchPath.'/.ai/rules/index.md'));
     $featureRows = array_values(array_filter($lines, fn (string $line): bool => str_contains($line, '.ai/rules/features/')));
 
-    expect(end($featureRows))
-        ->toStartWith('| app/Actions/Billing/**, app/Queries/Billing/**')
-        ->toContain('| .ai/rules/features/billing.md');
-
-    $header = collect($lines)->first(fn (string $line): bool => str_starts_with($line, '| Applies to'));
-
-    expect(strlen(end($featureRows)))->toBe(strlen($header));
+    expect(end($featureRows))->toBe('| app/Actions/Billing/**, app/Queries/Billing/** | .ai/rules/features/billing.md |');
 });

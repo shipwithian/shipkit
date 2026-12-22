@@ -143,7 +143,7 @@ class MakeFeatureCommand extends Command
     }
 
     /**
-     * Add a glob to the first cell of the feature's row in the rules index, keeping the table aligned when it fits.
+     * Add a glob to the first cell of the feature's row in the rules index.
      */
     private function addGlobToIndexRow(Filesystem $files, string $slug, string $glob): void
     {
@@ -163,28 +163,22 @@ class MakeFeatureCommand extends Command
             return;
         }
 
-        $widths = $this->indexCellWidths($lines);
         $cells[0] .= ", {$glob}";
 
-        $lines[$key] = sprintf('| %s | %s |', str_pad($cells[0], $widths[0]), str_pad($cells[1], $widths[1]));
+        $lines[$key] = "| {$cells[0]} | {$cells[1]} |";
 
         $files->put($indexPath, implode("\n", $lines));
     }
 
     /**
-     * Insert the feature's row after the last feature row in the rules index, aligned to the table.
+     * Insert the feature's row after the last feature row in the rules index.
      */
     private function addIndexRow(Filesystem $files, string $feature, string $slug): void
     {
         $indexPath = base_path('.ai/rules/index.md');
         $lines = explode("\n", $files->get($indexPath));
-        $widths = $this->indexCellWidths($lines);
 
-        $row = sprintf(
-            '| %s | %s |',
-            str_pad("app/Actions/{$feature}/**, app/Queries/{$feature}/**", $widths[0]),
-            str_pad(".ai/rules/features/{$slug}.md", $widths[1]),
-        );
+        $row = "| app/Actions/{$feature}/**, app/Queries/{$feature}/** | .ai/rules/features/{$slug}.md |";
 
         $insertAfter = collect($lines)
             ->keys()
@@ -194,24 +188,5 @@ class MakeFeatureCommand extends Command
         array_splice($lines, $insertAfter === null ? count($lines) : $insertAfter + 1, 0, [$row]);
 
         $files->put($indexPath, implode("\n", $lines));
-    }
-
-    /**
-     * The widths of the rules index's two columns, from its header row.
-     *
-     * @param  list<string>  $lines
-     * @return array{int, int}
-     */
-    private function indexCellWidths(array $lines): array
-    {
-        $header = collect($lines)->first(fn (string $line): bool => str_starts_with($line, '| Applies to'));
-
-        if ($header === null) {
-            return [0, 0];
-        }
-
-        [$first, $second] = array_map(fn (string $cell): int => strlen($cell) - 2, array_slice(explode('|', $header), 1, 2));
-
-        return [$first, $second];
     }
 }
