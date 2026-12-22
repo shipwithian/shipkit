@@ -12,6 +12,6 @@ final readonly class UserListFilters
 {
     public function __construct(
         public ?string $search,
-        public ?int $role,
+        public ?string $role,
     ) {}
 }

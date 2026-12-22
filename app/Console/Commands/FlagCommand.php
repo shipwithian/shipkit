@@ -9,6 +9,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Laravel\Pennant\Feature;
 
 /**
@@ -52,7 +53,7 @@ class FlagCommand extends Command
         if (is_string($userId) && $userId !== '') {
             /** @var class-string<Model> $userModel */
             $userModel = $models->user();
-            $user = $userModel::query()->find($userId);
+            $user = Str::isUuid($userId) ? $userModel::query()->find($userId) : null;
 
             if ($user === null) {
                 $this->components->error("There is no user with id {$userId}.");

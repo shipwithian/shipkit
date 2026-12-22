@@ -9,7 +9,7 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 final readonly class AuthUser
 {
     public function __construct(
-        public int $id,
+        public string $id,
         public string $name,
         public string $email,
         public ?string $email_verified_at,

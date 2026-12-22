@@ -13,6 +13,10 @@ paths:
 
 Writes are Actions in `app/Actions/{Feature}`, reads are Queries in `app/Queries/{Feature}`, every Eloquent model is in `app/Models`, policies are in `app/Policies`, and named exceptions are in `app/Exceptions`. None of them depends on `app/Http`. `tests/ShipKit/ArchitectureTest.php` enforces this, and also fails when an Action, Query, or exception is missing from a feature rule file.
 
+## Give every model a UUID key
+
+Add `use HasUuids;` to a new model, with `@property string $id`, and key its table as `.ai/rules/migrations.md` describes. Validate an incoming id with `uuid` before `exists`: Postgres throws on a malformed UUID where SQLite finds nothing. `tests/ShipKit/ModelKeysTest.php` fails on a model with an auto-incrementing key.
+
 ## Raise broken business rules as named domain exceptions
 
 Every invariant failure throws a named exception extending `App\Exceptions\DomainException` that returns the `field()` it is reported against. `bootstrap/app.php` renders it as a validation error. Each broken rule is its own class, named for the rule (`ProtectedRoleCannotBeRenamed`, `RoleIsInUse`), with no static constructors that share one class across rules; `ArchitectureTest` enforces it. Do not throw `ValidationException` from an Action, Query, or model.

@@ -33,7 +33,7 @@ class ListUsersTool extends Tool
         $user = $request->user();
         Gate::forUser($user)->authorize('assignToUsers', Role::class);
 
-        /** @var array{page?: int|null, search?: string|null, role_id?: int|null} $validated */
+        /** @var array{page?: int|null, search?: string|null, role_id?: string|null} $validated */
         $validated = $request->validate([
             'page' => ['nullable', 'integer', 'min:1'],
             'search' => $this->listSearchRules(),
@@ -41,7 +41,7 @@ class ListUsersTool extends Tool
         ], [
             'page.*' => 'Send page as a whole number from 1, such as 2 for the second page.',
             'search.*' => 'Send search as text up to 100 characters, such as "Ada".',
-            'role_id.*' => 'Send role_id as the id of a role from list_roles, such as 1.',
+            'role_id.*' => 'Send role_id as the id of a role from list_roles.',
         ]);
 
         $search = isset($validated['search']) ? trim($validated['search']) : '';
@@ -59,7 +59,7 @@ class ListUsersTool extends Tool
                 'email_verified' => $listed->email_verified_at !== null,
                 'is_protected' => $listed->is_protected,
                 'roles' => array_values($listed->roles->map(fn (Model $role): array => [
-                    'id' => (int) $role->getKey(),
+                    'id' => (string) $role->getKey(),
                     'name' => (string) $role->getAttribute('name'),
                 ])->all()),
             ], $users->items())),
@@ -79,7 +79,7 @@ class ListUsersTool extends Tool
         return [
             'page' => $schema->integer()->description('Which page of 25 users to list, from 1. Defaults to 1.'),
             'search' => $schema->string()->description('Optional text matching a user\'s name or email.'),
-            'role_id' => $schema->integer()->description('Optional role id from list_roles to show only users holding that role.'),
+            'role_id' => $schema->string()->format('uuid')->description('Optional role id from list_roles to show only users holding that role.'),
         ];
     }
 
@@ -90,13 +90,13 @@ class ListUsersTool extends Tool
     {
         return [
             'users' => $schema->array()->items($schema->object([
-                'id' => $schema->integer()->required(),
+                'id' => $schema->string()->format('uuid')->required(),
                 'name' => $schema->string()->required(),
                 'email' => $schema->string()->required(),
                 'email_verified' => $schema->boolean()->required(),
                 'is_protected' => $schema->boolean()->required(),
                 'roles' => $schema->array()->items($schema->object([
-                    'id' => $schema->integer()->required(),
+                    'id' => $schema->string()->format('uuid')->required(),
                     'name' => $schema->string()->required(),
                 ]))->required(),
             ]))->required(),

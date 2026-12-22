@@ -40,4 +40,8 @@ describe('verify', function () {
         Event::assertDispatched(Verified::class);
         expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
     });
+
+    it('answers 404 for an id that is not a UUID', function () {
+        $this->getJson('/api/v1/email/verify/1/'.sha1('ada@example.com'))->assertNotFound();
+    });
 });

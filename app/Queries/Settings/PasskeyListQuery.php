@@ -2,9 +2,9 @@
 
 namespace App\Queries\Settings;
 
+use App\Models\Passkey;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
-use Laravel\Passkeys\Passkey;
 
 class PasskeyListQuery
 {
@@ -13,6 +13,7 @@ class PasskeyListQuery
      */
     public function handle(User $actor): Collection
     {
+        /** @var Collection<int, Passkey> */
         return $actor->passkeys()
             ->select(['id', 'name', 'credential', 'created_at', 'last_used_at'])
             ->latest()

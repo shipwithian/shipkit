@@ -34,9 +34,7 @@ export default function UsersIndex({
                 >
                     <ListFilter
                         value={filters.role}
-                        onChange={(role) =>
-                            apply({ role: role === null ? null : Number(role) })
-                        }
+                        onChange={(role) => apply({ role })}
                         allLabel="All roles"
                         options={roles.map((role) => ({
                             value: role.id,

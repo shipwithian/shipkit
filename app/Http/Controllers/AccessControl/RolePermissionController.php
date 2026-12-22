@@ -38,7 +38,7 @@ class RolePermissionController extends Controller
     ): RedirectResponse {
         Gate::authorize('assignPermissions', $role);
 
-        /** @var array<int, int> $permissionIds */
+        /** @var array<int, string> $permissionIds */
         $permissionIds = $request->validated('permissions');
         $syncRolePermissions->handle($role, $permissionIds, $channel);
 

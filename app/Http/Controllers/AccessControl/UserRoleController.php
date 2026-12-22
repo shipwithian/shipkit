@@ -45,7 +45,7 @@ class UserRoleController extends Controller
     ): RedirectResponse {
         Gate::authorize('assignToUsers', Role::class);
 
-        /** @var array<int, int> $roleIds */
+        /** @var array<int, string> $roleIds */
         $roleIds = $request->validated('roles');
         /** @var User $actor */
         $actor = $request->user();

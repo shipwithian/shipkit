@@ -18,13 +18,13 @@ class SyncUserRolesAction
      * An actor who holds `assign permissions` is exempt: they can already put any permission on their
      * own role, so the check would only add steps, not stop them.
      *
-     * @param  array<int, int>  $roleIds
+     * @param  array<int, string>  $roleIds
      *
      * @throws RoleExceedsActorPermissions
      */
     public function handle(User $actor, User $user, array $roleIds, Channel $channel): void
     {
-        $roleIds = array_values(array_unique($roleIds));
+        $roleIds = array_values(array_unique(array_map(strtolower(...), $roleIds)));
         $currentRoleIds = $user->roles()->pluck((new Role)->qualifyColumn('id'))->all();
         $changedRoleIds = [
             ...array_diff($roleIds, $currentRoleIds),
@@ -48,7 +48,7 @@ class SyncUserRolesAction
     }
 
     /**
-     * @param  array<int, int>  $roleIds
+     * @param  array<int, string>  $roleIds
      *
      * @throws RoleExceedsActorPermissions
      */

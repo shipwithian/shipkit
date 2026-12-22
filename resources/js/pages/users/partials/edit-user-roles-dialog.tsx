@@ -43,7 +43,7 @@ export function EditUserRolesDialog({ user, roles }: Props) {
 
     const unsaved = useUnsavedChanges(openChange);
 
-    function toggleRole(roleId: number, enabled: boolean): void {
+    function toggleRole(roleId: string, enabled: boolean): void {
         form.setData(
             'roles',
             enabled

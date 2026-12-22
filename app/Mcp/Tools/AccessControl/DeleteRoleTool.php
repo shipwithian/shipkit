@@ -39,11 +39,11 @@ class DeleteRoleTool extends Tool
         $user = $request->user();
         Gate::forUser($user)->authorize('viewAny', Role::class);
 
-        /** @var array{role_id: int} $validated */
+        /** @var array{role_id: string} $validated */
         $validated = $request->validate([
-            'role_id' => ['required', 'integer', 'min:1'],
+            'role_id' => ['required', 'uuid'],
         ], [
-            'role_id.*' => 'Send role_id as a whole number from 1, such as 3 from list_roles.',
+            'role_id.*' => 'Send role_id as the id of a role from list_roles.',
         ]);
 
         $role = $findRole->handle($validated['role_id']);
@@ -78,7 +78,7 @@ class DeleteRoleTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'role_id' => $schema->integer()->description('The numeric id of the role to delete, from list_roles.')->required(),
+            'role_id' => $schema->string()->format('uuid')->description('The id of the role to delete, from list_roles.')->required(),
             'confirmation_token' => $schema->string()->description('The confirmation_token from the summary, sent only after the user agrees.'),
         ];
     }
@@ -89,7 +89,7 @@ class DeleteRoleTool extends Tool
     public function outputSchema(JsonSchema $schema): array
     {
         return [
-            'deleted_role_id' => $schema->integer(),
+            'deleted_role_id' => $schema->string()->format('uuid'),
             'deleted_role_name' => $schema->string(),
             'confirmed' => $schema->boolean()->required(),
             'summary' => $schema->string(),

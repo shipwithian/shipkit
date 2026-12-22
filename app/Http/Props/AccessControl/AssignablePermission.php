@@ -9,7 +9,7 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 final readonly class AssignablePermission
 {
     public function __construct(
-        public int $id,
+        public string $id,
         public string $name,
         public bool $is_protected,
     ) {}

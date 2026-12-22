@@ -10,13 +10,14 @@ use App\Exceptions\ProtectedRoleCannotBeRenamed;
 use App\Exceptions\ProtectionMarkerCannotBeChanged;
 use App\Exceptions\RoleIsInUse;
 use Database\Factories\RoleFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Spatie\Permission\Models\Role as SpatieRole;
 
 /**
- * @property int $id
+ * @property string $id
  * @property bool $is_protected
  * @property int $permissions_count
  * @property int $users_count
@@ -24,7 +25,7 @@ use Spatie\Permission\Models\Role as SpatieRole;
 class Role extends SpatieRole
 {
     /** @use HasFactory<RoleFactory> */
-    use GuardsInvariants, HasFactory;
+    use GuardsInvariants, HasFactory, HasUuids;
 
     /**
      * Get the attributes that should be cast.
@@ -112,7 +113,7 @@ class Role extends SpatieRole
      *
      * @throws LastSuperAdminCannotBeRemoved
      */
-    public function ensureCanLoseHolder(int|string $holderId): void
+    public function ensureCanLoseHolder(string $holderId): void
     {
         if ($this->getOriginal('name') !== SystemRole::SuperAdmin->value) {
             return;
@@ -120,7 +121,7 @@ class Role extends SpatieRole
 
         $holders = $this->users()->lockForUpdate()->limit(2)->get();
 
-        if ($holders->count() === 1 && $holders->first()?->getKey() == $holderId) {
+        if ($holders->count() === 1 && $holders->first()?->getKey() === $holderId) {
             throw new LastSuperAdminCannotBeRemoved;
         }
     }

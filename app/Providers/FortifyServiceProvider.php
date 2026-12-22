@@ -9,6 +9,7 @@ use App\Http\Props\Auth\LoginProps;
 use App\Http\Props\Auth\RegisterProps;
 use App\Http\Props\Auth\ResetPasswordProps;
 use App\Http\Props\Auth\VerifyEmailProps;
+use App\Models\Passkey;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
@@ -22,6 +23,7 @@ use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Passkeys\Passkeys;
 use SensitiveParameter;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -52,6 +54,7 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
+        Passkeys::usePasskeyModel(Passkey::class);
     }
 
     /**

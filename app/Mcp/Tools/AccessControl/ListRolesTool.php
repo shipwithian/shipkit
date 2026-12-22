@@ -66,7 +66,7 @@ class ListRolesTool extends Tool
     {
         return [
             'roles' => $schema->array()->items($schema->object([
-                'id' => $schema->integer()->required(),
+                'id' => $schema->string()->format('uuid')->required(),
                 'name' => $schema->string()->required(),
                 'is_protected' => $schema->boolean()->description('A system role that cannot be renamed or deleted.')->required(),
                 'permissions_count' => $schema->integer()->required(),

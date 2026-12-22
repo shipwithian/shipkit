@@ -29,7 +29,7 @@ trait AccessControlValidationRules
      */
     protected function roleFilterRules(): array
     {
-        return ['nullable', 'integer', Rule::exists((new Role)->getTable(), 'id')->where('guard_name', 'web')];
+        return ['nullable', 'uuid', Rule::exists((new Role)->getTable(), 'id')->where('guard_name', 'web')];
     }
 
     /**
@@ -57,7 +57,7 @@ trait AccessControlValidationRules
         return [
             $field => ['present', 'array'],
             "{$field}.*" => [
-                'integer',
+                'uuid',
                 'distinct',
                 Rule::exists((new Role)->getTable(), 'id')->where('guard_name', 'web'),
             ],
@@ -74,7 +74,7 @@ trait AccessControlValidationRules
         return [
             $field => ['present', 'array'],
             "{$field}.*" => [
-                'integer',
+                'uuid',
                 'distinct',
                 Rule::exists((new Permission)->getTable(), 'id')->where('guard_name', 'web'),
             ],

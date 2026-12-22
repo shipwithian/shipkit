@@ -15,7 +15,7 @@ class UserRoleListQuery
      *
      * @return LengthAwarePaginator<int, User>
      */
-    public function handle(?string $search = null, ?int $roleId = null, ?int $page = null): LengthAwarePaginator
+    public function handle(?string $search = null, ?string $roleId = null, ?int $page = null): LengthAwarePaginator
     {
         return $this->whereContains(User::query(), ['name', 'email'], $search)
             ->when($roleId !== null, fn ($users) => $users->whereHas('roles', fn ($roles) => $roles->whereKey($roleId)))

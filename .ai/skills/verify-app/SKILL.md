@@ -33,7 +33,7 @@ $D login                                   # web session as the super admin
 $D login someone@example.com secret        # or as another user
 $D page /roles                             # Inertia page JSON
 $D send POST /roles '{"name":"editor"}'    # submit a form; prints the page it redirects to
-$D send DELETE /roles/1                    # props.errors holds validation and domain errors
+$D send DELETE "/roles/<id>"               # props.errors holds validation and domain errors
 $D api POST /api/v1/login '{"email":"admin@example.com","password":"password","device_name":"verify"}'
 VERIFY_TOKEN='<token>' $D api GET /api/v1/user
 ```

@@ -9,10 +9,10 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 final readonly class UserRoleListItem
 {
     /**
-     * @param  list<int>  $role_ids
+     * @param  list<string>  $role_ids
      */
     public function __construct(
-        public int $id,
+        public string $id,
         public string $name,
         public string $email,
         public array $role_ids,
@@ -27,7 +27,7 @@ final readonly class UserRoleListItem
             id: $user->id,
             name: $user->name,
             email: $user->email,
-            role_ids: array_values(array_map(intval(...), $user->roles->modelKeys())),
+            role_ids: array_values(array_map(strval(...), $user->roles->modelKeys())),
         );
     }
 }

@@ -70,7 +70,7 @@ class CreateRoleTool extends Tool
     public function outputSchema(JsonSchema $schema): array
     {
         return [
-            'id' => $schema->integer()->required(),
+            'id' => $schema->string()->format('uuid')->required(),
             'name' => $schema->string()->required(),
             'is_protected' => $schema->boolean()->required(),
         ];

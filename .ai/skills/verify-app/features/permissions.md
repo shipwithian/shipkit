@@ -24,4 +24,4 @@ $D send DELETE "/settings/permissions/$ID"                          # props.erro
 
 ## Gotchas
 
-- Every seeded permission is protected and assigned to `super-admin`, so in-use deletion needs a new permission attached to a role first (`send PUT /settings/roles/{id}/permissions '{"permissions":[<id>]}'`).
+- Every seeded permission is protected and assigned to `super-admin`, so in-use deletion needs a new permission attached to a role first (`send PUT /settings/roles/{id}/permissions '{"permissions":["<id>"]}'`).

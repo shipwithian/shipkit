@@ -2,14 +2,14 @@
 
 namespace App\Http\Props\Settings;
 
-use Laravel\Passkeys\Passkey;
+use App\Models\Passkey;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 #[TypeScript]
 final readonly class PasskeyListItem
 {
     public function __construct(
-        public int $id,
+        public string $id,
         public string $name,
         public ?string $authenticator,
         public ?string $created_at,
@@ -19,7 +19,7 @@ final readonly class PasskeyListItem
     public static function from(Passkey $passkey): self
     {
         return new self(
-            id: $passkey->id,
+            id: (string) $passkey->getKey(),
             name: $passkey->name,
             authenticator: $passkey->authenticator,
             created_at: $passkey->created_at?->toIso8601String(),

@@ -11,7 +11,7 @@ class VerifyApiEmailAction
     /**
      * @throws AuthorizationException
      */
-    public function handle(int $userId, string $hash): User
+    public function handle(string $userId, string $hash): User
     {
         $user = User::query()->findOrFail($userId);
 

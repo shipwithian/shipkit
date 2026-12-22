@@ -7,12 +7,12 @@ export type AiAssistantsEditProps = {
     readonly connectedApps: ConnectedAppListItem[];
 };
 export type AssignablePermission = {
-    readonly id: number;
+    readonly id: string;
     readonly name: string;
     readonly is_protected: boolean;
 };
 export type AssignableRole = {
-    readonly id: number;
+    readonly id: string;
     readonly name: string;
 };
 export type AuthProps = {
@@ -20,7 +20,7 @@ export type AuthProps = {
     readonly can: NavigationAbilities;
 };
 export type AuthUser = {
-    readonly id: number;
+    readonly id: string;
     readonly name: string;
     readonly email: string;
     readonly email_verified_at: string | null;
@@ -79,7 +79,7 @@ export type Pagination = {
     readonly next_page_url: string | null;
 };
 export type PasskeyListItem = {
-    readonly id: number;
+    readonly id: string;
     readonly name: string;
     readonly authenticator: string | null;
     readonly created_at: string | null;
@@ -99,7 +99,7 @@ export type PermissionIndexProps = {
     readonly filters: SearchFilters;
 };
 export type PermissionListItem = {
-    readonly id: number;
+    readonly id: string;
     readonly name: string;
     readonly is_protected: boolean;
     readonly roles_count: number;
@@ -140,7 +140,7 @@ export type RoleIndexProps = {
     readonly filters: SearchFilters;
 };
 export type RoleListItem = {
-    readonly id: number;
+    readonly id: string;
     readonly name: string;
     readonly is_protected: boolean;
     readonly permissions_count: number;
@@ -152,10 +152,10 @@ export type RolePermissionsEditProps = {
     readonly permissions: AssignablePermission[];
 };
 export type RoleWithPermissionIds = {
-    readonly id: number;
+    readonly id: string;
     readonly name: string;
     readonly is_protected: boolean;
-    readonly permission_ids: number[];
+    readonly permission_ids: string[];
 };
 export type SearchFilters = {
     readonly search: string | null;
@@ -177,7 +177,7 @@ export type SharedProps = {
 };
 export type UserListFilters = {
     readonly search: string | null;
-    readonly role: number | null;
+    readonly role: string | null;
 };
 export type UserRoleIndexProps = {
     readonly users: UserRoleListItem[];
@@ -186,10 +186,10 @@ export type UserRoleIndexProps = {
     readonly filters: UserListFilters;
 };
 export type UserRoleListItem = {
-    readonly id: number;
+    readonly id: string;
     readonly name: string;
     readonly email: string;
-    readonly role_ids: number[];
+    readonly role_ids: string[];
 };
 export type VerifyEmailProps = {
     readonly status: string | null;

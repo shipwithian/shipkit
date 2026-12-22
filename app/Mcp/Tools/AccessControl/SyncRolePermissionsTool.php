@@ -41,15 +41,15 @@ class SyncRolePermissionsTool extends Tool
         $user = $request->user();
         Gate::forUser($user)->authorize('viewAny', Role::class);
 
-        /** @var array{role_id: int, permission_ids: array<int, int>} $validated */
+        /** @var array{role_id: string, permission_ids: array<int, string>} $validated */
         $validated = $request->validate([
-            'role_id' => ['required', 'integer', 'min:1'],
+            'role_id' => ['required', 'uuid'],
             ...$this->permissionIdListRules('permission_ids'),
         ], [
-            'role_id.*' => 'Send role_id as a whole number from 1, such as 2 from list_roles.',
-            'permission_ids.present' => 'Send permission_ids as a list of permission ids, for example [1, 2] or [].',
-            'permission_ids.array' => 'Send permission_ids as a list of permission ids, for example [1, 2].',
-            'permission_ids.*.integer' => 'Each entry in permission_ids must be a numeric permission id from list_permissions.',
+            'role_id.*' => 'Send role_id as the id of a role from list_roles.',
+            'permission_ids.present' => 'Send permission_ids as a list of permission ids from list_permissions, or [] to remove them all.',
+            'permission_ids.array' => 'Send permission_ids as a list of permission ids from list_permissions.',
+            'permission_ids.*.uuid' => 'Each entry in permission_ids must be a permission id from list_permissions.',
             'permission_ids.*.distinct' => 'Do not repeat the same permission id in permission_ids.',
             'permission_ids.*.exists' => 'One or more permission_ids do not exist. Call list_permissions to see valid permission ids.',
         ]);
@@ -62,7 +62,7 @@ class SyncRolePermissionsTool extends Tool
 
         Gate::forUser($user)->authorize('assignPermissions', $role);
 
-        $permissionIds = array_values(array_map('intval', $validated['permission_ids']));
+        $permissionIds = array_values($validated['permission_ids']);
         $arguments = ['role_id' => $role->id, 'permission_ids' => $permissionIds];
 
         return $this->reportingDomainExceptions(fn (): Response|ResponseFactory => $confirmation->confirmBeforeActing(
@@ -92,8 +92,8 @@ class SyncRolePermissionsTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'role_id' => $schema->integer()->description('The numeric id of the role to update, from list_roles.')->required(),
-            'permission_ids' => $schema->array()->items($schema->integer())->description('The complete list of permission ids from list_permissions the role should hold.')->required(),
+            'role_id' => $schema->string()->format('uuid')->description('The id of the role to update, from list_roles.')->required(),
+            'permission_ids' => $schema->array()->items($schema->string()->format('uuid'))->description('The complete list of permission ids from list_permissions the role should hold.')->required(),
             'confirmation_token' => $schema->string()->description('The confirmation_token from the summary, sent only after the user agrees.'),
         ];
     }
@@ -104,10 +104,10 @@ class SyncRolePermissionsTool extends Tool
     public function outputSchema(JsonSchema $schema): array
     {
         return [
-            'role_id' => $schema->integer(),
+            'role_id' => $schema->string()->format('uuid'),
             'role_name' => $schema->string(),
             'permissions' => $schema->array()->items($schema->object([
-                'id' => $schema->integer()->required(),
+                'id' => $schema->string()->format('uuid')->required(),
                 'name' => $schema->string()->required(),
             ])),
             'confirmed' => $schema->boolean()->required(),

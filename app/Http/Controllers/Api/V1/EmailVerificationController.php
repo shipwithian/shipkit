@@ -32,7 +32,7 @@ class EmailVerificationController extends Controller
         ], 202);
     }
 
-    public function verify(int $id, string $hash, VerifyApiEmailAction $verifyApiEmail): JsonResponse
+    public function verify(string $id, string $hash, VerifyApiEmailAction $verifyApiEmail): JsonResponse
     {
         $user = $verifyApiEmail->handle($id, $hash);
         $user->loadMissing(['permissions', 'roles.permissions']);

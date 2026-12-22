@@ -43,15 +43,15 @@ class SyncUserRolesTool extends Tool
         $user = $request->user();
         Gate::forUser($user)->authorize('assignToUsers', Role::class);
 
-        /** @var array{user_id: int, role_ids: array<int, int>} $validated */
+        /** @var array{user_id: string, role_ids: array<int, string>} $validated */
         $validated = $request->validate([
-            'user_id' => ['required', 'integer', 'min:1'],
+            'user_id' => ['required', 'uuid'],
             ...$this->roleIdListRules('role_ids'),
         ], [
-            'user_id.*' => 'Send user_id as a whole number from 1, such as 2 from list_users.',
-            'role_ids.present' => 'Send role_ids as a list of role ids, for example [1, 2] or [] to remove all roles.',
-            'role_ids.array' => 'Send role_ids as a list of role ids, for example [1, 2].',
-            'role_ids.*.integer' => 'Each entry in role_ids must be a numeric role id from list_roles.',
+            'user_id.*' => 'Send user_id as the id of a user from list_users.',
+            'role_ids.present' => 'Send role_ids as a list of role ids from list_roles, or [] to remove all roles.',
+            'role_ids.array' => 'Send role_ids as a list of role ids from list_roles.',
+            'role_ids.*.uuid' => 'Each entry in role_ids must be a role id from list_roles.',
             'role_ids.*.distinct' => 'Do not repeat the same role id in role_ids.',
             'role_ids.*.exists' => 'One or more role_ids do not exist. Call list_roles to see valid role ids.',
         ]);
@@ -62,7 +62,7 @@ class SyncUserRolesTool extends Tool
             return Response::error('No user with that id was found. Call list_users to see available user ids.');
         }
 
-        $roleIds = array_values(array_map('intval', $validated['role_ids']));
+        $roleIds = array_values($validated['role_ids']);
         $arguments = ['user_id' => $target->id, 'role_ids' => $roleIds];
 
         return $this->reportingDomainExceptions(fn (): Response|ResponseFactory => $confirmation->confirmBeforeActing(
@@ -80,7 +80,7 @@ class SyncUserRolesTool extends Tool
                     'user_id' => $target->id,
                     'user_name' => $target->name,
                     'roles' => array_values($target->roles->map(fn (Model $role): array => [
-                        'id' => (int) $role->getKey(),
+                        'id' => (string) $role->getKey(),
                         'name' => (string) $role->getAttribute('name'),
                     ])->all()),
                 ];
@@ -94,8 +94,8 @@ class SyncUserRolesTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'user_id' => $schema->integer()->description('The numeric id of the user to update, from list_users.')->required(),
-            'role_ids' => $schema->array()->items($schema->integer())->description('The complete list of role ids from list_roles the user should hold.')->required(),
+            'user_id' => $schema->string()->format('uuid')->description('The id of the user to update, from list_users.')->required(),
+            'role_ids' => $schema->array()->items($schema->string()->format('uuid'))->description('The complete list of role ids from list_roles the user should hold.')->required(),
             'confirmation_token' => $schema->string()->description('The confirmation_token from the summary, sent only after the user agrees.'),
         ];
     }
@@ -106,10 +106,10 @@ class SyncUserRolesTool extends Tool
     public function outputSchema(JsonSchema $schema): array
     {
         return [
-            'user_id' => $schema->integer(),
+            'user_id' => $schema->string()->format('uuid'),
             'user_name' => $schema->string(),
             'roles' => $schema->array()->items($schema->object([
-                'id' => $schema->integer()->required(),
+                'id' => $schema->string()->format('uuid')->required(),
                 'name' => $schema->string()->required(),
             ])),
             'confirmed' => $schema->boolean()->required(),

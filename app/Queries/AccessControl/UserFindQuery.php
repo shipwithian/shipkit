@@ -9,7 +9,7 @@ class UserFindQuery
     /**
      * Find one user by id with their roles loaded, or null when not found.
      */
-    public function handle(int $userId): ?User
+    public function handle(string $userId): ?User
     {
         return User::query()
             ->with('roles:id,name')

@@ -8,13 +8,14 @@ use App\Exceptions\ProtectedPermissionCannotBeDeleted;
 use App\Exceptions\ProtectedPermissionCannotBeRenamed;
 use App\Exceptions\ProtectionMarkerCannotBeChanged;
 use Database\Factories\PermissionFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Spatie\Permission\Models\Permission as SpatiePermission;
 
 /**
- * @property int $id
+ * @property string $id
  * @property bool $is_protected
  * @property int $roles_count
  * @property int $users_count
@@ -22,7 +23,7 @@ use Spatie\Permission\Models\Permission as SpatiePermission;
 class Permission extends SpatiePermission
 {
     /** @use HasFactory<PermissionFactory> */
-    use GuardsInvariants, HasFactory;
+    use GuardsInvariants, HasFactory, HasUuids;
 
     /**
      * Get the attributes that should be cast.

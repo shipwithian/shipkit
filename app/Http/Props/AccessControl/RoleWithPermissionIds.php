@@ -9,10 +9,10 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 final readonly class RoleWithPermissionIds
 {
     /**
-     * @param  list<int>  $permission_ids
+     * @param  list<string>  $permission_ids
      */
     public function __construct(
-        public int $id,
+        public string $id,
         public string $name,
         public bool $is_protected,
         public array $permission_ids,
@@ -27,7 +27,7 @@ final readonly class RoleWithPermissionIds
             id: $role->id,
             name: $role->name,
             is_protected: $role->is_protected,
-            permission_ids: array_values(array_map(intval(...), $role->permissions->modelKeys())),
+            permission_ids: array_values(array_map(strval(...), $role->permissions->modelKeys())),
         );
     }
 }

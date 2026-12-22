@@ -15,7 +15,7 @@ import type { PasskeyListItem } from '@/types';
 
 type Props = {
     passkey: PasskeyListItem;
-    onDelete: (id: number, onError: () => void) => void;
+    onDelete: (id: string, onError: () => void) => void;
 };
 
 export function PasskeyItem({ passkey, onDelete }: Props) {

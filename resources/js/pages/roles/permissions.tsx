@@ -25,7 +25,7 @@ export default function RolePermissions({
 }: RolePermissionsEditProps) {
     const form = useForm({ permissions: [...role.permission_ids] });
 
-    function togglePermission(permissionId: number, enabled: boolean): void {
+    function togglePermission(permissionId: string, enabled: boolean): void {
         form.setData(
             'permissions',
             enabled

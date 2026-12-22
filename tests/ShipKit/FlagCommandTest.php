@@ -79,7 +79,8 @@ it('refuses an unknown state or user', function (string $arguments, string $mess
         ->assertFailed();
 })->with([
     'a state' => ['maybe', 'The state is on or off'],
-    'a user' => ['on --user=999999', 'There is no user with id 999999'],
+    'an unknown user' => ['on --user=00000000-0000-7000-8000-000000000000', 'There is no user with id 00000000-0000-7000-8000-000000000000'],
+    'a user id that is not a UUID' => ['on --user=1', 'There is no user with id 1'],
 ]);
 
 it('reports each flag as on or off for the shared props, keyed by name', function () {

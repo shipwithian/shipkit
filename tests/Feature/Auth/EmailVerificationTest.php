@@ -62,7 +62,7 @@ test('email is not verified with invalid user id', function () {
     $verificationUrl = URL::temporarySignedRoute(
         'verification.verify',
         now()->addMinutes(60),
-        ['id' => 123, 'hash' => sha1($user->email)],
+        ['id' => '00000000-0000-7000-8000-000000000000', 'hash' => sha1($user->email)],
     );
 
     $this->actingAs($user)->get($verificationUrl);

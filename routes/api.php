@@ -38,6 +38,7 @@ AppDomains::group(AppDomains::appDomain(), function (): void {
                 ->name('api.v1.password.update');
 
             Route::get('email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+                ->whereUuid('id')
                 ->middleware(['signed', 'throttle:6,1'])
                 ->name('api.v1.email.verify');
 

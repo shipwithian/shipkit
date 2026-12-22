@@ -76,7 +76,8 @@ describe('users', function () {
             ->assertSessionHasErrors($field);
     })->with([
         'a search too long to mean anything' => [['search' => str_repeat('a', 101)], 'search'],
-        'a role that does not exist' => [['role' => 999999], 'role'],
+        'a role that does not exist' => [['role' => '00000000-0000-7000-8000-000000000000'], 'role'],
+        'a role id that is not a UUID' => [['role' => '1'], 'role'],
     ]);
 });
 

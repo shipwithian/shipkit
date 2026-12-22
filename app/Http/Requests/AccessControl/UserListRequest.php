@@ -18,8 +18,8 @@ class UserListRequest extends ListRequest
         ];
     }
 
-    public function roleId(): ?int
+    public function roleId(): ?string
     {
-        return $this->filled('role') ? $this->integer('role') : null;
+        return $this->filled('role') ? $this->string('role')->toString() : null;
     }
 }

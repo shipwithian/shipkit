@@ -11,7 +11,7 @@ use Spatie\Permission\PermissionRegistrar;
 class SyncRolePermissionsAction
 {
     /**
-     * @param  array<int, int>  $permissionIds
+     * @param  array<int, string>  $permissionIds
      */
     public function handle(Role $role, array $permissionIds, Channel $channel): void
     {
@@ -22,7 +22,7 @@ class SyncRolePermissionsAction
             ];
         }
 
-        $permissionIds = array_values(array_unique($permissionIds));
+        $permissionIds = array_values(array_unique(array_map(strtolower(...), $permissionIds)));
 
         DB::transaction(function () use ($role, $permissionIds): void {
             $role->permissions()->sync($permissionIds);

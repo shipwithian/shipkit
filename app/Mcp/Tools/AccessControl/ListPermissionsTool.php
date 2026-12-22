@@ -80,7 +80,7 @@ class ListPermissionsTool extends Tool
     {
         return [
             'permissions' => $schema->array()->items($schema->object([
-                'id' => $schema->integer()->required(),
+                'id' => $schema->string()->format('uuid')->required(),
                 'name' => $schema->string()->required(),
                 'is_protected' => $schema->boolean()->description('A system permission that cannot be renamed or deleted.')->required(),
                 'roles_count' => $schema->integer()->required(),
