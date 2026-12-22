@@ -129,4 +129,16 @@ describe('update', function () {
             ->put(route('users.roles.update', $user), ['roles' => []])
             ->assertSessionHasNoErrors());
     });
+
+    it('answers 404 for an id that is not a UUID', function () {
+        $this->actingAs(userWithPermissions(['assign roles']))
+            ->put('/settings/users/1/roles')
+            ->assertNotFound();
+    });
+
+    it('rejects a role id that is not a UUID', function () {
+        $this->actingAs(userWithPermissions(['assign roles']))
+            ->put(route('users.roles.update', User::factory()->create()), ['roles' => ['1']])
+            ->assertSessionHasErrors('roles.0');
+    });
 });

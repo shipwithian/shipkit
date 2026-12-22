@@ -195,4 +195,10 @@ describe('destroy', function () {
             ->delete(route('roles.destroy', $role))
             ->assertSessionHasNoErrors());
     });
+
+    it('answers 404 for an id that is not a UUID', function () {
+        $this->actingAs(userWithPermissions(['manage roles resource']))
+            ->delete('/settings/roles/1')
+            ->assertNotFound();
+    });
 });

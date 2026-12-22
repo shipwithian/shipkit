@@ -158,4 +158,10 @@ describe('destroy', function () {
             ->delete(route('permissions.destroy', $permission))
             ->assertSessionHasNoErrors());
     });
+
+    it('answers 404 for an id that is not a UUID', function () {
+        $this->actingAs(userWithPermissions(['manage permissions resource']))
+            ->delete('/settings/permissions/1')
+            ->assertNotFound();
+    });
 });

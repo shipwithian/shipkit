@@ -53,6 +53,15 @@ it('keeps a role the actor could not grant when it is left unchanged', function 
     expect($this->user->roles()->pluck('name')->sort()->values()->all())->toBe(['archiver', 'publisher']);
 });
 
+it('treats an uppercase id as the role the user already holds', function () {
+    $this->user->assignRole($this->archiver);
+
+    // The actor lacks the role's permission, so reading this as a change would be refused.
+    app(SyncUserRolesAction::class)->handle($this->actor, $this->user, [strtoupper($this->archiver->id)], Channel::web());
+
+    expect($this->user->roles()->pluck('name')->all())->toBe(['archiver']);
+});
+
 it('refuses a change mixing an allowed and a forbidden role without applying either', function () {
     try {
         app(SyncUserRolesAction::class)->handle($this->actor, $this->user, [$this->publisher->id, $this->archiver->id], Channel::web());

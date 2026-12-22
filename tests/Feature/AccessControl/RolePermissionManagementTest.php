@@ -28,6 +28,12 @@ describe('edit', function () {
                 ->where('role.name', 'editor')
                 ->has('permissions', count(SystemPermission::cases())));
     });
+
+    it('answers 404 for an id that is not a UUID', function () {
+        $this->actingAs(userWithPermissions(['assign permissions']))
+            ->get('/settings/roles/1/permissions')
+            ->assertNotFound();
+    });
 });
 
 describe('update', function () {
@@ -79,5 +85,11 @@ describe('update', function () {
         expectWebChannelLog('Role permissions synced', fn () => $this->actingAs(userWithPermissions(['assign permissions']))
             ->put(route('roles.permissions.update', $role), ['permissions' => [$permission->id]])
             ->assertSessionHasNoErrors());
+    });
+
+    it('rejects a permission id that is not a UUID', function () {
+        $this->actingAs(userWithPermissions(['assign permissions']))
+            ->put(route('roles.permissions.update', Role::factory()->create()), ['permissions' => ['1']])
+            ->assertSessionHasErrors('permissions.0');
     });
 });
