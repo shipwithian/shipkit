@@ -31,7 +31,7 @@ it('gives pages a tighter limit than the pieces they compose', function (string 
     'a page' => ['resources/js/pages/roles/index.tsx', 200],
     'a nested page' => ['resources/js/pages/settings/two-factor/show.tsx', 200],
     'a partial' => ['resources/js/pages/roles/partials/roles-table.tsx', 400],
-    'a shared component' => ['resources/js/components/app-header.tsx', 400],
+    'a shared component' => ['resources/js/components/app-sidebar.tsx', 400],
     'a hook' => ['resources/js/hooks/use-appearance.ts', 400],
     'a vendored UI primitive' => ['resources/js/components/ui/sidebar.tsx', null],
 ]);
