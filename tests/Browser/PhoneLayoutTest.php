@@ -5,19 +5,26 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 
+/**
+ * How many pixels of the open settings tab are past the edge of the tabs. Browsers scroll by whole
+ * pixels, so up to half a pixel can be, which nobody sees.
+ */
+const HIDDEN_TAB_PIXELS = <<<'JS'
+    (() => {
+        const nav = document.querySelector('nav[aria-label="Settings"]').getBoundingClientRect();
+        const tab = document.querySelector('nav[aria-label="Settings"] [aria-current="page"]').getBoundingClientRect();
+
+        return Math.max(0, nav.left - tab.left, tab.right - nav.right);
+    })()
+    JS;
+
 it('shows the open settings tab without sliding the tabs', function (string $route, string $tab) {
     $this->actingAs(protectedUser());
 
-    visit(route($route))->on()->mobile()
-        ->assertSeeIn('nav[aria-label="Settings"] [aria-current="page"]', $tab)
-        ->assertScript(<<<'JS'
-            (() => {
-                const nav = document.querySelector('nav[aria-label="Settings"]').getBoundingClientRect();
-                const tab = document.querySelector('nav[aria-label="Settings"] [aria-current="page"]').getBoundingClientRect();
+    $page = visit(route($route))->on()->mobile()
+        ->assertSeeIn('nav[aria-label="Settings"] [aria-current="page"]', $tab);
 
-                return tab.left >= nav.left && tab.right <= nav.right;
-            })()
-            JS, true);
+    expect($page->script(HIDDEN_TAB_PIXELS))->toBeLessThan(1);
 })->with([
     'the first' => ['profile.edit', 'Profile'],
     'a middle one' => ['roles.index', 'Roles'],
@@ -30,18 +37,15 @@ it('keeps the open settings tab in view when the web font arrives late and widen
     $page = visit(route('permissions.index'))->on()->mobile()
         ->assertPresent('nav[aria-label="Settings"] [aria-current="page"]');
 
-    $overflow = $page->script(<<<'JS'
+    $page->script(<<<'JS'
         (async () => {
-            const nav = document.querySelector('nav[aria-label="Settings"]');
             await document.fonts.ready;
-            nav.querySelectorAll('a').forEach((tab) => { tab.style.letterSpacing = '2px'; });
+            document.querySelectorAll('nav[aria-label="Settings"] a').forEach((tab) => { tab.style.letterSpacing = '2px'; });
             await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-
-            return nav.querySelector('[aria-current="page"]').getBoundingClientRect().right - nav.getBoundingClientRect().right;
         })()
         JS);
 
-    expect($overflow)->toBeLessThanOrEqual(0);
+    expect($page->script(HIDDEN_TAB_PIXELS))->toBeLessThan(1);
 });
 
 it('keeps the actions of every table row on the screen', function (string $route, string $button) {

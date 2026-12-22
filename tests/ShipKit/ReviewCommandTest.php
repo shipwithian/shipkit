@@ -403,6 +403,7 @@ it('hands the reviewers the diff, commits, and spec as files, so they need no sh
         && str_contains($process->command, '/spec.md')
         && str_contains($process->command, 'shipkit-standards-reviewer')
         && str_contains($process->command, 'shipkit-spec-reviewer')
+        && str_contains($process->command, 'each on the model its definition in .ai/agents pins')
         && str_contains($process->command, 'never blocks a push'));
 
     expect($written)->toContain('diff.patch', 'commits.txt', 'spec.md')
