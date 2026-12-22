@@ -112,7 +112,7 @@ Agents push through `php artisan shipkit:ship` alone, on the handoff evidence in
 
 ### What the review is for
 
-`shipkit:ship` reviews each push with `review-diff` in a fresh session that did not write the code. The review is feedback, not a gate: the tests prove correctness, and the review never holds up integration. It keeps the code consistent with the rules and vocabulary, checks that the change does what its ticket says, flags a weakened or removed check, test, or guidance as `fix-first`, and passes on what the next person to touch the code should know. Its findings arrive as one GitHub issue labelled `review`, fixed in the next increment.
+`shipkit:ship` reviews each push with `review-diff` in a fresh session that did not write the code. The review is feedback, not a gate: the tests prove correctness, and the review never holds up integration. It keeps the code consistent with the rules and vocabulary, checks that the change does what its ticket says, flags a weakened or removed check, test, or guidance as `fix-first`, and passes on what the next person to touch the code should know. Its findings arrive as one GitHub issue labelled `review` (from a cloud session, as a comment where its branch is merged), fixed in the next increment.
 
 ### When a decision needs a person
 

@@ -12,6 +12,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Symfony\Component\Process\ExecutableFinder;
@@ -179,11 +180,32 @@ class ShipCommand extends Command
             return self::SUCCESS;
         }
 
+        $this->waitForPushedHead($repository, $prNumber);
+
         if ($this->call('shipkit:review', ['--pr' => (string) $prNumber, '--publish' => true]) !== self::SUCCESS) {
             $this->components->warn("The pull request stands, but the review did not finish. Run it again: php artisan shipkit:review --pr={$prNumber} --publish");
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * GitHub can report a pull request's previous head for some seconds after a push, and the
+     * review would then read the previous commits.
+     */
+    private function waitForPushedHead(string $repository, int $pullRequest): void
+    {
+        $pushed = trim($this->git('rev-parse HEAD', 'reading the pushed commit'));
+
+        for ($attempt = 0; $attempt < 15; $attempt++) {
+            if (trim(Process::run("gh api repos/{$repository}/pulls/{$pullRequest} --jq .head.sha")->output()) === $pushed) {
+                return;
+            }
+
+            Sleep::for(2)->seconds();
+        }
+
+        $this->components->warn("GitHub still reports an older commit for pull request #{$pullRequest}, so the review may miss the newest one.");
     }
 
     /**

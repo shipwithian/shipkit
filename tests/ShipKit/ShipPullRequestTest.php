@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 
 uses(TestCase::class);
 
@@ -32,6 +33,7 @@ it('refuses pull request mode when checked out on the trunk', function () {
 });
 
 it('pushes a topic branch, opens a pull request, and runs a PR review when the project works through them', function (string $setting) {
+    Sleep::fake();
     config([$setting => true]);
     fakeShip([
         'git rev-parse --abbrev-ref HEAD' => Process::result("feat/order-total\n"),
@@ -40,6 +42,7 @@ it('pushes a topic branch, opens a pull request, and runs a PR review when the p
         "git log --reverse --format=%s 'origin/main..HEAD'" => Process::result("Add the order total\n"),
         "git log --reverse --format=%B 'origin/main..HEAD'" => Process::result("Add the order total\n\nCloses #41\n"),
         "gh api repos/acme/cafe/pulls -f 'title=Add the order total' -f 'head=feat/order-total' -f 'base=main' -f 'body=Add the order total\n\nCloses #41'" => Process::result((string) json_encode(['number' => 42, 'html_url' => 'https://github.com/acme/cafe/pull/42'])),
+        'gh api repos/acme/cafe/pulls/42 --jq .head.sha' => Process::sequence()->push(SHIP_BASE."\n")->push(SHIP_END."\n"),
         "gh api repos/acme/cafe/pulls/42 --jq '{base: .base.sha, head: .head.sha}'" => Process::result((string) json_encode([
             'base' => SHIP_BASE,
             'head' => SHIP_END,
@@ -55,6 +58,7 @@ it('pushes a topic branch, opens a pull request, and runs a PR review when the p
     Process::assertRan("git push --quiet --force-with-lease -u origin 'feat/order-total'");
     Process::assertRan("gh api repos/acme/cafe/pulls -f 'title=Add the order total' -f 'head=feat/order-total' -f 'base=main' -f 'body=Add the order total\n\nCloses #41'");
     Process::assertNotRan("git push --quiet origin 'HEAD:main'");
+    Sleep::assertSleptTimes(1);
 })->with(['shipkit.workflow.require_approval', 'shipkit.workflow.pull_requests']);
 
 it('reuses an existing open pull request when shipping a topic branch with --pr --review=later', function () {
