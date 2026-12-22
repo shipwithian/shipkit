@@ -103,7 +103,10 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                 (tabsBox.left + tabsBox.width / 2);
         });
 
-        observer.observe(openTab);
+        // Every tab, because a wider one before the open tab moves it without resizing it.
+        for (const tab of tabs.children) {
+            observer.observe(tab);
+        }
 
         return () => observer.disconnect();
     }, [page.component]);
