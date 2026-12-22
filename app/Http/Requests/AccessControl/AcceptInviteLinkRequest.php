@@ -37,4 +37,13 @@ class AcceptInviteLinkRequest extends FormRequest
             'email.unique' => __('Someone with this email already has an account.'),
         ];
     }
+
+    /**
+     * The invite page sends no referrer, so Laravel would fall back to the last page this browser
+     * opened, which may be another tab's.
+     */
+    protected function getRedirectUrl(): string
+    {
+        return route('invites.show', $this->route('token'));
+    }
 }

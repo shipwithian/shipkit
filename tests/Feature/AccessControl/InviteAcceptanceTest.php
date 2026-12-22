@@ -117,6 +117,16 @@ describe('store', function () {
         expect($inviteLink->fresh()->uses_count)->toBe(0);
     });
 
+    it('returns to the invite after a mistake, whatever other page was opened since', function () {
+        $inviteLink = InviteLink::factory()->create();
+        $this->get(route('invites.show', $inviteLink->token));
+        $this->get(route('login'));
+
+        $this->post(route('invites.store', $inviteLink->token), ['name' => ''])
+            ->assertSessionHasErrors('name')
+            ->assertRedirect(route('invites.show', $inviteLink->token));
+    });
+
     it('refuses accepting an expired or revoked invite link', function (Closure $makeInvite) {
         $inviteLink = $makeInvite();
 
