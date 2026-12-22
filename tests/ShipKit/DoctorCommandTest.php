@@ -188,7 +188,7 @@ it('fails when gh is not installed, since the review and the trunk ruleset need 
 });
 
 it('fails when gh is not signed in', function () {
-    fakeGitHub(['gh auth status' => Process::result('', 'You are not logged into any GitHub hosts.', 1)]);
+    fakeGitHub(['gh auth status' => Process::result('', 'You are not logged into any GitHub hosts.', 1), 'gh api repos/acme/cafe --jq .default_branch' => Process::result('', 'To get started, run: gh auth login', 4)]);
 
     $this->artisan('shipkit:doctor')
         ->expectsOutputToContain('gh auth login')

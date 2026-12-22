@@ -63,6 +63,9 @@ return [
     | require_approval: opt into pre-merge human approval (for compliance or onboarding juniors).
     | When true, `shipkit:doctor --fix` requires pull request approvals and passing CI checks on the
     | trunk, and `shipkit:ship` pushes a topic branch and opens or updates a pull request.
+    | pull_requests: `shipkit:ship` pushes the current branch and opens or updates a pull request,
+    | without requiring an approval. On by default in a Claude Code cloud session, where many
+    | sessions work at once and each may push only its own branch.
     | approvals: required approving review count when `require_approval` is true.
     | approval_bypass_actors: optional GitHub ruleset bypass_actors entries (e.g. maintainers who
     | may still push directly to the trunk while others go through pull request approval).
@@ -72,6 +75,7 @@ return [
     'workflow' => [
         'trunk' => env('SHIPKIT_TRUNK', 'main'),
         'require_approval' => (bool) env('SHIPKIT_REQUIRE_APPROVAL', false),
+        'pull_requests' => (bool) env('SHIPKIT_PULL_REQUESTS', env('CLAUDE_CODE_REMOTE', false)),
         'approvals' => (int) env('SHIPKIT_APPROVALS', 1),
         'approval_bypass_actors' => [],
     ],

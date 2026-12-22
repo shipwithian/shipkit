@@ -192,15 +192,15 @@ class ReviewCommand extends Command
      */
     private function pullRequestRange(string $repository, int $pr): array
     {
-        $raw = $this->gh('gh pr view '.escapeshellarg((string) $pr).' --repo '.escapeshellarg($repository).' --json baseRefOid,headRefOid', "reading pull request #{$pr}");
+        $raw = $this->gh("gh api repos/{$repository}/pulls/{$pr} --jq ".escapeshellarg('{base: .base.sha, head: .head.sha}'), "reading pull request #{$pr}");
         $decoded = json_decode($raw, true);
 
-        if (! is_array($decoded) || ! is_string($decoded['baseRefOid'] ?? null) || ! is_string($decoded['headRefOid'] ?? null) || $decoded['baseRefOid'] === '' || $decoded['headRefOid'] === '') {
+        if (! is_array($decoded) || ! is_string($decoded['base'] ?? null) || ! is_string($decoded['head'] ?? null) || $decoded['base'] === '' || $decoded['head'] === '') {
             throw new RuntimeException("GitHub did not return base and head commits for pull request #{$pr}.");
         }
 
-        $base = $decoded['baseRefOid'];
-        $head = $decoded['headRefOid'];
+        $base = $decoded['base'];
+        $head = $decoded['head'];
 
         if (Process::run('git cat-file -e '.escapeshellarg("{$base}^{commit}"))->failed()) {
             $this->git('fetch --quiet origin '.escapeshellarg($base), "fetching base commit {$base}");
@@ -360,7 +360,7 @@ class ReviewCommand extends Command
 
             try {
                 if ($pullRequest !== null) {
-                    $publishedUrl = trim($this->gh('gh pr comment '.escapeshellarg((string) $pullRequest).' --repo '.escapeshellarg($repository).' --body-file '.escapeshellarg((string) $file), "commenting on pull request #{$pullRequest}"));
+                    $publishedUrl = trim($this->gh("gh api repos/{$repository}/issues/{$pullRequest}/comments -F ".escapeshellarg("body=@{$file}").' --jq .html_url', "commenting on pull request #{$pullRequest}"));
                 } else {
                     $assignee = $this->resolveAssignee($repository, $end);
                     $createCommand = 'gh issue create --repo '.escapeshellarg($repository).' --label '.self::ISSUE_LABEL.' --title '.escapeshellarg("Review findings for {$short}").' --body-file '.escapeshellarg((string) $file);

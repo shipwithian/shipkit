@@ -73,7 +73,7 @@ it('only references repository paths that exist', function () {
     expect($broken)->toBeEmpty(implode(PHP_EOL, $broken));
 });
 
-it('describes the trunk workflow, not pull requests', function () {
+it('describes the trunk workflow, with pull requests only for cloud sessions, outside contributors, and opt-in approval', function () {
     $leftovers = [];
 
     foreach (agentDocuments() as $document) {
@@ -82,10 +82,10 @@ it('describes the trunk workflow, not pull requests', function () {
 
         foreach (file($document) ?: [] as $number => $line) {
             if ($relative === '.ai/rules/branches.md' && preg_match('/^## /', $line) === 1) {
-                $inOptInSection = str_starts_with(trim($line), '## Outside contributors and opt-in approval');
+                $inOptInSection = Str::startsWith(trim($line), ['## Outside contributors and opt-in approval', '## Cloud sessions']);
             }
 
-            $checked = preg_replace('/\b(?:no|without) pull requests\b/i', '', $line) ?? $line;
+            $checked = preg_replace('/\b(?:no|without) pull requests\b(?:, except from a Claude Code cloud session)?/i', '', $line) ?? $line;
             $pattern = $inOptInSection
                 ? '/merge requests?|CODEOWNERS|GitLab/i'
                 : '/\bPRs?\b|pull requests?|merge requests?|CODEOWNERS|GitLab/i';

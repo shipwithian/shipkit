@@ -275,7 +275,7 @@ class DoctorCommand extends Command
             return;
         }
 
-        if (Process::run('gh auth status')->failed()) {
+        if (! $this->gitHubSignedIn($repository)) {
             $this->problem('gh is not signed in, so `shipkit:ship` cannot publish its review and these GitHub settings cannot be checked. Run `gh auth login`.');
 
             return;

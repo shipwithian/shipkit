@@ -36,6 +36,10 @@ gh api repos/OWNER/REPO/rulesets --method POST --input - <<'EOF'
 EOF
 ```
 
+## Parallel cloud sessions
+
+In a Claude Code cloud session `php artisan shipkit:ship` pushes the session's branch and opens or updates a pull request, with no approval required: `shipkit.workflow.pull_requests` is on by default there. Merging it pushes to the trunk, where CI runs again and deploys. Set `SHIPKIT_PULL_REQUESTS=true` or `false` to choose it elsewhere. Give each session one `ready-for-agent` issue; the `branches` rule tells it how to see what the others are working on.
+
 ## Team-funded CI reviews
 
 By default (`SHIPKIT_SHIP_REVIEW=now`), `shipkit:ship` runs `shipkit:review` locally using each developer's `claude` or `codex` account. Teams that prefer centralized billing can switch to CI-hosted reviews:

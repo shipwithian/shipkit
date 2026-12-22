@@ -19,13 +19,14 @@ use Symfony\Component\Process\ExecutableFinder;
 /**
  * Integrates the commits on the trunk, or on a short-lived local branch, the one way a change
  * reaches the trunk: rebase onto the trunk, run every check with `composer ci:check`, push to the
- * trunk, then review what was pushed. A branch is never pushed as a branch. The checks are the
+ * trunk, then review what was pushed. The checks are the
  * gate, so a red check pushes nothing. The review is feedback, not a gate: it runs after the push,
  * and its findings are fixed in the next increment. CI on the trunk then decides the deploy.
+ * In a cloud session, or with --pr, it pushes the branch and opens a pull request instead.
  */
 #[Signature('shipkit:ship
     {--review= : now reviews locally right after the push, ci leaves it to GitHub Actions, later leaves it to shipkit:review; shipkit.ship.review by default}
-    {--pr : Push the current topic branch and open or update a pull request instead of pushing to the trunk (enabled automatically when shipkit.workflow.require_approval is true)}')]
+    {--pr : Push the current topic branch and open or update a pull request instead of pushing to the trunk (the default when shipkit.workflow.require_approval or shipkit.workflow.pull_requests is true, as in a cloud session)}')]
 #[Description('Rebase onto the trunk, run every check, push, and review what was pushed')]
 class ShipCommand extends Command
 {
@@ -55,7 +56,9 @@ class ShipCommand extends Command
     {
         $trunk = (string) config('shipkit.workflow.trunk', 'main');
         $review = $this->stringOption('review') ?? (string) config('shipkit.ship.review', 'now');
-        $usePullRequest = (bool) $this->option('pr') || (bool) config('shipkit.workflow.require_approval', false);
+        $usePullRequest = (bool) $this->option('pr')
+            || (bool) config('shipkit.workflow.require_approval', false)
+            || (bool) config('shipkit.workflow.pull_requests', false);
 
         try {
             if (! in_array($review, ['now', 'ci', 'later'], true)) {
@@ -179,41 +182,60 @@ class ShipCommand extends Command
     }
 
     /**
+     * Uses gh's REST calls, because cloud sessions refuse the GraphQL ones behind `gh pr`.
+     *
      * @return array{0: int, 1: string, 2: bool} [number, url, created]
      */
     private function openOrFindPullRequest(string $repository, string $trunk, string $branch): array
     {
-        $existing = Process::run('gh pr view '.escapeshellarg($branch).' --repo '.escapeshellarg($repository).' --json number,url');
+        $query = http_build_query(['state' => 'open', 'base' => $trunk, 'head' => Str::before($repository, '/').":{$branch}"]);
+        $existing = Process::run('gh api '.escapeshellarg("repos/{$repository}/pulls?{$query}"));
 
-        if ($existing->successful()) {
-            $decoded = json_decode($existing->output(), true);
-
-            if (is_array($decoded) && is_int($decoded['number'] ?? null) && is_string($decoded['url'] ?? null) && $decoded['url'] !== '') {
-                return [$decoded['number'], $decoded['url'], false];
-            }
+        if ($existing->failed()) {
+            throw new RuntimeException("Could not look for a pull request for `{$branch}`: ".trim($existing->errorOutput()));
         }
 
-        $created = Process::run('gh pr create --repo '.escapeshellarg($repository).' --base '.escapeshellarg($trunk).' --head '.escapeshellarg($branch).' --fill');
+        $open = json_decode($existing->output(), true);
+        $found = is_array($open) ? $this->pullRequest($open[0] ?? null) : null;
+
+        if ($found !== null) {
+            return [...$found, false];
+        }
+
+        $range = escapeshellarg("origin/{$trunk}..HEAD");
+        $title = Str::before(trim($this->git("log --reverse --format=%s {$range}", 'reading the commit subjects')), "\n");
+        $body = trim($this->git("log --reverse --format=%B {$range}", 'reading the commit messages'));
+
+        $created = Process::run("gh api repos/{$repository}/pulls -f ".escapeshellarg("title={$title}").' -f '.escapeshellarg("head={$branch}").' -f '.escapeshellarg("base={$trunk}").' -f '.escapeshellarg("body={$body}"));
 
         if ($created->failed()) {
             throw new RuntimeException("Could not open a pull request for `{$branch}`: ".trim($created->errorOutput()));
         }
 
-        $url = trim($created->output());
+        $opened = $this->pullRequest(json_decode($created->output(), true))
+            ?? throw new RuntimeException("GitHub created a pull request for `{$branch}`, but its number could not be read.");
 
-        if (preg_match('/\/pull\/(\d+)\b/', $url, $match) === 1) {
-            return [(int) $match[1], $url, true];
-        }
+        return [...$opened, true];
+    }
 
-        throw new RuntimeException("GitHub created a pull request for `{$branch}`, but its number could not be read from: {$url}");
+    /**
+     * @return array{0: int, 1: string}|null [number, url]
+     */
+    private function pullRequest(mixed $decoded): ?array
+    {
+        return is_array($decoded) && is_int($decoded['number'] ?? null) && is_string($decoded['html_url'] ?? null)
+            ? [$decoded['number'], $decoded['html_url']]
+            : null;
     }
 
     private function ensureGitHubReady(ExecutableFinder $executables): void
     {
+        $repository = $this->gitHubRepository();
+
         $missing = match (true) {
             $executables->find('gh') === null => 'gh is not installed (https://cli.github.com).',
-            $this->gitHubRepository() === null => 'The origin remote is not on GitHub, so a pull request cannot be opened.',
-            Process::run('gh auth status')->failed() => 'gh is not signed in: run `gh auth login`.',
+            $repository === null => 'The origin remote is not on GitHub, so a pull request cannot be opened.',
+            ! $this->gitHubSignedIn($repository) => 'gh is not signed in: run `gh auth login`.',
             default => null,
         };
 
@@ -259,7 +281,7 @@ class ShipCommand extends Command
             $review === 'now' && $installed === [] => $runners->missingGuidance($chain),
             $executables->find('gh') === null => 'gh is not installed (https://cli.github.com).',
             $repository === null => 'The origin remote is not on GitHub, so there is nowhere to publish the review.',
-            Process::run('gh auth status')->failed() => 'gh is not signed in: run `gh auth login`.',
+            ! $this->gitHubSignedIn($repository) => 'gh is not signed in: run `gh auth login`.',
             default => null,
         };
 
