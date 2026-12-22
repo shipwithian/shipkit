@@ -493,6 +493,7 @@ function fakeGitHub(array $overrides = []): void
         'gh api repos/acme/cafe/labels/review --jq .name' => Process::result("review\n"),
         'gh api repos/acme/cafe/branches/staging --jq .name' => Process::result('', 'gh: Branch not found (HTTP 404)', 1),
         'gh issue list *' => Process::result("[]\n"),
+        "gh api --paginate 'repos/acme/cafe/commits/*/pulls' *" => Process::result(),
         'git rev-parse --verify *' => Process::result('', '', 1),
         "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result("LARAVEL_CLOUD_DEPLOY_HOOK\n"),
         ...$overrides,

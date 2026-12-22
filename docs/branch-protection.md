@@ -50,7 +50,7 @@ By default (`SHIPKIT_SHIP_REVIEW=now`), `shipkit:ship` runs `shipkit:review` loc
 
 ## Auditing unreviewed pushes
 
-If a teammate runs a plain `git push` instead of `php artisan shipkit:ship` (or forgets a `--review=later` backfill), `.github/workflows/review-audit.yml` runs `php artisan shipkit:review-audit` on `github.event.before` (on each push) and on the configured trunk once a day, flagging any commit past the 45-minute grace window that lacks a `shipkit/review` commit status without blocking deploys. `php artisan shipkit:doctor` also prints a non-blocking warning if `origin/<trunk>` is unreviewed past the grace window.
+If a teammate runs a plain `git push` instead of `php artisan shipkit:ship` (or forgets a `--review=later` backfill), `.github/workflows/review-audit.yml` runs `php artisan shipkit:review-audit` on `github.event.before` (on each push) and on the configured trunk once a day, flagging any commit past the 45-minute grace window that lacks a `shipkit/review` commit status without blocking deploys. A merged pull request also passes when a review comment on it names its last commit, which is how a cloud session records its review. `php artisan shipkit:doctor` also prints a non-blocking warning if `origin/<trunk>` is unreviewed past the grace window.
 
 ## Opt-in pre-merge human approval
 

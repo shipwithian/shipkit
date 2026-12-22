@@ -81,6 +81,8 @@ it('refuses invalid --pr values or combining --pr with a positional range', func
 ]);
 
 it('finishes a pull request review, and says so, when a cloud session may not set the status', function () {
+    $commentBody = null;
+
     fakeReview([], [
         "gh api repos/acme/cafe/pulls/42 --jq '{base: .base.sha, head: .head.sha}'" => Process::result((string) json_encode([
             'base' => REVIEW_BASE,
@@ -89,8 +91,11 @@ it('finishes a pull request review, and says so, when a cloud session may not se
         "git cat-file -e '".REVIEW_BASE."^{commit}'" => Process::result(),
         "git cat-file -e '".REVIEW_END."^{commit}'" => Process::result(),
         'gh api repos/acme/cafe/statuses/*' => Process::result('', 'HTTP 403', 1),
+        'gh api repos/acme/cafe/issues/42/comments *' => captureIssueBody($commentBody, "https://github.com/acme/cafe/pull/42#issuecomment-1\n"),
     ]);
 
     expect(Artisan::call('shipkit:review', ['--pr' => '42', '--publish' => true]))->toBe(0)
         ->and(Artisan::output())->toContain('Could not set shipkit/review')->toContain('GitHub refused the shipkit/review status');
+
+    expect($commentBody)->toContain('no findings')->toContain('<!-- shipkit:review head='.REVIEW_END.' -->');
 });

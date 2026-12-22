@@ -47,8 +47,19 @@ class ReviewCommand extends Command
 
     private bool $statusRefused = false;
 
+    /**
+     * The hidden line of a pull request's review comment naming the commit it reviewed, which
+     * `shipkit:review-audit` accepts in place of the status a cloud session may not set.
+     */
+    public static function headMarker(string $sha): string
+    {
+        return "<!-- shipkit:review head={$sha} -->";
+    }
+
     public function handle(ExecutableFinder $executables, ReviewRunners $runners, IssueSpec $issues): int
     {
+        $this->statusRefused = false;
+
         try {
             $pullRequest = $this->pullRequestOption();
             $chain = $runners->chain();
@@ -355,6 +366,7 @@ class ReviewCommand extends Command
 
             $body = implode("\n\n", array_filter([
                 self::ISSUE_MARKER,
+                $pullRequest === null ? null : self::headMarker($end),
                 $intro,
                 $unreadableIssue === null ? null : "> [!WARNING]\n> ".$this->unreadableSpecWarning($unreadableIssue),
                 implode("\n", array_map(fn (array $finding): string => "- [ ] **{$finding['severity']}:** {$finding['summary']}", $toChange)),
@@ -367,7 +379,7 @@ class ReviewCommand extends Command
 
             try {
                 if ($pullRequest !== null) {
-                    $publishedUrl = trim($this->gh("gh api repos/{$repository}/issues/{$pullRequest}/comments -F ".escapeshellarg("body=@{$file}").' --jq .html_url', "commenting on pull request #{$pullRequest}"));
+                    $publishedUrl = $this->commentOnPullRequest($repository, $pullRequest, $body);
                 } else {
                     $assignee = $this->resolveAssignee($repository, $end);
                     $createCommand = 'gh issue create --repo '.escapeshellarg($repository).' --label '.self::ISSUE_LABEL.' --title '.escapeshellarg("Review findings for {$short}").' --body-file '.escapeshellarg((string) $file);
@@ -388,10 +400,17 @@ class ReviewCommand extends Command
         try {
             $this->gh("gh api repos/{$repository}/statuses/{$end} -f state={$state} -f context=".self::STATUS_CONTEXT.' -f '.escapeshellarg("description={$statusDescription}").($publishedUrl === null ? '' : ' -f '.escapeshellarg("target_url={$publishedUrl}")), 'setting the '.self::STATUS_CONTEXT.' status');
         } catch (RuntimeException $exception) {
-            // A cloud session may not set statuses. The pull request comment still carries the review.
-            if ($pullRequest === null) {
+            // A cloud session may not set statuses, so a comment on the pull request records the review.
+            if ($pullRequest === null || $publishRefused !== null) {
                 throw $exception;
             }
+
+            $publishedUrl ??= $this->commentOnPullRequest($repository, $pullRequest, implode("\n\n", [
+                self::ISSUE_MARKER,
+                self::headMarker($end),
+                'Reviewed `'.substr($base, 0, 7).'..'.substr($end, 0, 7).'` in a fresh session that did not write the code: '.$this->summary($review['findings']).'.',
+                "<details><summary>Full report</summary>\n\n{$review['report']}\n\n</details>",
+            ]));
 
             $this->statusRefused = true;
         }
@@ -401,6 +420,18 @@ class ReviewCommand extends Command
         }
 
         return $publishedUrl;
+    }
+
+    private function commentOnPullRequest(string $repository, int $pullRequest, string $body): string
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'shipkit-review-');
+        file_put_contents($file, $body);
+
+        try {
+            return trim($this->gh("gh api repos/{$repository}/issues/{$pullRequest}/comments -F ".escapeshellarg("body=@{$file}").' --jq .html_url', "commenting on pull request #{$pullRequest}"));
+        } finally {
+            @unlink($file);
+        }
     }
 
     private function statusDescription(string $summary, ?string $unreadableIssue): string

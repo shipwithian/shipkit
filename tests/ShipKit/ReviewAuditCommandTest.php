@@ -22,6 +22,7 @@ function fakeReviewAudit(int $ageMinutes = 90, int $statusCount = 1, array $over
         "git rev-parse --verify 'origin/main^{commit}'" => Process::result(AUDIT_COMMIT."\n"),
         "git show -s --format=%ct '".AUDIT_COMMIT."'" => Process::result((now()->getTimestamp() - $ageMinutes * 60)."\n"),
         'gh api repos/acme/cafe/commits/'.AUDIT_COMMIT.'/statuses --jq \'[.[] | select(.context == "shipkit/review")] | length\'' => Process::result("{$statusCount}\n"),
+        "gh api --paginate 'repos/acme/cafe/commits/*/pulls' *" => Process::result(),
         "git rev-parse --verify '".AUDIT_COMMIT."^'" => Process::result(AUDIT_PARENT."\n"),
         ...$overrides,
     ]);
@@ -65,6 +66,24 @@ it('fails and prints a backfill command when an older commit has no shipkit/revi
         ->toContain('Commit 4a3821c on acme/cafe is 90 minutes old and has no shipkit/review status')
         ->toContain('php artisan shipkit:review '.AUDIT_PARENT.'..'.AUDIT_COMMIT.' --publish');
 });
+
+it('accepts the merge of a pull request only when a review comment names its last commit', function (string $comments, bool $passes) {
+    $head = str_repeat('b', 40);
+
+    fakeReviewAudit(ageMinutes: 90, statusCount: 0, overrides: [
+        "gh api --paginate 'repos/acme/cafe/commits/*/pulls' *" => Process::result("42 {$head}\n"),
+        "gh api --paginate 'repos/acme/cafe/issues/42/comments?per_page=100' *" => Process::result($comments),
+    ]);
+
+    expect(Artisan::call('shipkit:review-audit'))->toBe($passes ? 0 : 1);
+
+    Process::assertRan(fn ($process) => str_contains($process->command, '/issues/42/comments')
+        && str_contains($process->command, "<!-- shipkit:review head={$head} -->")
+        && str_contains($process->command, 'IN("OWNER", "MEMBER", "COLLABORATOR")'));
+})->with([
+    'reviewed' => ["991\n", true],
+    'not reviewed' => ['', false],
+]);
 
 it('audits an explicit commit ref and respects --grace=0', function () {
     fakeReviewAudit(ageMinutes: 2, statusCount: 0, overrides: [
