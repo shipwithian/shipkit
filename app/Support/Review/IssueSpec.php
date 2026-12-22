@@ -5,9 +5,8 @@ namespace App\Support\Review;
 use Illuminate\Support\Facades\Process;
 
 /**
- * Fetches a GitHub issue as JSON and renders it as markdown for the review's `spec.md`. Using
- * `--json` avoids `gh issue view --comments`, which silently writes empty output when stdout is
- * not a TTY.
+ * Fetches a GitHub issue and its comments and renders them as markdown for the review's `spec.md`.
+ * It uses gh's REST calls, because cloud sessions refuse the GraphQL ones behind `gh issue`.
  */
 class IssueSpec
 {
@@ -17,17 +16,19 @@ class IssueSpec
      */
     public function fetch(string $issue): IssueSpecResult
     {
-        $result = Process::run('gh issue view '.escapeshellarg($issue).' --json title,body,comments');
+        $path = "repos/{owner}/{repo}/issues/{$issue}";
+        $result = Process::run('gh api '.escapeshellarg($path));
+        $comments = $result->failed() ? $result : Process::run('gh api '.escapeshellarg("{$path}/comments?per_page=100"));
 
-        if ($result->failed()) {
+        if ($comments->failed()) {
             return new IssueSpecResult(
                 contents: $this->unreadable($issue),
                 readable: false,
-                reason: $this->firstLine($result->errorOutput()),
+                reason: $this->firstLine($comments->errorOutput()),
             );
         }
 
-        $rendered = $this->render($issue, json_decode($result->output(), true));
+        $rendered = $this->render($issue, json_decode($result->output(), true), json_decode($comments->output(), true));
 
         if ($rendered === null) {
             return new IssueSpecResult(
@@ -43,7 +44,7 @@ class IssueSpec
         );
     }
 
-    private function render(string $issue, mixed $decoded): ?string
+    private function render(string $issue, mixed $decoded, mixed $comments): ?string
     {
         if (! is_array($decoded) || ! is_string($decoded['title'] ?? null)) {
             return null;
@@ -54,7 +55,7 @@ class IssueSpec
             trim((string) ($decoded['body'] ?? '')),
         ];
 
-        $comments = $this->renderComments($decoded['comments'] ?? null);
+        $comments = $this->renderComments($comments);
 
         if ($comments !== '') {
             $sections[] = "## Comments\n\n{$comments}";
@@ -76,8 +77,8 @@ class IssueSpec
                 continue;
             }
 
-            $author = is_array($comment['author'] ?? null) && is_string($comment['author']['login'] ?? null)
-                ? $comment['author']['login']
+            $author = is_array($comment['user'] ?? null) && is_string($comment['user']['login'] ?? null)
+                ? $comment['user']['login']
                 : 'unknown';
             $body = trim((string) ($comment['body'] ?? ''));
 

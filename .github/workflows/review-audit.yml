@@ -15,6 +15,9 @@ on:
 permissions:
   contents: read
   statuses: read
+  # A cloud session records its review as a comment on the pull request.
+  issues: read
+  pull-requests: read
 
 jobs:
   audit:

@@ -13,7 +13,8 @@ use RuntimeException;
 use Symfony\Component\Process\ExecutableFinder;
 
 /**
- * Audits whether a commit on the trunk carries a `shipkit/review` commit status on GitHub once it
+ * Audits whether a commit on the trunk carries a `shipkit/review` commit status on GitHub, or merged
+ * a pull request whose last commit was reviewed in a comment (as a cloud session does), once it
  * is past the grace window, catching direct `git push` bypasses or forgotten `--review=later`
  * runs without falsely flagging an in-flight local review.
  */
@@ -47,7 +48,7 @@ class ReviewAuditCommand extends Command
             }
 
             if ($result->reviewed) {
-                $this->components->info("Commit {$short} has a ".ReviewCommand::STATUS_CONTEXT.' status.');
+                $this->components->info("Commit {$short} has a ".ReviewCommand::STATUS_CONTEXT.' status, or a review on the pull request it merged.');
 
                 return self::SUCCESS;
             }

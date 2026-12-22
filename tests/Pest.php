@@ -374,26 +374,23 @@ function reviewerFinds(array $findings, string $report = "## Standards\n\nThe re
 }
 
 /**
- * Fake JSON returned by `gh issue view <n> --json title,body,comments`.
- *
- * @param  list<array{author: array{login: string}, body: string}>  $comments
+ * Fake the issue GitHub's REST API returns.
  */
-function fakeIssueSpec(string $title, string $body = '', array $comments = []): FakeProcessResult
+function fakeIssueSpec(string $title, string $body = ''): FakeProcessResult
 {
     return Process::result((string) json_encode([
         'title' => $title,
         'body' => $body,
-        'comments' => $comments,
     ]));
 }
 
 /**
- * Fake `gh issue create` or `gh pr comment` while capturing the markdown written to `--body-file`.
+ * Fake `gh issue create` or a pull request comment while capturing the markdown in its body file.
  */
 function captureIssueBody(?string &$body, string $url = "https://github.com/acme/cafe/issues/90\n"): Closure
 {
     return function ($process) use (&$body, $url): FakeProcessResult {
-        if (preg_match("/--body-file '([^']+)'/", $process->command, $match)) {
+        if (preg_match("/(?:--body-file '|'body=@)([^']+)'/", $process->command, $match)) {
             $body = (string) file_get_contents($match[1]);
         }
 
@@ -422,7 +419,8 @@ function fakeReview(array $findings = [], array $overrides = []): void
         'git diff '.REVIEW_BASE.' '.REVIEW_END => Process::result("diff --git a/app/Models/Order.php b/app/Models/Order.php\n+// a change\n"),
         "git log --format='%h %s%n%n%b' {$range}" => Process::result("4a3821c Add the order total\n\nRefs #41\n"),
         'git diff --name-only '.REVIEW_BASE.' '.REVIEW_END => Process::result("app/Models/Order.php\n"),
-        "gh issue view '41' --json title,body,comments" => fakeIssueSpec('the spec', 'Implement the order total.'),
+        "gh api 'repos/{owner}/{repo}/issues/41'" => fakeIssueSpec('the spec', 'Implement the order total.'),
+        "gh api 'repos/{owner}/{repo}/issues/41/comments?per_page=100'" => Process::result('[]'),
         'claude -p *' => reviewerFinds($findings),
         'git remote get-url origin' => Process::result("git@github.com:acme/cafe.git\n"),
         'gh api repos/acme/cafe/commits/'.REVIEW_END.' --jq .author.login' => Process::result("alice\n"),
@@ -474,6 +472,7 @@ function fakeShip(array $overrides = []): void
         'gh api repos/acme/cafe/commits/'.SHIP_END.' --jq .author.login' => Process::result("alice\n"),
         'gh api repos/acme/cafe/statuses/*' => Process::result(),
         'git rebase --abort' => Process::result(),
+        'git remote prune origin' => Process::result(),
         ...$overrides,
     ]);
 }
@@ -494,6 +493,7 @@ function fakeGitHub(array $overrides = []): void
         'gh api repos/acme/cafe/labels/review --jq .name' => Process::result("review\n"),
         'gh api repos/acme/cafe/branches/staging --jq .name' => Process::result('', 'gh: Branch not found (HTTP 404)', 1),
         'gh issue list *' => Process::result("[]\n"),
+        "gh api --paginate 'repos/acme/cafe/commits/*/pulls' *" => Process::result(),
         'git rev-parse --verify *' => Process::result('', '', 1),
         "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result("LARAVEL_CLOUD_DEPLOY_HOOK\n"),
         ...$overrides,

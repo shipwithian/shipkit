@@ -428,7 +428,7 @@ Local mail goes to [Mailpit](https://mailpit.axllent.org) on `127.0.0.1:1025`. W
 
 ## Trunk and deploys
 
-A ShipKit project has one branch, `main`, and no pull requests. Every change reaches it as a small increment:
+A ShipKit project has one branch, `main`, and no pull requests (a Claude Code cloud session opens one, so several can work at once). Every change reaches it as a small increment:
 
 ```mermaid
 flowchart LR

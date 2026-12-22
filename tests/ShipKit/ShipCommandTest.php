@@ -45,6 +45,7 @@ beforeEach(function () {
     config([
         'shipkit.workflow.trunk' => 'main',
         'shipkit.workflow.require_approval' => false,
+        'shipkit.workflow.pull_requests' => false,
         'shipkit.ship.batch_lines' => 400,
         'shipkit.ship.review' => 'now',
         'shipkit.review.runner' => 'claude',
@@ -121,7 +122,7 @@ it('refuses to ship, before checking or pushing anything, when the review could 
 
         return [];
     }, 'gh is not installed'],
-    'gh signed out' => [fn (): array => ['gh auth status' => Process::result('', 'You are not logged into any GitHub hosts.', 1)], 'gh is not signed in'],
+    'gh signed out' => [fn (): array => ['gh auth status' => Process::result('', 'You are not logged into any GitHub hosts.', 1), 'gh api repos/acme/cafe --jq .default_branch' => Process::result('', 'To get started, run: gh auth login', 4)], 'gh is not signed in'],
     'origin not on GitHub' => [fn (): array => ['git remote get-url origin' => Process::result("git@gitlab.com:acme/cafe.git\n")], 'origin remote is not on GitHub'],
 ]);
 
@@ -135,7 +136,7 @@ it('names shipkit:doctor --fix and --review=later when the review could not run'
 
 it('ships without claude or gh when the review is left for later', function () {
     shipWithout('claude', 'gh');
-    fakeShip(['gh auth status' => Process::result('', 'You are not logged into any GitHub hosts.', 1)]);
+    fakeShip(['gh auth status' => Process::result('', 'You are not logged into any GitHub hosts.', 1), 'gh api repos/acme/cafe --jq .default_branch' => Process::result('', 'To get started, run: gh auth login', 4)]);
 
     $this->artisan('shipkit:ship --review=later')
         ->expectsOutputToContain('Pushed 2 commits to main')

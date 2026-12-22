@@ -9,9 +9,23 @@ Every change goes to one branch, the trunk: `php artisan config:show shipkit.wor
 
 ## Ship each increment
 
-Work on the trunk, or on a short-lived local branch: a worktree, or a branch you cut for a few hours. Commit one working step at a time, each with its test, and ship it with `php artisan shipkit:ship`, which rebases onto the trunk, runs `composer ci:check`, pushes, and then reviews what it pushed. A red check pushes nothing: fix it and ship again. From a branch, `shipkit:ship` pushes to the trunk, never to the branch: a branch stays local, lives a few hours, and is shipped at least daily, and `shipkit:ship` warns when the oldest commit it ships, from a branch or the trunk, is older than `shipkit.ship.max_age_hours`. When `shipkit:ship` warns that the batch is big, ship the next change in smaller steps.
+Work on the trunk, or on a short-lived local branch: a worktree, or a branch you cut for a few hours. Commit one working step at a time, each with its test, and ship it with `php artisan shipkit:ship`, which rebases onto the trunk, runs `composer ci:check`, pushes, and then reviews what it pushed. A red check pushes nothing: fix it and ship again. From a branch, `shipkit:ship` pushes to the trunk, never to the branch (except in a cloud session, below): a branch stays local, lives a few hours, and is shipped at least daily, and `shipkit:ship` warns when the oldest commit it ships, from a branch or the trunk, is older than `shipkit.ship.max_age_hours`. When `shipkit:ship` warns that the batch is big, ship the next change in smaller steps.
 
 Reference the ticket in the commit message ("Refs #41", or "Closes #41" on its last increment), so the review reads the spec and the issue closes itself.
+
+## Cloud sessions
+
+Many Claude Code cloud sessions work at once, each on its own machine, and each may push only its own branch. There `shipkit:ship` pushes that branch and opens or updates a pull request, because `shipkit.workflow.pull_requests` is on by default when `CLAUDE_CODE_REMOTE` is set. A person merges it, which puts it on the trunk. Everything else in this rule still holds: small increments, green checks, and a review of each.
+
+GitHub is the only record the sessions share, so one ticket is one session, one branch, and one pull request:
+
+1. Before starting a ticket, look for an open pull request that names it: `gh api 'repos/{owner}/{repo}/pulls?state=open&per_page=100' --jq '.[] | [.number, .title, .body] | @tsv'`. When one does, that ticket is taken: tell the user and stop.
+2. Compare the files you will change with those of the open pull requests (`gh api repos/{owner}/{repo}/pulls/<number>/files?per_page=100 --jq '.[].filename'`). When both change a migration, a model, or the same page, tell the user, and wait for the other to merge.
+3. Ship the first increment early, with "Refs #41" or "Closes #41" in its commit message, so other sessions see the ticket is taken.
+
+The review is posted as a comment on the pull request, not as a `review` issue. Fix its `fix-first` and `fix-next` findings on the same branch and ship again before telling the user it is ready to merge.
+
+Cloud sessions refuse the GraphQL calls behind `gh issue` and `gh pr`: use `gh api`, as `.ai/issue-tracker.md` shows.
 
 ## Keep the trunk deployable
 
