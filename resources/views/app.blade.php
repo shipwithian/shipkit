@@ -41,6 +41,20 @@
         <x-inertia::head>
             <title>{{ config('app.name', 'Laravel') }}</title>
         </x-inertia::head>
+
+        @isset($linkPreview)
+            <meta property="og:type" content="website">
+            <meta property="og:site_name" content="{{ config('app.name') }}">
+            <meta property="og:title" content="{{ $linkPreview->title }}">
+            <meta property="og:url" content="{{ $linkPreview->url }}">
+            @if ($linkPreview->description !== null)
+                <meta property="og:description" content="{{ $linkPreview->description }}">
+            @endif
+            @if ($linkPreview->image !== null)
+                <meta property="og:image" content="{{ $linkPreview->image }}">
+            @endif
+            <meta name="twitter:card" content="{{ $linkPreview->image === null ? 'summary' : 'summary_large_image' }}">
+        @endisset
     </head>
     <body class="font-sans antialiased">
         <x-inertia::app />

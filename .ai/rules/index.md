@@ -8,7 +8,7 @@ Before planning or editing, find the row whose globs match the file's path and r
 | app/Actions/AccessControl/**, app/Queries/AccessControl/**, app/Mcp/Tools/AccessControl/**, app/Models/Role.php, app/Models/Permission.php, app/Models/RoleAssignment.php, app/Models/RolePermission.php, app/Models/InviteLink.php, app/Policies/RolePolicy.php, app/Policies/PermissionPolicy.php, app/Policies/InviteLinkPolicy.php | .ai/rules/features/access-control.md |
 | app/Actions/Settings/**, app/Queries/Settings/**, app/Mcp/Tools/Settings/**, app/Models/User.php, app/Models/Passkey.php, app/Policies/UserPolicy.php | .ai/rules/features/settings.md |
 | app/Actions/Auth/**, app/Queries/Auth/**, app/Actions/Fortify/** | .ai/rules/features/auth.md |
-| app/Actions/AppInfo/**, app/Queries/AppInfo/**, app/Mcp/Tools/AppInfo/** | .ai/rules/features/app-info.md |
+| app/Actions/AppInfo/**, app/Queries/AppInfo/**, app/Mcp/Tools/AppInfo/**, app/Http/Controllers/AppInfo/** | .ai/rules/features/app-info.md |
 | app/Actions/** | .ai/rules/actions.md |
 | app/Queries/** | .ai/rules/queries.md |
 | app/Policies/** | .ai/rules/policies.md |

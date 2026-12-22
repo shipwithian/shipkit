@@ -51,8 +51,9 @@ return [
     | Public Description
     |--------------------------------------------------------------------------
     |
-    | What the app is, in a sentence or two, which the public server's show_app_info tool tells
-    | visitors who have not signed in. Only put what anyone may read here.
+    | What the app is, in a sentence or two. The public server's show_app_info tool tells it to
+    | visitors who have not signed in, and chat apps show it under a shared link to the landing
+    | page. Only put what anyone may read here.
     |
     */
 

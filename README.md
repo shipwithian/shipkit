@@ -130,7 +130,7 @@ A password reset revokes every personal access token and every connected app's t
 
 ShipKit is an MCP server at `/mcp`. AI clients connect on their own: they find the app's sign-in through discovery, register themselves, open the consent screen, and keep refreshed tokens. Tools act as the signed-in user, through the same policies, Actions, and Queries as the web app. Users find the address and the steps for Claude and ChatGPT under Settings → AI assistants.
 
-Visitors without an account can connect `/mcp/public`, whose read-only tools answer questions about the app, starting with `show_app_info`. Describe the app for it in `MCP_PUBLIC_DESCRIPTION`. A server marked `#[ForGuests]` takes only read-only tools, which ShipKit's checks enforce.
+Visitors without an account can connect `/mcp/public`, whose read-only tools answer questions about the app, starting with `show_app_info`. Describe the app for it in `MCP_PUBLIC_DESCRIPTION`, which chat apps also show under a shared link to the landing page. A server marked `#[ForGuests]` takes only read-only tools, which ShipKit's checks enforce.
 
 In Claude Code:
 
@@ -575,7 +575,7 @@ Before starting business features:
 - [ ] Run `php artisan shipkit:doctor --fix` until it passes, and make CI decide the deploy with the host's deploy hook ([Trunk and deploys](#trunk-and-deploys)).
 - [ ] Update `APP_NAME`, `APP_URL`, and project branding.
 - [ ] Update the root package name, description, and keywords in `composer.json`.
-- [ ] Replace the placeholder landing page copy in `resources/js/pages/welcome/partials/content.ts`.
+- [ ] Replace the placeholder landing page copy in `resources/js/pages/welcome/partials/content.ts`, and describe the app in `MCP_PUBLIC_DESCRIPTION`.
 - [ ] Configure the database, mail, cache, session, queue, and filesystem for the project.
 - [ ] Turn on the host's scheduler (`php artisan schedule:run` every minute), which deletes expired tokens, old failed jobs, and unusable invite links each day.
 - [ ] Set unique `SUPER_ADMIN_NAME`, `SUPER_ADMIN_EMAIL`, and `SUPER_ADMIN_PASSWORD` values.

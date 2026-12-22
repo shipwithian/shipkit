@@ -1,10 +1,11 @@
 <?php
 
+use App\Http\Controllers\AppInfo\HomeController;
 use App\Support\AppDomains;
 use Illuminate\Support\Facades\Route;
 
 AppDomains::group(AppDomains::publicDomain(), function (): void {
-    Route::inertia('/', 'welcome')->name('home');
+    Route::get('/', HomeController::class)->name('home');
 });
 
 AppDomains::group(AppDomains::appDomain(), function (): void {

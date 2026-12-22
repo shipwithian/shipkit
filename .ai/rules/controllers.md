@@ -20,3 +20,19 @@ Place web controllers in `app/Http/Controllers/{Feature}/`, named exactly after 
 ## Shape Inertia props explicitly
 
 Pass `Inertia::render()` a typed props object, `new {Page}Props(...)`, whose item classes map each model field explicitly; `responses.md` describes the classes. Never pass an array or a raw model as props.
+
+## Give a page people share a link preview
+
+A page anyone may open without an account, such as a product or an article, tells chat apps and social networks what to show for its link:
+
+```php
+return Inertia::render('products/show', new ProductShowProps(...))
+    ->withViewData('linkPreview', new LinkPreview(
+        title: $product->name,
+        url: route('products.show', $product),
+        description: $product->summary,
+        image: url($product->photoUrl()),
+    ));
+```
+
+`app.blade.php` writes the tags on the server, because those apps do not run the page's scripts; a tag in the page's `<Head>` never reaches them. A page behind sign-in, an invite, or a private link gets no preview: its title and picture would show to everyone in the chat. `tests/Feature/LinkPreviewTest.php` covers the landing page and that other pages have none.

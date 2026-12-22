@@ -3,13 +3,14 @@ paths:
     - 'app/Actions/AppInfo/**'
     - 'app/Queries/AppInfo/**'
     - 'app/Mcp/Tools/AppInfo/**'
+    - 'app/Http/Controllers/AppInfo/**'
 ---
 
 # App Info
 
 ## Vocabulary
 
-- **App info**: the public facts about the app that anyone may read without an account: its name, the description in `mcp.public_description` (`MCP_PUBLIC_DESCRIPTION`), and the address of the signed-in MCP server.
+- **App info**: the public facts about the app that anyone may read without an account: its name, the description in `mcp.public_description` (`MCP_PUBLIC_DESCRIPTION`), and the address of the signed-in MCP server. The landing page (`HomeController`) shows the name and description in its link preview (the `controllers` rule).
 - **Public server**: `App\Mcp\Servers\PublicServer` at `/mcp/public`, marked `#[ForGuests]`, for AI clients of visitors who have not signed in. The `mcp` rule covers what its tools may do.
 
 ## Invariants
