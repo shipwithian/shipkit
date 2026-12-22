@@ -66,7 +66,7 @@ Each architecture rule and what makes it fail when broken. A rule whose enforcer
 | A field's error is tied to its control. Partial: controls without a `name`, such as a checkbox group, are review only | "ties every field's error to its control" in `tests/ShipKit/FrontendDesignTest.php` |
 | On a phone, a list table's row actions stay on screen and the open settings tab is in view. Partial: a new table is covered once it is added to the test | `tests/Browser/PhoneLayoutTest.php` |
 | No lazy loading, silently discarded attributes, or unselected attributes | `Model::shouldBeStrict()` in `AppServiceProvider`, outside production; `tests/Feature/DatabaseSafetyTest.php` |
-| Only a page anyone may open has a link preview. Partial: the landing page, an invite, and the dashboard are tested; other pages are review only | `tests/Feature/LinkPreviewTest.php` |
+| A page has a link preview only when its controller gives it one. Partial: that a page given one may be opened by anyone is review only | `tests/Feature/LinkPreviewTest.php` |
 | Every response carries the browser security headers | `AddSecurityHeaders`; `tests/Feature/SecurityHeadersTest.php` |
 | Routes, route names, and page folders are named after the feature and resource, never the role that uses them | `tests/ShipKit/AudienceNamingTest.php`, on the application's registered routes and `resources/js/pages` |
 | Sub-agents that ShipKit ships pin a model and an effort within that model's range, never `max`, and skills name only agents that exist | `tests/ShipKit/AgentDefinitionsTest.php` |

@@ -27,6 +27,8 @@ use Inertia\Testing\AssertableInertia;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
 use Laravel\Passport\Token;
+use Pest\Browser\Api\AwaitableWebpage;
+use Pest\Browser\Api\PendingAwaitablePage;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Process\ExecutableFinder;
 use Tests\TestCase;
@@ -273,6 +275,15 @@ function tokensThroughConsent(User $user, OAuthClient $app, string $scope, strin
 function connectedAppAccessToken(User $user, OAuthClient $app): string
 {
     return tokensThroughConsent($user, $app, ApiScope::McpUse->value)['access_token'];
+}
+
+/**
+ * Wait until a dialog has finished fading in or out. Contrast measured while it fades in is not the
+ * contrast people read.
+ */
+function waitForAnimations(AwaitableWebpage|PendingAwaitablePage $page): void
+{
+    $page->script('Promise.all(document.getAnimations().map((animation) => animation.finished)).then(() => true)');
 }
 
 /**

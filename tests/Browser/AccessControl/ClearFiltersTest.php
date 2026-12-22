@@ -11,10 +11,10 @@ it('clears a search that hides every row', function (string $route, string $row)
     Permission::create(['name' => 'publish posts', 'guard_name' => 'web']);
 
     visit(route($route, ['search' => 'matches-nothing']))
-        ->assertValue('input[type="search"]', 'matches-nothing')
+        ->assertValue('role=searchbox', 'matches-nothing')
         ->click('role=button[name="Clear filters"]')
-        ->assertSeeIn('[data-slot="table-body"]', $row)
-        ->assertValue('input[type="search"]', '')
+        ->assertPresent("role=cell[name=\"{$row}\"]")
+        ->assertValue('role=searchbox', '')
         ->assertNotPresent('role=button[name="Clear filters"]')
         ->assertScript('window.location.search', '');
 })->with([
@@ -30,7 +30,7 @@ it('clears the search and the role of the users list together', function () {
 
     visit(route('users.index', ['search' => 'matches-nothing', 'role' => $role->id]))
         ->click('role=button[name="Clear filters"]')
-        ->assertSeeIn('[data-slot="table-body"]', $admin->email)
-        ->assertSeeIn('[aria-label="All roles"]', 'All roles')
+        ->assertPresent("role=cell[name=/{$admin->email}/]")
+        ->assertSeeIn('role=combobox[name="All roles"]', 'All roles')
         ->assertScript('window.location.search', '');
 });

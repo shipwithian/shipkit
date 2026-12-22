@@ -30,10 +30,7 @@ export function RegenerateRecoveryCodesDialog({ onRegenerated }: Props) {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button
-                    variant="secondary"
-                    aria-describedby="regenerate-warning"
-                >
+                <Button variant="secondary">
                     <RefreshCw aria-hidden="true" /> Regenerate codes
                 </Button>
             </DialogTrigger>

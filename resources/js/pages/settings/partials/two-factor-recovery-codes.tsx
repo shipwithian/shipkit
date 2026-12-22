@@ -133,7 +133,7 @@ export function TwoFactorRecoveryCodes({
                                 </div>
 
                                 <div className="text-muted-foreground text-xs select-none">
-                                    <p id="regenerate-warning">
+                                    <p>
                                         Each recovery code can be used once to
                                         access your account and will be removed
                                         after use. If you need more, click{' '}
