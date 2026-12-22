@@ -6,6 +6,8 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Channel;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 beforeEach(function () {
     $this->actor = userWithPermissions(['assign roles', 'publish posts']);
@@ -69,3 +71,22 @@ it('refuses a change mixing an allowed and a forbidden role without applying eit
         expect($this->user->roles()->exists())->toBeFalse();
     }
 })->throws(RoleExceedsActorPermissions::class);
+
+it('logs the change once the outer transaction commits, and never when it rolls back', function () {
+    Log::spy();
+    $sync = fn () => app(SyncUserRolesAction::class)->handle($this->actor, $this->user, [$this->publisher->id], Channel::web());
+
+    DB::beginTransaction();
+    $sync();
+    DB::rollBack();
+
+    Log::shouldNotHaveReceived('info');
+
+    DB::transaction(function () use ($sync): void {
+        $sync();
+
+        Log::shouldNotHaveReceived('info');
+    });
+
+    Log::shouldHaveReceived('info')->once();
+});

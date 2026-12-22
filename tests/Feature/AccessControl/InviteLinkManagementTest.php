@@ -10,6 +10,7 @@ use App\Models\InviteLink;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Policies\InviteLinkPolicy;
 use App\Support\Channel;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -73,6 +74,19 @@ describe('index', function () {
             ->assertInertia(fn (Assert $page) => $page
                 ->has('inviteLinks', 50)
                 ->where('inviteLinks.0.id', $working->id)
+            );
+    });
+
+    it('takes viewing and creating invites from their own abilities', function () {
+        $inviteLink = InviteLink::factory()->create();
+        $this->partialMock(InviteLinkPolicy::class)->shouldReceive('create')->andReturnFalse();
+
+        $this->actingAs(userWithPermissions([UserPermission::ManageUsersResource->value]))
+            ->get(route('users.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('can.viewInvites', true)
+                ->where('can.createInvites', false)
+                ->where('inviteLinks.0.id', $inviteLink->id)
             );
     });
 
