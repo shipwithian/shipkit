@@ -16,6 +16,8 @@ type Props = {
     name: string;
     label: string;
     error: string | undefined;
+    /** Says beside the label that the field may stay empty. */
+    optional?: boolean;
     /** Help the user needs before they answer, such as a format. */
     hint?: string;
     /** The control's id, when the page has two fields with the same name. */
@@ -36,6 +38,7 @@ export function FormField({
     name,
     label,
     error,
+    optional = false,
     hint,
     id = name,
     labelHidden = false,
@@ -54,7 +57,15 @@ export function FormField({
                     labelHidden && 'sr-only',
                 )}
             >
-                <Label htmlFor={id}>{label}</Label>
+                <Label htmlFor={id}>
+                    {label}
+                    {optional && (
+                        <span className="text-muted-foreground font-normal">
+                            {' '}
+                            (optional)
+                        </span>
+                    )}
+                </Label>
                 {labelAside}
             </div>
             {children({

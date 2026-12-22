@@ -39,7 +39,32 @@ const unsaved = useUnsavedChanges(setOpen);
     … <UnsavedChanges when={isDirty && !processing} onChange={unsaved.track} />
 ```
 
-Close the dialog after a save with `setOpen(false)`, which does not ask. A `<Form>` that stays on screen after saving sets `setDefaultsOnSuccess` or `resetOnSuccess`, because otherwise it still counts as changed. The browser's Back button inside the app does not ask: Inertia has no event to stop it. `FrontendPrimitivesTest` fails on a page or partial that reads `isDirty` without the guard.
+Close the dialog after a save with `setOpen(false)`, which does not ask. A `<Form>` that stays on screen after saving sets `setDefaultsOnSuccess` or `resetOnSuccess`, because otherwise it still counts as changed. The browser's Back button inside the app does not ask: Inertia has no event to stop it. `FrontendPrimitivesTest` fails on a page or partial that reads `isDirty` without the guard, or a `FormDraft` in its place.
+
+## Keep a draft of a long form
+
+A form that takes more than a minute or so to fill in, or that people start on one day and finish on another, renders `<FormDraft>` from `@/components/form-draft` where it would render `<UnsavedChanges>`, near the top of the form:
+
+```tsx
+<FormDraft name="new-order" when={isDirty && !processing} />
+```
+
+It keeps the answers in this browser (`localStorage`) for seven days after the last edit, so a refresh, a closed tab, or a closed dialog loses nothing, and says so beside a Start over button. Saving the form, Start over, and signing out clear it. In a dialog, also pass `onChange={unsaved.track}`: when the browser blocks storage, the form asks before closing, as any other does.
+
+- Name the draft after the form, and add the record's id when it edits one (`order-${order.id}`), so one record's answers never appear on another. Drafts are kept apart by account.
+- Passwords, one-time codes, card numbers, and files are never stored. Put `data-no-draft` on, or around, any other field that should not stay on a shared computer, such as a health or ID number.
+- A short form keeps `UnsavedChanges`: a draft that comes back unasked is a surprise there.
+- A public page without the app bundle follows the same rules in its own script: seven days, a visible Start over, and a form that works when storage is blocked.
+
+`tests/Browser/FormDraftTest.php` covers the component.
+
+## Give a long dialog a fixed heading and footer
+
+A dialog form that can be taller than a phone's screen uses `FormDialogContent` and `FormDialogBody` from `@/components/form-dialog` instead of `DialogContent`, so only the fields scroll and the submit button stays in reach. Mark a field that may stay empty with `optional` on its `FormField`.
+
+## Show dates with the shared helpers
+
+The server sends dates as ISO 8601. Show a moment with `dateTime()` from `@/lib/date-time` or `relativeTime()` from `@/lib/relative-time`, in the reader's time zone. Show a date without a time, such as a due date, with `calendarDate()`, and give a date input `calendarDay()`: `new Date()` would move it to the day before for readers west of Greenwich.
 
 ## Take files through FileDropzone
 

@@ -804,8 +804,8 @@ class ProjectLayout
                 continue;
             }
 
-            if (! str_contains($source, '<UnsavedChanges')) {
-                $violations[] = "{$relative}: leaving discards the form's changes without asking; render <UnsavedChanges when={isDirty && !processing} /> from @/components/unsaved-changes inside the form";
+            if (! str_contains($source, '<UnsavedChanges') && ! str_contains($source, '<FormDraft')) {
+                $violations[] = "{$relative}: leaving discards the form's changes without asking; render <UnsavedChanges when={isDirty && !processing} /> from @/components/unsaved-changes inside the form, or <FormDraft> from @/components/form-draft for a long one";
             } elseif (preg_match('/<Dialog[\s>]/', $source) && ! str_contains($source, 'useUnsavedChanges(')) {
                 $violations[] = "{$relative}: closing the dialog discards the form's changes without asking; pass it onOpenChange from useUnsavedChanges in @/hooks/use-unsaved-changes";
             }

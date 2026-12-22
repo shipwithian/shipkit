@@ -15,7 +15,10 @@ export default defineConfig({
                 'resources/js/app.tsx',
                 // Pages that exist only for tests/Browser; `composer test:browser` sets this.
                 ...(process.env.BROWSER_FIXTURES
-                    ? ['tests/Browser/fixtures/file-dropzone.tsx']
+                    ? [
+                          'tests/Browser/fixtures/file-dropzone.tsx',
+                          'tests/Browser/fixtures/form-draft.tsx',
+                      ]
                     : []),
             ],
             refresh: true,

@@ -168,6 +168,7 @@ describe('unsaved changes', function () {
         $layout = primitivesLayout([
             'resources/js/pages/menu/edit.tsx' => '<Form>{({ isDirty }) => <UnsavedChanges when={isDirty} />}</Form>',
             'resources/js/pages/menu/partials/edit-item-dialog.tsx' => 'const unsaved = useUnsavedChanges(setOpen); <Dialog><Form>{({ isDirty }) => <UnsavedChanges when={isDirty} onChange={unsaved.track} />}</Form></Dialog>',
+            'resources/js/pages/menu/create.tsx' => '<Form>{({ isDirty }) => <FormDraft name="new-item" when={isDirty} />}</Form>',
             'resources/js/pages/menu/partials/delete-item-dialog.tsx' => '<Dialog><Form>{({ processing }) => <Button disabled={processing} />}</Form></Dialog>',
         ]);
 
