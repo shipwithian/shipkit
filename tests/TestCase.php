@@ -27,12 +27,24 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
-     * Generate Passport's signing keys once, when a checkout or CI run has none yet.
+     * Create Passport's keys when the checkout has none. One process at a time: parallel tests
+     * would otherwise overwrite each other's keys, and refuse tokens signed with the earlier ones.
      */
     private function ensurePassportKeysExist(): void
     {
-        if (! is_file(storage_path('oauth-private.key')) && config('passport.private_key') === null) {
-            Artisan::call('passport:keys', ['--no-interaction' => true]);
+        if (config('passport.private_key') !== null) {
+            return;
+        }
+
+        $lock = fopen(storage_path('framework/testing/passport-keys.lock'), 'c');
+        flock($lock, LOCK_EX);
+
+        try {
+            if (! is_file(storage_path('oauth-private.key'))) {
+                Artisan::call('passport:keys', ['--no-interaction' => true]);
+            }
+        } finally {
+            fclose($lock);
         }
     }
 }
