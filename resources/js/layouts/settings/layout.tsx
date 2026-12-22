@@ -83,19 +83,29 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     const navItems = [...sidebarNavItems, ...accessControlItems];
     const nav = useRef<HTMLElement>(null);
 
-    // On a phone the tabs are wider than the screen, so slide the open one into the middle.
+    // On a phone the tabs are wider than the screen, so slide the open one into the middle: when a
+    // page opens, and again when the web font arrives and changes the tabs' widths.
     useEffect(() => {
-        const tab = nav.current?.querySelector<HTMLElement>(
-            '[aria-current="page"]',
-        );
+        const tabs = nav.current;
+        const openTab = tabs?.querySelector('[aria-current="page"]');
 
-        if (nav.current && tab) {
-            const tabs = nav.current.getBoundingClientRect();
-            const open = tab.getBoundingClientRect();
-
-            nav.current.scrollLeft +=
-                open.left + open.width / 2 - (tabs.left + tabs.width / 2);
+        if (!tabs || !openTab) {
+            return;
         }
+
+        const observer = new ResizeObserver(() => {
+            const tabsBox = tabs.getBoundingClientRect();
+            const openTabBox = openTab.getBoundingClientRect();
+
+            tabs.scrollLeft +=
+                openTabBox.left +
+                openTabBox.width / 2 -
+                (tabsBox.left + tabsBox.width / 2);
+        });
+
+        observer.observe(openTab);
+
+        return () => observer.disconnect();
     }, [page.component]);
 
     return (

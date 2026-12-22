@@ -24,6 +24,26 @@ it('shows the open settings tab without sliding the tabs', function (string $rou
     'the last' => ['permissions.index', 'Permissions'],
 ]);
 
+it('keeps the open settings tab in view when the web font arrives late and widens the tabs', function () {
+    $this->actingAs(protectedUser());
+
+    $page = visit(route('permissions.index'))->on()->mobile()
+        ->assertPresent('nav[aria-label="Settings"] [aria-current="page"]');
+
+    $overflow = $page->script(<<<'JS'
+        (async () => {
+            const nav = document.querySelector('nav[aria-label="Settings"]');
+            await document.fonts.ready;
+            nav.querySelectorAll('a').forEach((tab) => { tab.style.letterSpacing = '2px'; });
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+            return nav.querySelector('[aria-current="page"]').getBoundingClientRect().right - nav.getBoundingClientRect().right;
+        })()
+        JS);
+
+    expect($overflow)->toBeLessThanOrEqual(0);
+});
+
 it('keeps the actions of every table row on the screen', function (string $route, string $button) {
     $admin = protectedUser();
     $admin->givePermissionTo(Permission::findOrCreate('manage users resource', 'web'));
