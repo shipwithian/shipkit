@@ -1,3 +1,4 @@
+import { TableActionsCell, TableActionsHead } from '@/components/table-actions';
 import { Badge } from '@/components/ui/badge';
 import {
     Table,
@@ -37,11 +38,7 @@ export function UsersTable({
                             <TableHead className="px-4 py-3 font-medium">
                                 Roles
                             </TableHead>
-                            {canAssignRoles && (
-                                <TableHead className="px-4 py-3 text-right font-medium">
-                                    Actions
-                                </TableHead>
-                            )}
+                            {canAssignRoles && <TableActionsHead />}
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -73,14 +70,12 @@ export function UsersTable({
                                     </div>
                                 </TableCell>
                                 {canAssignRoles && (
-                                    <TableCell className="px-4 py-3">
-                                        <div className="flex justify-end">
-                                            <EditUserRolesDialog
-                                                user={user}
-                                                roles={roles}
-                                            />
-                                        </div>
-                                    </TableCell>
+                                    <TableActionsCell>
+                                        <EditUserRolesDialog
+                                            user={user}
+                                            roles={roles}
+                                        />
+                                    </TableActionsCell>
                                 )}
                             </TableRow>
                         ))}

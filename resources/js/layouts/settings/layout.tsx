@@ -8,6 +8,7 @@ import {
     UserRound,
     Users,
 } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import type { PropsWithChildren } from 'react';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
@@ -80,6 +81,23 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     const accessControlItems = accessControlNavItems(page.props.auth.can);
     const isAccountPage = page.component.startsWith('settings/');
     const navItems = [...sidebarNavItems, ...accessControlItems];
+    const nav = useRef<HTMLElement>(null);
+
+    // On a phone the tabs are wider than the screen, so slide the open one into the middle.
+    useEffect(() => {
+        const tab = nav.current?.querySelector<HTMLElement>(
+            '[aria-current="page"]',
+        );
+
+        if (nav.current && tab) {
+            const tabs = nav.current.getBoundingClientRect();
+            const open = tab.getBoundingClientRect();
+
+            nav.current.scrollLeft +=
+                open.left + open.width / 2 - (tabs.left + tabs.width / 2);
+        }
+    }, [page.component]);
+
     return (
         <PageContainer className="block py-6 lg:py-6">
             <Heading
@@ -95,6 +113,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
             <div className="flex flex-col lg:flex-row lg:space-x-12">
                 <aside className="w-full lg:w-48 lg:shrink-0">
                     <nav
+                        ref={nav}
                         className="flex flex-row gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0"
                         aria-label="Settings"
                     >

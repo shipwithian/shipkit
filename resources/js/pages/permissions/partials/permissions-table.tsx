@@ -1,3 +1,4 @@
+import { TableActionsCell, TableActionsHead } from '@/components/table-actions';
 import { Badge } from '@/components/ui/badge';
 import {
     Table,
@@ -33,9 +34,7 @@ export function PermissionsTable({
                             <TableHead className="px-4 py-3 font-medium">
                                 Direct users
                             </TableHead>
-                            <TableHead className="px-4 py-3 text-right font-medium">
-                                Actions
-                            </TableHead>
+                            <TableActionsHead />
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -57,22 +56,20 @@ export function PermissionsTable({
                                 <TableCell className="text-muted-foreground px-4 py-3 tabular-nums">
                                     {permission.users_count}
                                 </TableCell>
-                                <TableCell className="px-4 py-3">
-                                    <div className="flex justify-end gap-2">
-                                        {permission.can.update &&
-                                            !permission.is_protected && (
-                                                <EditPermissionDialog
-                                                    permission={permission}
-                                                />
-                                            )}
-                                        {permission.can.delete &&
-                                            !permission.is_protected && (
-                                                <DeletePermissionDialog
-                                                    permission={permission}
-                                                />
-                                            )}
-                                    </div>
-                                </TableCell>
+                                <TableActionsCell>
+                                    {permission.can.update &&
+                                        !permission.is_protected && (
+                                            <EditPermissionDialog
+                                                permission={permission}
+                                            />
+                                        )}
+                                    {permission.can.delete &&
+                                        !permission.is_protected && (
+                                            <DeletePermissionDialog
+                                                permission={permission}
+                                            />
+                                        )}
+                                </TableActionsCell>
                             </TableRow>
                         ))}
                         {permissions.length === 0 && (

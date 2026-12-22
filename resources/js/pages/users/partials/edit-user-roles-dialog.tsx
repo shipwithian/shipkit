@@ -66,10 +66,11 @@ export function EditUserRolesDialog({ user, roles }: Props) {
                 <Button
                     variant="outline"
                     size="sm"
+                    className="max-sm:size-9"
                     aria-label={`Manage roles for ${user.name}`}
                 >
                     <UserCog aria-hidden="true" />
-                    Roles
+                    <span className="max-sm:sr-only">Roles</span>
                 </Button>
             </DialogTrigger>
             <DialogContent>

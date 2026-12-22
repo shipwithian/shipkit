@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
 import RolePermissionController from '@/actions/App/Http/Controllers/AccessControl/RolePermissionController';
+import { TableActionsCell, TableActionsHead } from '@/components/table-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -36,9 +37,7 @@ export function RolesTable({ roles, emptyMessage }: Props) {
                             <TableHead className="px-4 py-3 font-medium">
                                 Users
                             </TableHead>
-                            <TableHead className="px-4 py-3 text-right font-medium">
-                                Actions
-                            </TableHead>
+                            <TableActionsHead />
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -60,35 +59,34 @@ export function RolesTable({ roles, emptyMessage }: Props) {
                                 <TableCell className="text-muted-foreground px-4 py-3 tabular-nums">
                                     {role.users_count}
                                 </TableCell>
-                                <TableCell className="px-4 py-3">
-                                    <div className="flex justify-end gap-2">
-                                        {role.can.assignPermissions && (
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                asChild
+                                <TableActionsCell>
+                                    {role.can.assignPermissions && (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="max-sm:size-9"
+                                            asChild
+                                        >
+                                            <Link
+                                                href={RolePermissionController.edit(
+                                                    role,
+                                                )}
+                                                aria-label={`Manage permissions for ${role.name}`}
                                             >
-                                                <Link
-                                                    href={RolePermissionController.edit(
-                                                        role,
-                                                    )}
-                                                    aria-label={`Manage permissions for ${role.name}`}
-                                                >
-                                                    <KeyRound aria-hidden="true" />
+                                                <KeyRound aria-hidden="true" />
+                                                <span className="max-sm:sr-only">
                                                     Permissions
-                                                </Link>
-                                            </Button>
-                                        )}
-                                        {role.can.update &&
-                                            !role.is_protected && (
-                                                <EditRoleDialog role={role} />
-                                            )}
-                                        {role.can.delete &&
-                                            !role.is_protected && (
-                                                <DeleteRoleDialog role={role} />
-                                            )}
-                                    </div>
-                                </TableCell>
+                                                </span>
+                                            </Link>
+                                        </Button>
+                                    )}
+                                    {role.can.update && !role.is_protected && (
+                                        <EditRoleDialog role={role} />
+                                    )}
+                                    {role.can.delete && !role.is_protected && (
+                                        <DeleteRoleDialog role={role} />
+                                    )}
+                                </TableActionsCell>
                             </TableRow>
                         ))}
                         {roles.length === 0 && (

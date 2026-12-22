@@ -1,4 +1,5 @@
 import { CopyButton } from '@/components/copy-button';
+import { TableActionsCell, TableActionsHead } from '@/components/table-actions';
 import { Badge } from '@/components/ui/badge';
 import {
     Table,
@@ -55,9 +56,7 @@ export function InviteLinksSection({
                                         </TableHead>
                                     ),
                                 )}
-                                <TableHead className="px-4 py-3 text-right font-medium">
-                                    Actions
-                                </TableHead>
+                                <TableActionsHead />
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -120,22 +119,14 @@ function InviteLinkRow({ inviteLink }: { inviteLink: InviteLinkListItem }) {
                     </div>
                 )}
             </TableCell>
-            <TableCell className="px-4 py-3">
-                <div className="flex justify-end gap-1">
-                    {inviteLink.url && (
-                        <CopyButton
-                            text={inviteLink.url}
-                            label={`${name} link`}
-                        />
-                    )}
-                    {active && inviteLink.can.revoke && (
-                        <RevokeInviteLinkDialog
-                            id={inviteLink.id}
-                            name={name}
-                        />
-                    )}
-                </div>
-            </TableCell>
+            <TableActionsCell>
+                {inviteLink.url && (
+                    <CopyButton text={inviteLink.url} label={`${name} link`} />
+                )}
+                {active && inviteLink.can.revoke && (
+                    <RevokeInviteLinkDialog id={inviteLink.id} name={name} />
+                )}
+            </TableActionsCell>
         </TableRow>
     );
 }

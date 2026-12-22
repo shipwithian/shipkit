@@ -18,6 +18,7 @@ The shared `auth` prop (`AuthProps`) holds the signed-in user, `null` for a gues
 Every control and data display comes from the shadcn/ui primitives in `resources/js/components/ui` (configured by `components.json`): `Button`, `Input`, `Label`, `Select`, `Textarea`, `Checkbox`, `RadioGroup`, `Table`, `Dialog`, and the rest. Never hand-build a `<button>`, `<input>`, `<label>`, `<select>`, `<textarea>`, `<table>`, or `<dialog>` in a page, partial, or component; a hidden form field is the one exception, because it has no look.
 
 - When the primitive you need is missing, add it with the shadcn CLI, for example `npx shadcn@latest add table`, and commit the file it creates. Never write a look-alike by hand.
+- A list table's buttons go in `TableActionsHead` and `TableActionsCell` from `@/components/table-actions`, which stay on screen while the table scrolls sideways on a phone (`tests/Browser/PhoneLayoutTest.php`).
 - Adapt a primitive through its variants (`variant="ghost"`, `size="icon"`) and `className`, which `cn()` merges over its defaults. Never fork it inside a page.
 - Change a primitive itself in `components/ui` only for a change the whole app should share.
 
