@@ -2,11 +2,12 @@ import { Form } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import Heading from '@/components/heading';
+import { DisableTwoFactorDialog } from '@/pages/settings/partials/disable-two-factor-dialog';
 import { TwoFactorRecoveryCodes } from '@/pages/settings/partials/two-factor-recovery-codes';
 import { TwoFactorSetupModal } from '@/pages/settings/partials/two-factor-setup-modal';
 import { Button } from '@/components/ui/button';
 import { useTwoFactorAuth } from '@/hooks/use-two-factor-auth';
-import { disable, enable } from '@/routes/two-factor';
+import { enable } from '@/routes/two-factor';
 import type { SecurityEditProps } from '@/types';
 
 type Props = Pick<
@@ -58,19 +59,7 @@ export function ManageTwoFactor(props: Props) {
                         application on your phone.
                     </p>
 
-                    <div className="relative inline">
-                        <Form {...disable.form()}>
-                            {({ processing }) => (
-                                <Button
-                                    variant="destructive"
-                                    type="submit"
-                                    disabled={processing}
-                                >
-                                    Disable 2FA
-                                </Button>
-                            )}
-                        </Form>
-                    </div>
+                    <DisableTwoFactorDialog />
 
                     <TwoFactorRecoveryCodes
                         recoveryCodesList={recoveryCodesList}

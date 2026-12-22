@@ -7,13 +7,15 @@ type Props = {
     text: string;
     /** What is copied, for a row's icon-only button. Without it the button shows its own words. */
     label?: string;
+    /** The button's own words before it is pressed, when "Copy" does not say enough. */
+    words?: string;
 };
 
-export function CopyButton({ text, label }: Props) {
+export function CopyButton({ text, label, words = 'Copy' }: Props) {
     const [copiedText, copy] = useClipboard();
     const copied = copiedText === text;
     const Icon = copied ? Check : Copy;
-    const words = copied ? 'Copied' : 'Copy';
+    const currentWords = copied ? 'Copied' : words;
 
     async function copyText(): Promise<void> {
         if (!(await copy(text))) {
@@ -28,12 +30,12 @@ export function CopyButton({ text, label }: Props) {
             type="button"
             variant={label ? 'ghost' : 'outline'}
             size={label ? 'icon' : 'default'}
-            title={label && `${words} ${label}`}
-            aria-label={label && `${words} ${label}`}
+            title={label && `${currentWords} ${label}`}
+            aria-label={label && `${currentWords} ${label}`}
             onClick={() => void copyText()}
         >
             <Icon aria-hidden="true" />
-            {!label && words}
+            {!label && currentWords}
         </Button>
     );
 }

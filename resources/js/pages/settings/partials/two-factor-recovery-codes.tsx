@@ -1,7 +1,7 @@
-import { Form } from '@inertiajs/react';
-import { Eye, EyeOff, LockKeyhole, RefreshCw } from 'lucide-react';
+import { Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AlertError from '@/components/alert-error';
+import { CopyButton } from '@/components/copy-button';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -10,7 +10,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { regenerateRecoveryCodes } from '@/routes/two-factor';
+import { RegenerateRecoveryCodesDialog } from '@/pages/settings/partials/regenerate-recovery-codes-dialog';
 
 type Props = {
     recoveryCodesList: string[];
@@ -80,23 +80,15 @@ export function TwoFactorRecoveryCodes({
                     </Button>
 
                     {canRegenerateCodes && (
-                        <Form
-                            {...regenerateRecoveryCodes.form()}
-                            options={{ preserveScroll: true }}
-                            onSuccess={() => void fetchRecoveryCodes()}
-                        >
-                            {({ processing }) => (
-                                <Button
-                                    variant="secondary"
-                                    type="submit"
-                                    disabled={processing}
-                                    aria-describedby="regenerate-warning"
-                                >
-                                    <RefreshCw aria-hidden="true" /> Regenerate
-                                    codes
-                                </Button>
-                            )}
-                        </Form>
+                        <div className="flex flex-wrap gap-2">
+                            <CopyButton
+                                text={recoveryCodesList.join('\n')}
+                                words="Copy codes"
+                            />
+                            <RegenerateRecoveryCodesDialog
+                                onRegenerated={fetchRecoveryCodes}
+                            />
+                        </div>
                     )}
                 </div>
                 {codesAreVisible && (
