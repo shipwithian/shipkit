@@ -1,9 +1,12 @@
 <?php
 
+use App\Console\Commands\ShipCommand;
+use App\Support\Ship\ShipLock;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Process\FakeProcessResult;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 
 uses(TestCase::class);
 
@@ -307,6 +310,85 @@ it('fails, with nothing pushed, when the push fails for another reason', functio
 
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
 });
+
+it('waits while another worktree is shipping, then ships', function () {
+    fakeShip();
+    $other = new ShipLock;
+    $other->acquire(shipGitDirectory(), '/worktrees/order-total', 0, fn () => null);
+    $waited = false;
+
+    Sleep::fake();
+    Sleep::whenFakingSleep(function () use ($other, &$waited): void {
+        $waited = true;
+        Process::assertNotRan("git rebase --quiet 'origin/main'");
+        Process::assertNotRan('composer ci:check');
+        $other->release();
+    });
+
+    $this->artisan('shipkit:ship')
+        ->expectsOutputToContain('Another session is shipping from /worktrees/order-total')
+        ->expectsOutputToContain('Pushed 2 commits to main')
+        ->assertSuccessful();
+
+    expect($waited)->toBeTrue();
+    Process::assertRanTimes('git status --porcelain --untracked-files=no', 2);
+});
+
+it('gives up, with nothing checked or pushed, when the other session never finishes', function () {
+    fakeShip();
+    Sleep::fake();
+    $other = new ShipLock;
+    $other->acquire(shipGitDirectory(), '/worktrees/order-total', 0, fn () => null);
+
+    try {
+        $this->artisan('shipkit:ship')
+            ->expectsOutputToContain('Another session is still shipping')
+            ->assertFailed()
+            ->run();
+    } finally {
+        $other->release();
+    }
+
+    Sleep::assertSleptTimes(ShipCommand::LOCK_TIMEOUT);
+    Process::assertNotRan('composer ci:check');
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
+});
+
+it('lets the next session ship once it has pushed, or failed', function (Closure $overrides) {
+    $free = null;
+    $tryLock = function () use (&$free): void {
+        $next = new ShipLock;
+        $free = ! $next->acquire(shipGitDirectory(), '', 0, fn () => null);
+        $next->release();
+    };
+
+    fakeShip([
+        ...$overrides(),
+        'claude -p *' => function () use ($tryLock) {
+            $tryLock();
+
+            return reviewerFinds([]);
+        },
+    ]);
+
+    Artisan::call('shipkit:ship');
+
+    if ($free === null) {
+        $tryLock();
+    }
+
+    expect($free)->toBeTrue();
+})->with([
+    'during the review' => [fn (): array => []],
+    'after a failed check' => [fn (): array => ['composer ci:check' => Process::result('', 'FAILED', 1)]],
+]);
+
+it('ends by asking for the output table', function (string $options) {
+    fakeShip();
+
+    expect(Artisan::call("shipkit:ship {$options}"))->toBe(0)
+        ->and(trim(Artisan::output()))->toEndWith('the output table in .ai/rules/general.md.');
+})->with(['after the review' => '', 'when the review is left for later' => '--review=later']);
 
 it('leaves the review for later when asked', function () {
     fakeShip();

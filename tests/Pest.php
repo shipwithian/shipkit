@@ -443,6 +443,17 @@ function fakeReview(array $findings = [], array $overrides = []): void
 }
 
 /**
+ * A git directory for the ship lock, one per test process, so parallel tests never wait on each other.
+ */
+function shipGitDirectory(): string
+{
+    $directory = sys_get_temp_dir().'/shipkit-ship-'.getmypid();
+    File::ensureDirectoryExists($directory);
+
+    return $directory;
+}
+
+/**
  * Fake a clean checkout of the trunk `main` with two commits to ship, every check green, a push
  * GitHub accepts, and a review that finds nothing. Override any call.
  *
@@ -453,6 +464,7 @@ function fakeShip(array $overrides = []): void
     $range = SHIP_BASE.'..'.SHIP_END;
 
     Process::fake([
+        'git rev-parse --path-format=absolute --git-common-dir' => Process::result(shipGitDirectory()."\n"),
         'git rev-parse --abbrev-ref HEAD' => Process::result("main\n"),
         'git status --porcelain --untracked-files=no' => Process::result(),
         "git fetch --quiet origin 'main'" => Process::result(),

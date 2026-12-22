@@ -6,6 +6,7 @@ use App\Console\Commands\Concerns\ReadsGitHubRepository;
 use App\Console\Commands\Concerns\ReadsStringOptions;
 use App\Console\Commands\Concerns\RunsGit;
 use App\Support\Review\ReviewRunners;
+use App\Support\Ship\ShipLock;
 use Dotenv\Dotenv;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -18,8 +19,8 @@ use Symfony\Component\Process\ExecutableFinder;
 
 /**
  * Integrates the commits on the trunk, or on a short-lived local branch, the one way a change
- * reaches the trunk: rebase onto the trunk, run every check with `composer ci:check`, push to the
- * trunk, then review what was pushed. A branch is never pushed as a branch. The checks are the
+ * reaches the trunk: wait for any other session of this clone that is shipping, rebase onto the
+ * trunk, run every check with `composer ci:check`, push to the trunk, then review what was pushed. A branch is never pushed as a branch. The checks are the
  * gate, so a red check pushes nothing. The review is feedback, not a gate: it runs after the push,
  * and its findings are fixed in the next increment. CI on the trunk then decides the deploy.
  */
@@ -49,9 +50,14 @@ class ShipCommand extends Command
      */
     public const int CHECK_TIMEOUT = 3600;
 
+    /**
+     * How long to wait for other sessions to finish shipping, in seconds.
+     */
+    public const int LOCK_TIMEOUT = 3600;
+
     private const string DESTRUCTIVE_SCHEMA_CHANGE = '/->(?:dropColumn|renameColumn|dropSoftDeletes\\w*|dropTimestamps\\w*|dropMorphs|change)\\(|Schema::(?:drop|dropIfExists|rename)\\(/';
 
-    public function handle(ExecutableFinder $executables, ReviewRunners $runners): int
+    public function handle(ExecutableFinder $executables, ReviewRunners $runners, ShipLock $lock): int
     {
         $trunk = (string) config('shipkit.workflow.trunk', 'main');
         $review = $this->stringOption('review') ?? (string) config('shipkit.ship.review', 'now');
@@ -74,6 +80,10 @@ class ShipCommand extends Command
                 $this->ensureGitHubReady($executables);
             }
 
+            if (! $usePullRequest) {
+                $branch = $this->waitForTurn($lock, $branch);
+            }
+
             $this->rebase($trunk);
 
             $count = (int) trim($this->git('rev-list --count '.escapeshellarg("origin/{$trunk}..HEAD"), 'counting the commits'));
@@ -90,7 +100,10 @@ class ShipCommand extends Command
             $this->check($trunk);
 
             if ($usePullRequest) {
-                return $this->shipPullRequest($trunk, $branch, $count, $review);
+                $this->shipPullRequest($trunk, $branch, $count, $review);
+                $this->askForTheOutput();
+
+                return self::SUCCESS;
             }
 
             $base = trim($this->git('rev-parse '.escapeshellarg("origin/{$trunk}"), "reading origin/{$trunk}"));
@@ -113,6 +126,8 @@ class ShipCommand extends Command
             $this->components->error($exception->getMessage());
 
             return self::FAILURE;
+        } finally {
+            $lock->release();
         }
 
         $this->components->info("Pushed {$count} ".($count === 1 ? 'commit' : 'commits')." to {$trunk}. CI runs on it now, and deploys it when every check passes.");
@@ -121,30 +136,64 @@ class ShipCommand extends Command
             $this->catchUpTrunk($trunk, $branch);
         }
 
+        $this->reviewPush($base, $end, $review);
+        $this->askForTheOutput();
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * Review the pushed commits now, or say who will. The push stands whatever the review does.
+     */
+    private function reviewPush(string $base, string $end, string $review): void
+    {
         if ($review === 'ci') {
             $this->components->info("GitHub Actions will review {$base}..{$end} and publish the findings.");
 
-            return self::SUCCESS;
+            return;
         }
 
         if ($review === 'later') {
             $this->components->info("Review it when you are ready: php artisan shipkit:review {$base}..{$end} --publish");
 
-            return self::SUCCESS;
+            return;
         }
 
         if ($this->call('shipkit:review', ['range' => "{$base}..{$end}", '--publish' => true]) !== self::SUCCESS) {
             $this->components->warn("The push stands, but no independent review finished and no shipkit/review status was set. shipkit:review-audit and shipkit:doctor will flag it until you run: php artisan shipkit:review {$base}..{$end} --publish");
         }
+    }
 
-        return self::SUCCESS;
+    /**
+     * The user judges what was delivered rather than the code, so end on the reminder to show it.
+     */
+    private function askForTheOutput(): void
+    {
+        $this->components->info('Show the user what this delivered: the output table in .ai/rules/general.md.');
+    }
+
+    /**
+     * Take the ship lock, so sessions in other worktrees of this clone neither push in between nor
+     * check against a trunk that is about to move. The review runs after it is released.
+     *
+     * @return string the branch being shipped, read again after a wait
+     */
+    private function waitForTurn(ShipLock $lock, string $branch): string
+    {
+        $gitDirectory = trim($this->git('rev-parse --path-format=absolute --git-common-dir', 'finding the shared git directory'));
+
+        $waited = $lock->acquire($gitDirectory, base_path(), self::LOCK_TIMEOUT, function (string $holder): void {
+            $this->components->info('Another session is shipping'.($holder === '' ? '' : " from {$holder}").'. Waiting for it to push.');
+        });
+
+        return $waited ? $this->ensureReady() : $branch;
     }
 
     /**
      * Push a short-lived topic branch, open or reuse its GitHub pull request, and run or point to
      * its PR review.
      */
-    private function shipPullRequest(string $trunk, string $branch, int $count, string $review): int
+    private function shipPullRequest(string $trunk, string $branch, int $count, string $review): void
     {
         $repository = $this->gitHubRepository() ?? throw new RuntimeException('The origin remote is not on GitHub, so a pull request cannot be opened.');
 
@@ -162,20 +211,18 @@ class ShipCommand extends Command
         if ($review === 'ci') {
             $this->components->info('The pull request review will run in GitHub Actions.');
 
-            return self::SUCCESS;
+            return;
         }
 
         if ($review !== 'now') {
             $this->components->info("Review the pull request when ready: php artisan shipkit:review --pr={$prNumber} --publish");
 
-            return self::SUCCESS;
+            return;
         }
 
         if ($this->call('shipkit:review', ['--pr' => (string) $prNumber, '--publish' => true]) !== self::SUCCESS) {
             $this->components->warn("The pull request stands, but the review did not finish. Run it again: php artisan shipkit:review --pr={$prNumber} --publish");
         }
-
-        return self::SUCCESS;
     }
 
     /**
