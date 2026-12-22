@@ -64,6 +64,7 @@ Each architecture rule and what makes it fail when broken. A rule whose enforcer
 | The theme stays readable: text 4.5:1 and focus rings 3:1, in light and dark | "keeps the theme readable in light and dark" in `tests/ShipKit/FrontendDesignTest.php`, on the tokens in `resources/css/app.css` |
 | Errors on the page use `text-destructive`; text on `bg-destructive` uses `text-destructive-foreground` | "puts readable text on and off a destructive surface" in `tests/ShipKit/FrontendDesignTest.php`, on every frontend file, the primitives included |
 | A field's error is tied to its control. Partial: controls without a `name`, such as a checkbox group, are review only | "ties every field's error to its control" in `tests/ShipKit/FrontendDesignTest.php` |
+| On a phone, a list table's row actions stay on screen and the open settings tab is in view. Partial: a new table is covered once it is added to the test | `tests/Browser/PhoneLayoutTest.php` |
 | No lazy loading, silently discarded attributes, or unselected attributes | `Model::shouldBeStrict()` in `AppServiceProvider`, outside production; `tests/Feature/DatabaseSafetyTest.php` |
 | Every response carries the browser security headers | `AddSecurityHeaders`; `tests/Feature/SecurityHeadersTest.php` |
 | Routes, route names, and page folders are named after the feature and resource, never the role that uses them | `tests/ShipKit/AudienceNamingTest.php`, on the application's registered routes and `resources/js/pages` |

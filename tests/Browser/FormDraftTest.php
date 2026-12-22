@@ -191,6 +191,9 @@ it('keeps the heading and buttons of a long dialog on screen, and is accessible'
     $page->press('New order')
         ->fill('#customer', 'Ada Lovelace')
         ->assertSee('Your draft is saved on this device.')
-        ->assertScript("(() => { const box = document.querySelector('[role=dialog]').getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; })()", true)
-        ->assertNoAccessibilityIssues();
+        ->assertScript("(() => { const box = document.querySelector('[role=dialog]').getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; })()", true);
+
+    // Contrast measured while the dialog is still fading in is not the contrast people read.
+    $page->script('Promise.all(document.getAnimations().map((animation) => animation.finished)).then(() => true)');
+    $page->assertNoAccessibilityIssues();
 })->with(['light', 'dark']);
