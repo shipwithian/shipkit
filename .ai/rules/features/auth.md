@@ -50,7 +50,7 @@ These rules mirror Fortify's web behaviour and report failures with Laravel's va
 
 - Passport checks a token's expiry against the real clock, inside the signed token, so `travel()` does not expire one in a test. Issue a short-lived token instead.
 - Approve and Deny on the consent screen are full-page form posts, not Inertia visits, because Passport redirects to the app's own URL.
-- Account emails extend `ResetPasswordNotification` or `VerifyEmailNotification`, which go out through the `deferred` queue connection: after the response, in the same process, with no worker. A failed send is reported to the log and not retried.
+- Account emails extend `ResetPasswordNotification` or `VerifyEmailNotification`, which go out through the `deferred` queue connection: after the response, in the same process, with no worker. A failed send is reported to the log, and the page still works.
 
 ## Actions and Queries
 

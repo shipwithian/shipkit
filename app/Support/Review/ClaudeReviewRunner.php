@@ -58,7 +58,7 @@ class ClaudeReviewRunner implements ReviewRunner
             "Run the review-diff skill on the commits {$base}..{$end}, which are already on the trunk or about to be.",
             "The material is already gathered, so skip the skill's git and gh commands: the diff is {$material['diff.patch']}, the commits with their messages {$material['commits.txt']}, and the changed files {$material['changed-files.txt']}.",
             $spec,
-            'Spawn the shipkit-standards-reviewer and shipkit-spec-reviewer agents with the Agent tool, in the foreground, as the skill says. Give each the paths of the material files to read instead of commands to run, and report what they find; never review the diff yourself in their place.',
+            'Spawn the shipkit-standards-reviewer and shipkit-spec-reviewer agents with the Agent tool, in the foreground, as the skill says, each on the model its definition in .ai/agents pins, whatever a general table gives for code review. Give each the paths of the material files to read instead of commands to run, and report what they find; never review the diff yourself in their place.',
             'Report what the skill says the review is for.',
             ...ReviewContract::sharedRules('the full report'),
         ]);

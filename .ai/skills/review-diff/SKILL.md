@@ -76,7 +76,7 @@ Each smell reads _what it is_ → _how to fix_; match it against the diff:
 
 ### 4. Spawn both sub-agents in parallel
 
-Issue both sub-agent calls together, in the foreground, and aggregate the reports they return. Spawn the `shipkit-standards-reviewer` and `shipkit-spec-reviewer` agents by name: their definitions pin each reviewer's model and effort and carry its brief. For a large diff (over about 800 changed lines in `git diff --shortstat <from> <to>`), pass `effort: high`. Where a client has no agent definitions, pass the model and effort explicitly, per the sub-agents guideline, and paste the body of `.ai/agents/shipkit-standards-reviewer.md` or `shipkit-spec-reviewer.md` into the prompt as the brief. A user or project instruction about models wins.
+Issue both sub-agent calls together, in the foreground, and aggregate the reports they return. Spawn the `shipkit-standards-reviewer` and `shipkit-spec-reviewer` agents by name: their definitions pin each reviewer's model and effort and carry its brief. Run them on that model: read it in the definition, and never replace it with the one a general table gives for code review. For a large diff (over about 800 changed lines in `git diff --shortstat <from> <to>`), pass `effort: high`. Where a client has no agent definitions, pass the model and effort explicitly, per the sub-agents guideline, and paste the body of `.ai/agents/shipkit-standards-reviewer.md` or `shipkit-spec-reviewer.md` into the prompt as the brief. A user or project instruction about models wins.
 
 **Standards sub-agent prompt** should include:
 

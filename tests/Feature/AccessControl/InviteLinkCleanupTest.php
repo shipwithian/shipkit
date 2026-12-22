@@ -33,5 +33,5 @@ it('keeps an old invite link whose role was only just deleted', function () {
 
     $this->artisan('model:prune')->assertSuccessful();
 
-    expect($inviteLink->refresh()->role_id)->toBeNull();
+    $this->assertDatabaseHas('invite_links', ['id' => $inviteLink->id, 'role_id' => null]);
 });
