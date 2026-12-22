@@ -113,3 +113,25 @@ it('opens the pull request in a cloud session, where gh auth status rejects a to
 
     $this->artisan('shipkit:ship --pr --review=later')->assertSuccessful();
 });
+
+it('pushes a branch GitHub does not have yet, although a stale tracking ref says it does', function () {
+    $pruned = false;
+
+    fakeShip([
+        'git rev-parse --abbrev-ref HEAD' => Process::result("feat/order-total\n"),
+        'git remote prune origin' => function () use (&$pruned) {
+            $pruned = true;
+
+            return Process::result();
+        },
+        "git push --quiet --force-with-lease -u origin 'feat/order-total'" => function () use (&$pruned) {
+            return $pruned ? Process::result() : Process::result('', '! [rejected] (stale info)', 1);
+        },
+        "gh api 'repos/acme/cafe/pulls?state=open&base=main&head=acme%3Afeat%2Forder-total'" => Process::result((string) json_encode([[
+            'number' => 42,
+            'html_url' => 'https://github.com/acme/cafe/pull/42',
+        ]])),
+    ]);
+
+    $this->artisan('shipkit:ship --pr --review=later')->assertSuccessful();
+});

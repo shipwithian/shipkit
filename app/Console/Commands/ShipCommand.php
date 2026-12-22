@@ -151,6 +151,11 @@ class ShipCommand extends Command
     {
         $repository = $this->gitHubRepository() ?? throw new RuntimeException('The origin remote is not on GitHub, so a pull request cannot be opened.');
 
+        // A cloud session starts with a tracking ref for a branch GitHub does not have yet, which
+        // fails the lease. Prune drops only refs of missing branches, so the lease still protects
+        // commits someone else pushed.
+        $this->git('remote prune origin', 'dropping references to deleted branches');
+
         $push = Process::run('git push --quiet --force-with-lease -u origin '.escapeshellarg($branch));
 
         if ($push->failed()) {

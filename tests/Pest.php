@@ -472,6 +472,7 @@ function fakeShip(array $overrides = []): void
         'gh api repos/acme/cafe/commits/'.SHIP_END.' --jq .author.login' => Process::result("alice\n"),
         'gh api repos/acme/cafe/statuses/*' => Process::result(),
         'git rebase --abort' => Process::result(),
+        'git remote prune origin' => Process::result(),
         ...$overrides,
     ]);
 }
