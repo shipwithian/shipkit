@@ -43,6 +43,11 @@ export default function PermissionsIndex({
                             ? 'No permissions match your search.'
                             : 'No permissions have been created.'
                     }
+                    onClearFilters={
+                        filters.search
+                            ? () => apply({ search: null })
+                            : undefined
+                    }
                 />
                 <ListPagination pagination={pagination} noun="permissions" />
             </div>

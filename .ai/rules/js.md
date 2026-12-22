@@ -102,7 +102,7 @@ A page that lists records (an `index` page) is built from the same pieces, so ev
 - `ListToolbar` from `@/components/list-toolbar`: a search box that searches as you type, with the page's filters as its children;
 - `ListFilter` from `@/components/list-filter`: one choice of options, or all of them;
 - `useListFilters(filters)` from `@/hooks/use-list-filters`: `apply({ search })` reloads the page with the filters in the URL, so a filtered list can be shared, bookmarked, and paged;
-- the feature's table partial, built from `Table`, with an empty message that says when filters hide every row;
+- the feature's table partial, built from `Table`, with `TableEmptyRow` from `@/components/table-empty-row` when it has no rows: its message says when filters hide every row, and `onClearFilters` then offers to clear them;
 - `ListPagination` from `@/components/list-pagination` under a paginated list.
 
 The page receives the filters it was rendered with as a `filters` prop (see the `responses` rule) and passes them straight to `useListFilters`. Settings → Users is the example: search by name or email, a role filter, and pagination.

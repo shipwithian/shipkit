@@ -1,4 +1,5 @@
 import { TableActionsCell, TableActionsHead } from '@/components/table-actions';
+import { TableEmptyRow } from '@/components/table-empty-row';
 import { Badge } from '@/components/ui/badge';
 import {
     Table,
@@ -16,6 +17,7 @@ type Props = {
     roles: AssignableRole[];
     canAssignRoles: boolean;
     emptyMessage: string;
+    onClearFilters?: () => void;
 };
 
 export function UsersTable({
@@ -23,6 +25,7 @@ export function UsersTable({
     roles,
     canAssignRoles,
     emptyMessage,
+    onClearFilters,
 }: Props) {
     const roleNames = new Map(roles.map((role) => [role.id, role.name]));
 
@@ -80,14 +83,11 @@ export function UsersTable({
                             </TableRow>
                         ))}
                         {users.length === 0 && (
-                            <TableRow>
-                                <TableCell
-                                    colSpan={canAssignRoles ? 3 : 2}
-                                    className="text-muted-foreground px-4 py-10 text-center"
-                                >
-                                    {emptyMessage}
-                                </TableCell>
-                            </TableRow>
+                            <TableEmptyRow
+                                colSpan={canAssignRoles ? 3 : 2}
+                                message={emptyMessage}
+                                onClearFilters={onClearFilters}
+                            />
                         )}
                     </TableBody>
                 </Table>

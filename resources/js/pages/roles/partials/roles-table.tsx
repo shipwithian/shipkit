@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
 import RolePermissionController from '@/actions/App/Http/Controllers/AccessControl/RolePermissionController';
 import { TableActionsCell, TableActionsHead } from '@/components/table-actions';
+import { TableEmptyRow } from '@/components/table-empty-row';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,9 +20,10 @@ import type { RoleListItem } from '@/types';
 type Props = {
     roles: RoleListItem[];
     emptyMessage: string;
+    onClearFilters?: () => void;
 };
 
-export function RolesTable({ roles, emptyMessage }: Props) {
+export function RolesTable({ roles, emptyMessage, onClearFilters }: Props) {
     return (
         <div className="bg-card overflow-hidden rounded-xl border">
             <div className="overflow-x-auto">
@@ -90,14 +92,11 @@ export function RolesTable({ roles, emptyMessage }: Props) {
                             </TableRow>
                         ))}
                         {roles.length === 0 && (
-                            <TableRow>
-                                <TableCell
-                                    colSpan={4}
-                                    className="text-muted-foreground px-4 py-10 text-center"
-                                >
-                                    {emptyMessage}
-                                </TableCell>
-                            </TableRow>
+                            <TableEmptyRow
+                                colSpan={4}
+                                message={emptyMessage}
+                                onClearFilters={onClearFilters}
+                            />
                         )}
                     </TableBody>
                 </Table>

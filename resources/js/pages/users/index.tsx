@@ -65,6 +65,11 @@ export default function UsersIndex({
                             ? 'No users match these filters.'
                             : 'No users found.'
                     }
+                    onClearFilters={
+                        filtered
+                            ? () => apply({ search: null, role: null })
+                            : undefined
+                    }
                 />
                 <ListPagination pagination={pagination} noun="users" />
 

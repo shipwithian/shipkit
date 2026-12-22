@@ -1,4 +1,5 @@
 import { TableActionsCell, TableActionsHead } from '@/components/table-actions';
+import { TableEmptyRow } from '@/components/table-empty-row';
 import { Badge } from '@/components/ui/badge';
 import {
     Table,
@@ -15,9 +16,11 @@ import type { PermissionListItem } from '@/types';
 export function PermissionsTable({
     permissions,
     emptyMessage,
+    onClearFilters,
 }: {
     permissions: PermissionListItem[];
     emptyMessage: string;
+    onClearFilters?: () => void;
 }) {
     return (
         <div className="bg-card overflow-hidden rounded-xl border">
@@ -73,14 +76,11 @@ export function PermissionsTable({
                             </TableRow>
                         ))}
                         {permissions.length === 0 && (
-                            <TableRow>
-                                <TableCell
-                                    colSpan={4}
-                                    className="text-muted-foreground px-4 py-10 text-center"
-                                >
-                                    {emptyMessage}
-                                </TableCell>
-                            </TableRow>
+                            <TableEmptyRow
+                                colSpan={4}
+                                message={emptyMessage}
+                                onClearFilters={onClearFilters}
+                            />
                         )}
                     </TableBody>
                 </Table>

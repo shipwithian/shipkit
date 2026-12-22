@@ -43,6 +43,11 @@ export default function RolesIndex({
                             ? 'No roles match your search.'
                             : 'No roles have been created.'
                     }
+                    onClearFilters={
+                        filters.search
+                            ? () => apply({ search: null })
+                            : undefined
+                    }
                 />
                 <ListPagination pagination={pagination} noun="roles" />
             </div>
