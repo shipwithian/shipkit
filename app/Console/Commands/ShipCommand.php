@@ -13,6 +13,7 @@ use App\Support\Ship\ShipLock;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
@@ -130,6 +131,7 @@ class ShipCommand extends Command
             $this->warnAboutBatchSize($trunk);
             $this->warnAboutAge($trunk);
             $this->warnAboutDestructiveMigrations($trunk);
+            $this->warnAboutRedTrunk($trunk);
             $this->check($trunk);
 
             if ($usePullRequest) {
@@ -424,6 +426,33 @@ class ShipCommand extends Command
         $this->components->info($trunkMoved
             ? "Moved {$trunk} up to it. `{$branch}` is fully shipped: delete it, or keep committing on it and ship again today."
             : "Left the local {$trunk} as it is (it has its own commits, or is checked out elsewhere): run `git pull --rebase origin {$trunk}` there. `{$branch}` is fully shipped.");
+    }
+
+    /**
+     * Warn when CI last failed on the trunk: on top of a red trunk, CI cannot show what these
+     * commits break. A warning only, since they may be the fix, and any gh failure skips it.
+     */
+    private function warnAboutRedTrunk(string $trunk): void
+    {
+        $repository = $this->gitHubRepository();
+
+        if ($repository === null) {
+            return;
+        }
+
+        try {
+            $runs = Process::timeout(15)->run('gh run list --repo '.escapeshellarg($repository).' --workflow tests.yml --branch '.escapeshellarg($trunk).' --event push --status completed --limit 1 --json conclusion,url');
+        } catch (ProcessTimedOutException) {
+            return;
+        }
+
+        $latest = $runs->successful() ? json_decode($runs->output(), true) : null;
+
+        if (in_array(data_get($latest, '0.conclusion'), ['failure', 'timed_out', 'startup_failure'], true)) {
+            $url = data_get($latest, '0.url');
+
+            $this->components->warn("The last finished CI run on {$trunk} failed".(is_string($url) ? ": {$url}" : '').'. Unless these commits fix it, get the trunk green first: a red trunk hides what the next push breaks.');
+        }
     }
 
     /**

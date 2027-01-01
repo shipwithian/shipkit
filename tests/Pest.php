@@ -526,6 +526,7 @@ function fakeShip(array $overrides = []): void
         'claude -p *' => Process::result((string) json_encode(['structured_output' => ['findings' => [], 'report' => 'Consistent with the rules.']])),
         'git remote get-url origin' => Process::result("git@github.com:acme/cafe.git\n"),
         'gh auth status' => Process::result(),
+        'gh run list *' => Process::result('[{"conclusion":"success","url":"https://github.com/acme/cafe/actions/runs/7"}]'),
         'gh api repos/acme/cafe/commits/'.SHIP_END.' --jq .author.login' => Process::result("alice\n"),
         'gh api repos/acme/cafe/statuses/*' => Process::result(),
         'git rebase --abort' => Process::result(),

@@ -3,12 +3,15 @@
 use App\Console\Commands\ShipCommand;
 use App\Support\Ship\ShipLock;
 use Illuminate\Foundation\Testing\TestCase;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Process\FakeProcessResult;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
+use Symfony\Component\Process\Exception\ProcessTimedOutException as SymfonyTimeout;
+use Symfony\Component\Process\Process as SymfonyProcess;
 
 uses(TestCase::class);
 
@@ -335,6 +338,25 @@ it('checks nothing when the changed dependencies cannot be installed', function 
 
     Process::assertNotRan('composer ci:check');
 });
+
+it('warns about a red trunk, but still ships', function (Closure $runs, bool $warns) {
+    fakeShip(['gh run list *' => $runs]);
+
+    expect(Artisan::call('shipkit:ship'))->toBe(0);
+
+    $output = Artisan::output();
+    $warns
+        ? expect($output)->toContain('The last finished CI run on main failed')->toContain('actions/runs/7')
+        : expect($output)->not->toContain('last finished CI run');
+
+    Process::assertRan("git push --quiet origin 'HEAD:main'");
+})->with([
+    'failed' => [fn () => Process::result('[{"conclusion":"failure","url":"https://github.com/acme/cafe/actions/runs/7"}]'), true],
+    'passed' => [fn () => Process::result('[{"conclusion":"success","url":"https://github.com/acme/cafe/actions/runs/7"}]'), false],
+    'no runs yet' => [fn () => Process::result('[]'), false],
+    'gh fails' => [fn () => Process::result('', 'HTTP 502', 1), false],
+    'gh hangs' => [fn () => throw new ProcessTimedOutException(new SymfonyTimeout(new SymfonyProcess(['gh']), SymfonyTimeout::TYPE_GENERAL), new FakeProcessResult), false],
+]);
 
 it('exits with a code that says what went wrong', function (Closure $overrides, int $exitCode) {
     fakeShip($overrides());
