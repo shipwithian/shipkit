@@ -52,6 +52,8 @@ it('refuses every builder write on a guarded model, even one aimed at a single r
     'insert' => fn ($query) => $query->insert(['name' => 'inserted']),
     'insertGetId' => fn ($query) => $query->insertGetId(['name' => 'inserted']),
     'insertOrIgnore' => fn ($query) => $query->insertOrIgnore(['name' => 'inserted']),
+    'insertReturning' => fn ($query) => $query->insertReturning(['name' => 'inserted']),
+    'updateReturning' => fn ($query) => $query->updateReturning(['name' => 'renamed']),
     'insertOrIgnoreReturning' => fn ($query) => $query->insertOrIgnoreReturning(['name' => 'inserted']),
     'insertUsing' => fn ($query) => $query->insertUsing(['name'], DB::table('shipkit_guarded_widgets')->select('name')),
     'insertOrIgnoreUsing' => fn ($query) => $query->insertOrIgnoreUsing(['name'], DB::table('shipkit_guarded_widgets')->select('name')),

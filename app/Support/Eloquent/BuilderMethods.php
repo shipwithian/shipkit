@@ -27,7 +27,7 @@ final class BuilderMethods
      */
     public const array REJECTED = [
         'forceDelete', 'truncate', 'touch', 'upsert', 'updateOrInsert', 'updateFrom',
-        'insertOrIgnore', 'insertOrIgnoreReturning', 'insertUsing', 'insertOrIgnoreUsing',
+        'insertOrIgnore', 'insertOrIgnoreReturning', 'insertReturning', 'insertUsing', 'insertOrIgnoreUsing', 'updateReturning',
         'fillAndInsert', 'fillAndInsertOrIgnore', 'fillAndInsertGetId',
     ];
 
