@@ -2,13 +2,15 @@
 
 namespace App\Http\Requests\AccessControl;
 
+use App\Concerns\AccessControlValidationRules;
 use App\Models\Role;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdateRoleRequest extends FormRequest
 {
+    use AccessControlValidationRules;
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -16,15 +18,11 @@ class UpdateRoleRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var Role $role */
+        $role = $this->route('role');
+
         return [
-            'name' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique((new Role)->getTable(), 'name')
-                    ->where('guard_name', 'web')
-                    ->ignore($this->route('role')),
-            ],
+            'name' => $this->roleNameRules($role),
         ];
     }
 

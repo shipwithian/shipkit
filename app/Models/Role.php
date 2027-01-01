@@ -143,6 +143,19 @@ class Role extends SpatieRole
     }
 
     /**
+     * Refuse to let the actor give or take this role when it holds a permission they lack. Load the
+     * role's permissions first.
+     *
+     * @throws RoleExceedsActorPermissions
+     */
+    public function ensureCanBeAssignedBy(User $actor): void
+    {
+        if (! $this->isAssignableBy($actor)) {
+            throw new RoleExceedsActorPermissions;
+        }
+    }
+
+    /**
      * Refuse to let the actor give or take any of these roles when one holds a permission they lack.
      *
      * @param  array<int, string>  $roleIds
@@ -151,14 +164,10 @@ class Role extends SpatieRole
      */
     public static function ensureAssignableBy(User $actor, array $roleIds): void
     {
-        $assignable = self::query()
+        self::query()
             ->whereKey($roleIds)
             ->with('permissions:id')
             ->get()
-            ->every(fn (self $role): bool => $role->isAssignableBy($actor));
-
-        if (! $assignable) {
-            throw new RoleExceedsActorPermissions;
-        }
+            ->each(fn (self $role) => $role->ensureCanBeAssignedBy($actor));
     }
 }

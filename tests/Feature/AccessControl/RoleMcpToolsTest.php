@@ -4,7 +4,9 @@ use App\Enums\SystemPermission;
 use App\Mcp\Servers\AppServer;
 use App\Mcp\Tools\AccessControl\CreateRoleTool;
 use App\Mcp\Tools\AccessControl\DeleteRoleTool;
+use App\Mcp\Tools\AccessControl\GetRoleTool;
 use App\Mcp\Tools\AccessControl\SyncRolePermissionsTool;
+use App\Mcp\Tools\AccessControl\UpdateRoleTool;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
@@ -141,5 +143,83 @@ describe('sync_role_permissions', function () {
             ]);
 
         expect($role->fresh()->hasPermissionTo('edit articles'))->toBeTrue();
+    });
+});
+
+describe('get_role', function () {
+    it('refuses signed-in users who may not assign permissions', function (array $permissions) {
+        AppServer::actingAs(userWithPermissions($permissions))
+            ->tool(GetRoleTool::class, ['role_id' => Role::factory()->create()->id])
+            ->assertHasErrors(['This action is unauthorized.']);
+    })->with([
+        'no permissions' => [[]],
+        'only manages roles' => [[SystemPermission::ManageRolesResource->value]],
+    ]);
+
+    it('says how to find a role that does not exist', function () {
+        AppServer::actingAs(userWithPermissions([SystemPermission::AssignPermissions->value]))
+            ->tool(GetRoleTool::class, ['role_id' => '00000000-0000-7000-8000-000000000000'])
+            ->assertHasErrors(['No role with that id was found.']);
+    });
+
+    it('shows the role with its permissions and the assignable ones', function () {
+        $admin = userWithPermissions([SystemPermission::AssignPermissions->value]);
+        $held = Permission::factory()->create(['name' => 'edit articles']);
+        $other = Permission::factory()->create(['name' => 'publish articles']);
+        $role = Role::factory()->create(['name' => 'editor']);
+        $role->givePermissionTo($held);
+
+        AppServer::actingAs($admin)->tool(GetRoleTool::class, ['role_id' => $role->id])
+            ->assertOk()
+            ->assertExactStructuredContentStructure([
+                'id', 'name', 'is_protected',
+                'permissions' => ['*' => ['id', 'name']],
+                'assignable_permissions' => ['*' => ['id', 'name', 'is_protected']],
+            ])
+            ->assertStructuredContentPath('permissions', [['id' => $held->id, 'name' => 'edit articles']])
+            ->assertStructuredContentFragment(['id' => $other->id, 'name' => 'publish articles']);
+    });
+});
+
+describe('update_role', function () {
+    beforeEach(function () {
+        $this->admin = userWithPermissions([SystemPermission::ManageRolesResource->value]);
+        $this->role = Role::factory()->create(['name' => 'editor']);
+    });
+
+    it('refuses signed-in users without role management access', function () {
+        AppServer::actingAs(User::factory()->create())
+            ->tool(UpdateRoleTool::class, ['role_id' => $this->role->id, 'name' => 'writer'])
+            ->assertHasErrors(['This action is unauthorized.']);
+    });
+
+    it('refuses a name another role has', function () {
+        Role::factory()->create(['name' => 'writer']);
+
+        AppServer::actingAs($this->admin)->tool(UpdateRoleTool::class, ['role_id' => $this->role->id, 'name' => ' writer '])
+            ->assertHasErrors(['A role with that name already exists; choose a different name.']);
+    });
+
+    it('confirms first and then renames the role', function () {
+        $arguments = ['role_id' => $this->role->id, 'name' => 'writer'];
+        $first = AppServer::actingAs($this->admin)->tool(UpdateRoleTool::class, $arguments)
+            ->assertOk()
+            ->assertStructuredContentPath('summary', 'Rename the role "editor" to "writer". Everyone who holds it sees the new name.');
+
+        expect($this->role->fresh()->name)->toBe('editor');
+
+        AppServer::actingAs($this->admin)->tool(UpdateRoleTool::class, [...$arguments, 'confirmation_token' => confirmationTokenFrom($first)])
+            ->assertOk()
+            ->assertStructuredContentFragment(['confirmed' => true, 'name' => 'writer']);
+
+        expect($this->role->fresh()->name)->toBe('writer');
+    });
+
+    it('refuses to rename a protected role before asking for approval', function () {
+        AppServer::actingAs($this->admin)->tool(UpdateRoleTool::class, ['role_id' => protectedRole()->id, 'name' => 'writer'])
+            ->assertHasErrors(['name: '])
+            ->assertDontSee('confirmation_token');
+
+        expect(protectedRole()->name)->toBe('super-admin');
     });
 });

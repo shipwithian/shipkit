@@ -2,13 +2,14 @@
 
 namespace App\Http\Requests\AccessControl;
 
-use App\Models\Permission;
+use App\Concerns\AccessControlValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StorePermissionRequest extends FormRequest
 {
+    use AccessControlValidationRules;
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -17,12 +18,7 @@ class StorePermissionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique((new Permission)->getTable(), 'name')->where('guard_name', 'web'),
-            ],
+            'name' => $this->permissionNameRules(),
         ];
     }
 

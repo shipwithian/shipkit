@@ -5,6 +5,7 @@ namespace App\Concerns;
 use App\Models\Permission;
 use App\Models\Role;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
 
 /**
@@ -49,18 +50,33 @@ trait AccessControlValidationRules
     }
 
     /**
-     * Get the validation rules for a new role's name.
+     * Get the validation rules for a role's name, ignoring the role being renamed.
      *
      * @return array<int, ValidationRule|array<mixed>|string>
      */
-    protected function roleNameRules(): array
+    protected function roleNameRules(?Role $role = null): array
     {
-        return [
-            'required',
-            'string',
-            'max:255',
-            Rule::unique((new Role)->getTable(), 'name')->where('guard_name', 'web'),
-        ];
+        return $this->accessControlNameRules((new Role)->getTable(), $role);
+    }
+
+    /**
+     * Get the validation rules for a permission's name, ignoring the permission being renamed.
+     *
+     * @return array<int, ValidationRule|array<mixed>|string>
+     */
+    protected function permissionNameRules(?Permission $permission = null): array
+    {
+        return $this->accessControlNameRules((new Permission)->getTable(), $permission);
+    }
+
+    /**
+     * @return array<int, ValidationRule|array<mixed>|string>
+     */
+    private function accessControlNameRules(string $table, ?Model $renaming): array
+    {
+        $unique = Rule::unique($table, 'name')->where('guard_name', 'web');
+
+        return ['required', 'string', 'max:255', $renaming === null ? $unique : $unique->ignore($renaming)];
     }
 
     /**

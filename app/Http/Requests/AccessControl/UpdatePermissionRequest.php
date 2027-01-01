@@ -2,13 +2,15 @@
 
 namespace App\Http\Requests\AccessControl;
 
+use App\Concerns\AccessControlValidationRules;
 use App\Models\Permission;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdatePermissionRequest extends FormRequest
 {
+    use AccessControlValidationRules;
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -16,15 +18,11 @@ class UpdatePermissionRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var Permission $permission */
+        $permission = $this->route('permission');
+
         return [
-            'name' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique((new Permission)->getTable(), 'name')
-                    ->where('guard_name', 'web')
-                    ->ignore($this->route('permission')),
-            ],
+            'name' => $this->permissionNameRules($permission),
         ];
     }
 

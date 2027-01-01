@@ -1,13 +1,18 @@
 <?php
 
 use App\Enums\SystemPermission;
+use App\Enums\UserPermission;
 use App\Mcp\Servers\AppServer;
 use App\Mcp\Servers\PublicServer;
+use App\Mcp\Tools\AccessControl\AddMemberTool;
+use App\Mcp\Tools\AccessControl\ListAssignableRolesTool;
 use App\Mcp\Tools\AccessControl\ListUsersTool;
 use App\Mcp\Tools\AccessControl\SyncUserRolesTool;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Notifications\MemberAddedNotification;
+use Illuminate\Support\Facades\Notification;
 
 describe('list_users', function () {
     it('refuses signed-in users without user or role-assignment permission', function () {
@@ -97,5 +102,95 @@ describe('sync_user_roles', function () {
 
         AppServer::actingAs($actor)->tool(SyncUserRolesTool::class, [...$arguments, 'confirmation_token' => $token])
             ->assertHasErrors();
+    });
+});
+
+describe('list_assignable_roles', function () {
+    it('refuses signed-in users the users page would refuse', function () {
+        AppServer::actingAs(userWithPermissions([SystemPermission::ManageRolesResource->value]))
+            ->tool(ListAssignableRolesTool::class)
+            ->assertHasErrors(['This action is unauthorized.']);
+    });
+
+    it('lists every role by name to whoever may open the users page', function (string $permission) {
+        $role = Role::factory()->create(['name' => 'qa-lead']);
+
+        AppServer::actingAs(userWithPermissions([$permission]))->tool(ListAssignableRolesTool::class)
+            ->assertOk()
+            ->assertExactStructuredContentStructure(['roles' => ['*' => ['id', 'name']]])
+            ->assertStructuredContentFragment(['id' => $role->id, 'name' => 'qa-lead']);
+    })->with([
+        'manages users' => [UserPermission::ManageUsersResource->value],
+        'assigns roles' => [SystemPermission::AssignRoles->value],
+    ]);
+});
+
+describe('add_member', function () {
+    beforeEach(function () {
+        Notification::fake();
+        $this->admin = userWithPermissions([UserPermission::ManageUsersResource->value]);
+        $this->role = Role::factory()->create(['name' => 'editor']);
+        $this->arguments = ['name' => 'Ana Cruz', 'email' => 'ana@example.com', 'role_id' => $this->role->id];
+    });
+
+    it('refuses signed-in users who do not manage users', function () {
+        AppServer::actingAs(userWithPermissions([SystemPermission::AssignRoles->value]))
+            ->tool(AddMemberTool::class, $this->arguments)
+            ->assertHasErrors(['This action is unauthorized.']);
+
+        expect(User::query()->where('email', 'ana@example.com')->exists())->toBeFalse();
+        Notification::assertNothingSent();
+    });
+
+    it('refuses an email that is taken, whatever its case', function () {
+        User::factory()->create(['email' => 'ana@example.com']);
+
+        AppServer::actingAs($this->admin)->tool(AddMemberTool::class, [...$this->arguments, 'email' => 'Ana@Example.com'])
+            ->assertHasErrors(['Someone with this email already has an account']);
+    });
+
+    it('confirms first, then adds the member and emails them once', function () {
+        $arguments = [...$this->arguments, 'name' => ' Ana Cruz ', 'email' => 'Ana@Example.com'];
+        $first = AppServer::actingAs($this->admin)->tool(AddMemberTool::class, $arguments)
+            ->assertOk()
+            ->assertStructuredContentPath('summary', 'Add Ana Cruz (ana@example.com) as a member with the role "editor", and email them a link to set their password.');
+
+        expect(User::query()->where('email', 'ana@example.com')->exists())->toBeFalse();
+        Notification::assertNothingSent();
+
+        $confirmed = [...$arguments, 'confirmation_token' => confirmationTokenFrom($first)];
+
+        // The repeat finds the email taken, by the account the first call made.
+        foreach (range(1, 2) as $call) {
+            AppServer::actingAs($this->admin)->tool(AddMemberTool::class, $confirmed)
+                ->assertOk()
+                ->assertStructuredContentFragment(['confirmed' => true, 'email' => 'ana@example.com', 'role_name' => 'editor']);
+        }
+
+        $member = User::query()->where('email', 'ana@example.com')->sole();
+
+        expect($member->roles->modelKeys())->toBe([$this->role->id]);
+        Notification::assertSentToTimes($member, MemberAddedNotification::class, 1);
+    });
+
+    it('refuses a role beyond the user before asking for approval', function () {
+        $this->role->givePermissionTo(Permission::findOrCreate('publish posts', 'web'));
+
+        AppServer::actingAs($this->admin)->tool(AddMemberTool::class, $this->arguments)
+            ->assertHasErrors(['roles: You can only assign or remove roles whose permissions you hold.'])
+            ->assertDontSee('confirmation_token');
+
+        Notification::assertNothingSent();
+    });
+
+    it('leaves no account behind when the role grows beyond the user after the summary', function () {
+        $token = confirmationTokenFrom(AppServer::actingAs($this->admin)->tool(AddMemberTool::class, $this->arguments));
+        $this->role->givePermissionTo(Permission::findOrCreate('publish posts', 'web'));
+
+        AppServer::actingAs($this->admin)->tool(AddMemberTool::class, [...$this->arguments, 'confirmation_token' => $token])
+            ->assertHasErrors(['roles: You can only assign or remove roles whose permissions you hold.']);
+
+        expect(User::query()->where('email', 'ana@example.com')->exists())->toBeFalse();
+        Notification::assertNothingSent();
     });
 });
