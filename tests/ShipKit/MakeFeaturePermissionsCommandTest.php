@@ -77,6 +77,16 @@ it('keeps a list of seeders written one to a line that way', function () {
         ->toContain("\$this->call([\n            AccessControlSeeder::class,\n            VendorPermissionSeeder::class,\n        ]);");
 });
 
+it('drops the placeholder from a test folder that now holds a test', function () {
+    $placeholder = $this->scratchPath.'/tests/Feature/Vendors/.gitkeep';
+    (new Filesystem)->ensureDirectoryExists(dirname($placeholder));
+    (new Filesystem)->put($placeholder, '');
+
+    makeVendorPermissions($this)->assertSuccessful()->run();
+
+    expect($placeholder)->not->toBeFile();
+});
+
 it('starts an empty list of seeders', function () {
     (new Filesystem)->put($this->scratchPath.'/database/seeders/DatabaseSeeder.php', "<?php\n\n\$this->call([]);\n");
 
