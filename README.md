@@ -264,6 +264,8 @@ ShipKit's skills live in `.ai/skills/`, its path rules in `.ai/rules/`, and its 
 | Skill                                | Use it to                                                                                      |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------- |
 | `new-feature`                        | Create a feature with `php artisan make:feature {Name}`                                        |
+| `parallel-build`                     | Build several slices at once, one agent and one worktree each                                  |
+| `recipes`                            | Build photos, private links, large uploads, unsubscribing, and boards the proven way           |
 | `to-spec`, `to-tickets`, `implement` | Turn a conversation into a GitHub issue spec, split it into tickets, and build them test-first |
 | `review-diff`                        | Review a branch against the `.ai` rules and its originating issue                              |
 | `diagnosing-bugs`                    | Debug with a red-capable feedback loop before hypothesising                                    |
@@ -432,18 +434,17 @@ A ShipKit project has one branch, `main`, and no pull requests. Every change rea
 
 ```mermaid
 flowchart LR
-    A["1. Ask for a change"] --> B["2. Plan it, if it is a feature"]
-    B --> C{"3. Accept plan?"}
-    C -- Revise --> B
-    C -- Accept --> D["4. Own worktree: build & test"]
-    D --> E["5. Ship when green"]
-    E --> F["6. Auto-review & deploy"]
-    F --> G["7. You review in production"]
+    A["1. Ask for a change"] --> B["2. The agent writes its plan into the feature's rule file"]
+    B --> D["3. Own worktree: build & test"]
+    D --> E["4. Ship when green"]
+    E --> F["5. Auto-review & deploy"]
+    F --> G["6. You review in production"]
     G -- "Something to fix" --> A
 ```
 
-- **Small work** (bug fixes, refactors, copy, styling, and minor tweaks) skips planning and goes straight to build → `shipkit:ship`.
-- **One session, one change, one worktree.** The agent runs `php artisan shipkit:worktree {name}`, which cuts a branch from the latest `main` with its own dependencies and database, so several sessions build at once. Each ships as soon as its checks pass; when `main` moved, it rebases and checks again, and it asks you only when two changes disagree about behaviour or a revert could not undo the change.
+- **Your request is the go-ahead.** "Build an announcements feature" is planned, built, tested, shipped, and shown without stopping in between. The agent decides what it can undo and lists it as assumed; it stops only for what it cannot, such as losing data, messaging real people, or a new dependency. Say "plan first" when you want to talk it through. Small work skips planning.
+- **Several agents at once.** Ask for it, or ask for something large: with the `parallel-build` skill one agent leads, ships the shared base, gives each builder a slice and a worktree, and ships what comes back. Unrelated features can also run as separate sessions.
+- **One session, one change, one worktree.** The agent runs `php artisan shipkit:worktree {name}`, which cuts a branch from the latest `main` with its own dependencies and database, so several sessions build at once. Each ships as soon as its checks pass; when `main` moved, it rebases and checks again, and a change that disagrees with what is already there adapts to it.
 - **You review in production.** After the deploy, the agent shows a table of what changed and where to see it. Set `SHIPKIT_PRODUCTION_URL` so it can link there, and open a new session for anything you want fixed.
 - **Large, multi-session, or unattended features (optional):** use `to-spec` → `to-tickets` → `implement`, tracked in GitHub Issues.
 
@@ -482,12 +483,12 @@ The `tests` workflow's `deploy` job calls it with the exact commit CI tested, on
 ```mermaid
 flowchart TD
     subgraph phase1["1. Start & Plan"]
-        open["Open AI session"] --> reviewCheck{"Open 'review' issue?"}
+        open["Open AI session"] --> reviewCheck{"Your push has a 'review' issue?"}
         reviewCheck -- Yes --> fixReview["Fix review findings first"]
         reviewCheck -- No --> scope{"Work size?"}
         scope -- "Small tweak" --> ready["Skip planning"]
-        scope -- "New feature" --> plan["Plan (/plan) & approve"]
-        scope -- "Large feature" --> spec["to-spec -> to-tickets"]
+        scope -- "New feature" --> plan["Plan in the rule file"]
+        scope -- "Large feature" --> spec["Slices for parallel agents"]
     end
 
     fixReview --> build
