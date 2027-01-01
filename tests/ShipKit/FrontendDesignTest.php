@@ -3,7 +3,6 @@
 use App\Support\Architecture\ProjectLayout;
 use App\Support\Architecture\ThemeContrast;
 use Illuminate\Filesystem\Filesystem;
-use Illuminate\Support\Str;
 
 /**
  * A scratch project with one frontend file.
@@ -12,7 +11,7 @@ use Illuminate\Support\Str;
  */
 function designLayout(string $path, string $source, array $exceptions = []): ProjectLayout
 {
-    $basePath = sys_get_temp_dir().'/shipkit-design-'.Str::uuid();
+    $basePath = scratchDirectory('design');
     $files = [
         $path => $source,
         'config/shipkit.php' => '<?php return '.var_export(['architecture' => ['design_token_exceptions' => $exceptions]], true).';',
@@ -25,12 +24,6 @@ function designLayout(string $path, string $source, array $exceptions = []): Pro
 
     return new ProjectLayout($basePath);
 }
-
-afterEach(function () {
-    foreach (glob(sys_get_temp_dir().'/shipkit-design-*', GLOB_ONLYDIR) ?: [] as $path) {
-        (new Filesystem)->deleteDirectory($path);
-    }
-});
 
 describe('theme contrast', function () {
     it('keeps the theme readable in light and dark', function () {

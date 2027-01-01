@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
  */
 function conventionsLayout(array $files, array $architecture = []): ProjectLayout
 {
-    $basePath = sys_get_temp_dir().'/shipkit-conventions-'.Str::uuid();
+    $basePath = scratchDirectory('conventions');
     $filesystem = new Filesystem;
     $files['composer.json'] = (string) json_encode(['autoload' => ['psr-4' => ['App\\' => 'app/']]]);
     $files['config/shipkit.php'] = '<?php return '.var_export(['architecture' => $architecture], true).';';
@@ -33,12 +33,6 @@ function classWithBody(string $namespace, string $class, string $body, string $s
 {
     return "<?php\n\nnamespace {$namespace};\n\nclass {$class}\n{\n    {$signature}\n    {\n        {$body}\n    }\n}\n";
 }
-
-afterEach(function () {
-    foreach (glob(sys_get_temp_dir().'/shipkit-conventions-*', GLOB_ONLYDIR) ?: [] as $path) {
-        (new Filesystem)->deleteDirectory($path);
-    }
-});
 
 it('refuses a controller or tool that writes or causes a side effect itself', function (string $path, string $body, int $violations) {
     $namespace = str_starts_with($path, 'app/Mcp') ? 'App\\Mcp\\Tools\\Orders' : 'App\\Http\\Controllers\\Orders';

@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
  */
 function primitivesLayout(array $files, array $primitives = ['button', 'input', 'label', 'select', 'textarea', 'table', 'dialog', 'checkbox'], array $exceptions = []): ProjectLayout
 {
-    $basePath = sys_get_temp_dir().'/shipkit-primitives-'.Str::uuid();
+    $basePath = scratchDirectory('primitives');
     $filesystem = new Filesystem;
 
     foreach ($primitives as $primitive) {
@@ -29,12 +29,6 @@ function primitivesLayout(array $files, array $primitives = ['button', 'input', 
 
     return new ProjectLayout($basePath);
 }
-
-afterEach(function () {
-    foreach (glob(sys_get_temp_dir().'/shipkit-primitives-*', GLOB_ONLYDIR) ?: [] as $path) {
-        (new Filesystem)->deleteDirectory($path);
-    }
-});
 
 it('builds the application\'s screens from its shadcn/ui primitives', function () {
     $violations = ProjectLayout::current()->rawElementViolations();

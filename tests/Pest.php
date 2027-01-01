@@ -12,6 +12,7 @@ use App\Support\Flags\Flags;
 use App\Support\Review\UsageLimits;
 use Database\Seeders\AccessControlSeeder;
 use Illuminate\Database\QueryException;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Process\FakeProcessResult;
@@ -46,6 +47,17 @@ use Tests\TestCase;
 |
 */
 
+/**
+ * The folders `scratchDirectory()` made in the running test.
+ */
+final class ScratchDirectories
+{
+    /**
+     * @var list<string>
+     */
+    public static array $created = [];
+}
+
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->beforeEach(function () {
@@ -69,6 +81,9 @@ pest()
         Vite::useHotFile(storage_path('framework/testing/vite.hot'));
     })
     ->in('Browser');
+
+// A static, not the File facade: some of these tests run without the application.
+pest()->afterEach(fn () => deleteScratchDirectories())->in('ShipKit');
 
 /*
 |--------------------------------------------------------------------------
@@ -469,6 +484,32 @@ function fakeReview(array $findings = [], array $overrides = []): void
 function forgetUsageLimits(): void
 {
     File::delete(File::glob(shipGitDirectory().'/'.UsageLimits::FILE.'*'));
+}
+
+/**
+ * A scratch folder of this test's own, deleted after it. The system temp folder is shared with every
+ * other process on the machine, so a test never deletes there by pattern: that removes the fixtures
+ * of a suite running in another worktree.
+ */
+function scratchDirectory(string $name): string
+{
+    $directory = sys_get_temp_dir()."/shipkit-{$name}-".Str::uuid();
+    File::ensureDirectoryExists($directory);
+    ScratchDirectories::$created[] = $directory;
+
+    return $directory;
+}
+
+/**
+ * Delete the folders `scratchDirectory()` made for this test.
+ */
+function deleteScratchDirectories(): void
+{
+    foreach (ScratchDirectories::$created as $directory) {
+        (new Filesystem)->deleteDirectory($directory);
+    }
+
+    ScratchDirectories::$created = [];
 }
 
 /**

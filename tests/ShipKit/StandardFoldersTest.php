@@ -2,7 +2,6 @@
 
 use App\Support\Architecture\ProjectLayout;
 use Illuminate\Filesystem\Filesystem;
-use Illuminate\Support\Str;
 
 /**
  * A scratch project holding the given files, read through its own layout.
@@ -11,7 +10,7 @@ use Illuminate\Support\Str;
  */
 function layoutOfScratchProject(array $files): ProjectLayout
 {
-    $basePath = sys_get_temp_dir().'/shipkit-standard-folders-'.Str::uuid();
+    $basePath = scratchDirectory('standard-folders');
     $filesystem = new Filesystem;
 
     $files['composer.json'] = json_encode(['autoload' => ['psr-4' => ['App\\' => 'app/']]]);
@@ -28,12 +27,6 @@ function scratchClass(string $namespace, string $declaration): string
 {
     return "<?php\n\nnamespace {$namespace};\n\n{$declaration}\n";
 }
-
-afterEach(function () {
-    foreach (glob(sys_get_temp_dir().'/shipkit-standard-folders-*', GLOB_ONLYDIR) ?: [] as $path) {
-        (new Filesystem)->deleteDirectory($path);
-    }
-});
 
 it('accepts each kind of class in its standard folder', function () {
     $layout = layoutOfScratchProject([

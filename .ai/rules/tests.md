@@ -35,7 +35,7 @@ Use the model's factory and its states (`User::factory()->unverified()`) before 
 
 ## Keep shared helpers in Pest.php
 
-Helpers used by more than one file belong in `tests/Pest.php`. Do not leave placeholder helpers or expectations.
+Helpers used by more than one file belong in `tests/Pest.php`. Do not leave placeholder helpers or expectations. Write scratch files in a folder from `scratchDirectory()`, and never delete from the system temp folder by pattern: other worktrees are testing at the same time.
 
 ## Change the architecture checks on purpose
 

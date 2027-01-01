@@ -2,7 +2,6 @@
 
 use App\Support\Architecture\ProjectLayout;
 use Illuminate\Filesystem\Filesystem;
-use Illuminate\Support\Str;
 
 /**
  * A tool that follows every convention. Each case below breaks exactly one of them.
@@ -50,7 +49,7 @@ PHP;
  */
 function layoutOf(array $files, ?string $server = null): ProjectLayout
 {
-    $basePath = sys_get_temp_dir().'/shipkit-mcp-tools-'.Str::uuid();
+    $basePath = scratchDirectory('mcp-tools');
     $filesystem = new Filesystem;
 
     $files['composer.json'] = (string) json_encode(['autoload' => ['psr-4' => ['App\\' => 'app/']]]);
@@ -81,12 +80,6 @@ function violationsAfter(string $search, string $replace, ?string $server = null
 
     return layoutOf(['app/Mcp/Tools/Billing/ListInvoicesTool.php' => str_replace($search, $replace, VALID_TOOL)], $server)->toolConventionViolations();
 }
-
-afterEach(function () {
-    foreach (glob(sys_get_temp_dir().'/shipkit-mcp-tools-*', GLOB_ONLYDIR) ?: [] as $path) {
-        (new Filesystem)->deleteDirectory($path);
-    }
-});
 
 it('accepts a tool that follows every convention', function () {
     $layout = layoutOf(['app/Mcp/Tools/Billing/ListInvoicesTool.php' => VALID_TOOL]);

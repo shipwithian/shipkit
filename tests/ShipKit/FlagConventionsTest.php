@@ -2,7 +2,6 @@
 
 use App\Support\Architecture\ProjectLayout;
 use Illuminate\Filesystem\Filesystem;
-use Illuminate\Support\Str;
 
 const VALID_FLAG = <<<'PHP'
 <?php
@@ -34,7 +33,7 @@ PHP;
  */
 function flagViolationsOf(array $files): array
 {
-    $basePath = sys_get_temp_dir().'/shipkit-flags-'.Str::uuid();
+    $basePath = scratchDirectory('flags');
     $filesystem = new Filesystem;
     $files['composer.json'] = (string) json_encode(['autoload' => ['psr-4' => ['App\\' => 'app/']]]);
 
@@ -45,12 +44,6 @@ function flagViolationsOf(array $files): array
 
     return (new ProjectLayout($basePath))->flagViolations();
 }
-
-afterEach(function () {
-    foreach (glob(sys_get_temp_dir().'/shipkit-flags-*', GLOB_ONLYDIR) ?: [] as $path) {
-        (new Filesystem)->deleteDirectory($path);
-    }
-});
 
 it('accepts a flag that extends Flag and is named in a test', function () {
     expect(flagViolationsOf([
@@ -88,7 +81,7 @@ it('refuses a Pennant feature outside app/Flags', function () {
 });
 
 it('requires Actions and Queries to check flags for the acting user', function (string $check, int $violations) {
-    $basePath = sys_get_temp_dir().'/shipkit-flags-'.Str::uuid();
+    $basePath = scratchDirectory('flags');
     $filesystem = new Filesystem;
     $filesystem->ensureDirectoryExists("{$basePath}/app/Actions/Checkout");
     $filesystem->put("{$basePath}/composer.json", (string) json_encode(['autoload' => ['psr-4' => ['App\\' => 'app/']]]));
