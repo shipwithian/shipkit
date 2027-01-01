@@ -54,6 +54,8 @@ The server sends dates as ISO 8601. Show a moment with `dateTime()` from `@/lib/
 
 Every item in a navigation list, the main sidebar and the Settings menu alike, has a `lucide-react` icon (`icon: Users`), so the lists scan at a glance and collapse to icons on a narrow screen.
 
+An item needs an entry in `NavigationAbilities` only when some signed-in users may not open its page; one everyone may open goes straight into the list. For a restricted item, also compute the boolean with the Gate in `HandleInertiaRequests`, list the item only when `auth.can` allows it, run `composer types:generate`, and update the `auth.can` shapes `InertiaAuthPermissionsTest` pins.
+
 ## Build list pages from the list components
 
 A page that lists records (an `index` page) is built from the same pieces, so every list searches, filters, and pages the same way:
