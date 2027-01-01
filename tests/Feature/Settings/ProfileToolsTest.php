@@ -1,12 +1,28 @@
 <?php
 
+use App\Http\Resources\Api\V1\UserResource;
 use App\Mcp\Servers\AppServer;
 use App\Mcp\Tools\Settings\ShowMyProfileTool;
 use App\Mcp\Tools\Settings\UpdateMyProfileTool;
+use App\Models\Permission;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 
 describe('show_my_profile', function () {
+    it('tells the AI client which roles and permissions the user holds, as the API does', function () {
+        $user = userWithPermissions(['publish posts']);
+        $role = Role::factory()->create(['name' => 'editor']);
+        $role->givePermissionTo(Permission::findOrCreate('edit posts', 'web'));
+        $user->assignRole($role);
+
+        $response = AppServer::actingAs($user)->tool(ShowMyProfileTool::class)->assertOk();
+
+        $response->assertStructuredContentPath('permissions', UserResource::make($user->fresh())->resolve()['permissions']);
+        expect($user->roles()->count())->toBe(2);
+        $response->assertStructuredContentPath('roles', $user->fresh()->roles->pluck('name')->sort()->values()->all());
+    });
+
     it('returns exactly the listed profile fields', function () {
         $user = User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
 
@@ -17,6 +33,8 @@ describe('show_my_profile', function () {
                 'name' => 'Ada Lovelace',
                 'email' => 'ada@example.com',
                 'email_verified' => true,
+                'roles' => [],
+                'permissions' => [],
             ]);
     });
 });

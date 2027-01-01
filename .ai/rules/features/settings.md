@@ -30,4 +30,4 @@ paths:
 
 - Actions: `UpdateProfileAction`, `UpdatePasswordAction`, `DeleteAccountAction`.
 - Queries: `PasskeyListQuery`.
-- MCP tools: `ShowMyProfileTool` (`show_my_profile`, read-only) and `UpdateMyProfileTool` (`update_my_profile`, destructive and idempotent; a name change applies at once, an email change confirms first, naming every change in the summary, and then marks the email unverified, as the web form does). `UpdateProfileAction` logs the `Channel` the change came from.
+- MCP tools: `ShowMyProfileTool` (`show_my_profile`, read-only; the profile, the role names, and the permission names as `/api/v1/user` returns them, so a client knows what it may do) and `UpdateMyProfileTool` (`update_my_profile`, destructive and idempotent; a name change applies at once, an email change confirms first, naming every change in the summary, and then marks the email unverified, as the web form does). `UpdateProfileAction` logs the `Channel` the change came from.
