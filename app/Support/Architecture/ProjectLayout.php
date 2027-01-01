@@ -815,6 +815,77 @@ class ProjectLayout
     }
 
     /**
+     * Routable pages under the bare app layout that never render `<PageContainer>`, so their
+     * content runs flush against the sidebar and the screen edge. Which pages get a layout of
+     * their own is read from the `layout` switch in `resources/js/app.tsx`: a case that returns
+     * anything but `AppLayout` alone lays its pages out itself. Files listed in
+     * `shipkit.architecture.pages_without_container` are skipped.
+     *
+     * @return list<string>
+     */
+    public function pagesWithoutContainer(): array
+    {
+        /** @var array<string, string> $exceptions */
+        $exceptions = (array) $this->config('architecture.pages_without_container', []);
+        $pages = preg_grep('#^resources/js/pages/(?!(?:.*/)?partials/).+\.tsx$#', $this->frontendFiles()) ?: [];
+
+        if ($pages === []) {
+            return [];
+        }
+
+        $laidOut = $this->pagesWithTheirOwnLayout();
+
+        if ($laidOut === null) {
+            return ['resources/js/app.tsx: no page could be checked for <PageContainer>, because the layout switch is not `layout: (name) => { switch (true) { case ...: return ...; default: return AppLayout; } }`; keep that shape or update ProjectLayout::pagesWithoutContainer()'];
+        }
+
+        $violations = [];
+
+        foreach ($pages as $relative) {
+            $name = substr($relative, strlen('resources/js/pages/'), -strlen('.tsx'));
+            $matches = array_filter($laidOut, fn (string $page): bool => str_ends_with($page, '/') ? str_starts_with($name, $page) : $name === $page);
+
+            if ($matches !== [] || array_key_exists($relative, $exceptions)) {
+                continue;
+            }
+
+            if (! preg_match('/<PageContainer[\s\/>]/', $this->withoutScriptComments((string) file_get_contents($this->path($relative))))) {
+                $violations[] = "{$relative}: its content runs flush against the sidebar and screen edge; wrap it in <PageContainer> from @/components/page-container";
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * The page names, and the prefixes ending in `/`, that `resources/js/app.tsx` gives a layout
+     * other than the bare app layout, or null when its layout switch cannot be read.
+     *
+     * @return list<string>|null
+     */
+    private function pagesWithTheirOwnLayout(): ?array
+    {
+        $path = $this->path('resources/js/app.tsx');
+        $source = is_file($path) ? $this->withoutScriptComments((string) file_get_contents($path)) : '';
+
+        if (! preg_match('/\blayout:\s*\(name\)\s*=>\s*\{(.*?)\bdefault:\s*return\s+AppLayout\s*;/s', $source, $switch)) {
+            return null;
+        }
+
+        preg_match_all('/\bcase\s+(.*?):\s*return\s+([^;]+);/s', $switch[1], $cases, PREG_SET_ORDER);
+        $pages = [];
+
+        foreach ($cases as [, $condition, $layout]) {
+            if (trim($layout) !== 'AppLayout') {
+                preg_match_all('/[\'"]([^\'"]+)[\'"]/', $condition, $literals);
+                $pages = [...$pages, ...$literals[1]];
+            }
+        }
+
+        return $pages;
+    }
+
+    /**
      * Classes that step outside the design system, by pattern, with what to do instead.
      */
     private const array OFF_SYSTEM_CLASSES = [

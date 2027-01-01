@@ -192,6 +192,7 @@ return [
         'audience_words' => [],
         'audience_exceptions' => [],
         'raw_element_exceptions' => [],
+        'pages_without_container' => [],
         'design_token_exceptions' => [
             'resources/js/pages/settings/partials/two-factor-setup-modal.tsx' => 'a QR code needs a white background to scan',
         ],

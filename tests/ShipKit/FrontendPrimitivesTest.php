@@ -10,8 +10,9 @@ use Illuminate\Support\Str;
  * @param  array<string, string>  $files
  * @param  list<string>  $primitives
  * @param  array<string, string>  $exceptions
+ * @param  array<string, string>  $uncontained
  */
-function primitivesLayout(array $files, array $primitives = ['button', 'input', 'label', 'select', 'textarea', 'table', 'dialog', 'checkbox'], array $exceptions = []): ProjectLayout
+function primitivesLayout(array $files, array $primitives = ['button', 'input', 'label', 'select', 'textarea', 'table', 'dialog', 'checkbox'], array $exceptions = [], array $uncontained = []): ProjectLayout
 {
     $basePath = scratchDirectory('primitives');
     $filesystem = new Filesystem;
@@ -20,7 +21,7 @@ function primitivesLayout(array $files, array $primitives = ['button', 'input', 
         $files["resources/js/components/ui/{$primitive}.tsx"] = "export function Primitive() { return <{$primitive} />; }\n";
     }
 
-    $files['config/shipkit.php'] = '<?php return '.var_export(['architecture' => ['raw_element_exceptions' => $exceptions]], true).';';
+    $files['config/shipkit.php'] = '<?php return '.var_export(['architecture' => ['raw_element_exceptions' => $exceptions, 'pages_without_container' => $uncontained]], true).';';
 
     foreach ($files as $path => $contents) {
         $filesystem->ensureDirectoryExists(dirname("{$basePath}/{$path}"));
@@ -167,5 +168,66 @@ describe('unsaved changes', function () {
         ]);
 
         expect($layout->formsLosingUnsavedChanges())->toBe([]);
+    });
+});
+
+describe('page containers', function () {
+    $app = <<<'TSX'
+    void createInertiaApp({
+        layout: (name) => {
+            switch (true) {
+                case name === 'welcome' || name.startsWith('errors/'):
+                    return null;
+                case ['settings/', 'users/'].some((prefix) =>
+                    name.startsWith(prefix),
+                ):
+                    return [AppLayout, SettingsLayout];
+                default:
+                    return AppLayout;
+            }
+        },
+    });
+    TSX;
+
+    it('wraps every app page in a page container', function () {
+        $violations = ProjectLayout::current()->pagesWithoutContainer();
+
+        expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+    });
+
+    it('fails on an app page whose content would touch the screen edges', function (string $page) use ($app) {
+        $layout = primitivesLayout(['resources/js/app.tsx' => $app, 'resources/js/pages/orders/index.tsx' => $page]);
+
+        expect($layout->pagesWithoutContainer())->toBe(['resources/js/pages/orders/index.tsx: its content runs flush against the sidebar and screen edge; wrap it in <PageContainer> from @/components/page-container']);
+    })->with([
+        'a bare element' => "export default function Orders() { return <div>Orders</div>; }\n",
+        'an unused import' => "import { PageContainer } from '@/components/page-container';\nconst x = <div />;\n",
+        'a comment' => "// <PageContainer>\nconst x = <div />;\n",
+    ]);
+
+    it('passes contained pages, partials, pages laid out elsewhere, and recorded exceptions', function () use ($app) {
+        $bare = "const x = <div />;\n";
+        $layout = primitivesLayout([
+            'resources/js/app.tsx' => $app,
+            'resources/js/pages/orders/index.tsx' => "const x = (\n    <PageContainer className=\"gap-4\">Orders</PageContainer>\n);\n",
+            'resources/js/pages/orders/partials/orders-table.tsx' => $bare,
+            'resources/js/pages/welcome.tsx' => $bare,
+            'resources/js/pages/errors/show.tsx' => $bare,
+            'resources/js/pages/settings/profile.tsx' => $bare,
+            'resources/js/pages/users/index.tsx' => $bare,
+            'resources/js/pages/map/index.tsx' => $bare,
+        ], uncontained: ['resources/js/pages/map/index.tsx' => 'a map fills the screen']);
+
+        expect($layout->pagesWithoutContainer())->toBe([]);
+    });
+
+    it('fails when it cannot read which pages have their own layout', function () {
+        $layout = primitivesLayout([
+            'resources/js/app.tsx' => 'void createInertiaApp({ layout: layoutFor });',
+            'resources/js/pages/orders/index.tsx' => "const x = <PageContainer />;\n",
+        ]);
+
+        expect($layout->pagesWithoutContainer())->toHaveCount(1)
+            ->and($layout->pagesWithoutContainer()[0])->toStartWith('resources/js/app.tsx: no page could be checked');
     });
 });

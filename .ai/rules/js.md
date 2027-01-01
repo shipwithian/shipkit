@@ -66,6 +66,10 @@ A page that lists records (an `index` page) is built from the same pieces, so ev
 
 The page receives the filters it was rendered with as a `filters` prop (see the `responses` rule) and passes them straight to `useListFilters`. Settings → Users is the example: search by name or email, a role filter, and pagination.
 
+## Wrap app pages in PageContainer
+
+A routable page that gets the bare `AppLayout` (the `default` case of `layout` in `resources/js/app.tsx`) wraps its content in `<PageContainer>` from `@/components/page-container`; without it the page renders flush against the sidebar and screen edge. Settings, auth, welcome, and error pages are laid out by their own case and need none. `FrontendPrimitivesTest` fails on a page that misses it; record a page that is meant to run edge to edge in `shipkit.architecture.pages_without_container` with the reason.
+
 ## Organize pages by controller action
 
 A file at `pages/{feature}/{action}.tsx` is a routable page named after the controller action that renders it, in its feature's folder and never an audience's such as `pages/staff/` or `pages/admin/` (see the `routes` rule): `index`, `create`, `edit`, or `show`. A page that serves more than one action, such as an index with create, edit, and delete, reads its props and composes partials; it does not hold form or table markup. A single-form page, such as an auth screen, may hold its own form.
