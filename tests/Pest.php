@@ -295,6 +295,36 @@ function connectedAppAccessToken(User $user, OAuthClient $app): string
 }
 
 /**
+ * Every page in resources/js/pages with how to reach it: who is signed in, if anyone, and the URL.
+ * Each feature lists its own in tests/Browser/pages/{feature}.php, so that features built side by
+ * side do not edit the same list.
+ *
+ * @return array<string, Closure(): string>
+ */
+function browserPages(): array
+{
+    return array_merge(...array_map(fn (string $file): array => require $file, browserPageFiles()));
+}
+
+/**
+ * @return list<string>
+ */
+function browserPageFiles(): array
+{
+    return glob(__DIR__.'/Browser/pages/*.php') ?: [];
+}
+
+/**
+ * Sign the user in, and give the URL of the page to open as them.
+ */
+function pageAs(User $user, string $url): string
+{
+    test()->actingAs($user);
+
+    return $url;
+}
+
+/**
  * Wait until a dialog has finished fading in or out. Contrast measured while it fades in is not the
  * contrast people read.
  */
