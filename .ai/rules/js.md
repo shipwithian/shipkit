@@ -68,7 +68,7 @@ A page that lists records (an `index` page) is built from the same pieces, so ev
 
 The page receives the filters it was rendered with as a `filters` prop (see the `responses` rule) and passes them straight to `useListFilters`. Settings → Users is the example: search by name or email, a role filter, and pagination.
 
-A table column holds a value that fits on a line. Text longer than that, such as a note or a message body, is cut to one line in the table and read in full in a dialog or on its own page, or the records are shown as cards instead: on a phone a wrapped paragraph becomes a tall strip beside the pinned actions.
+A table column holds a value that fits on a line. On a desktop every column shows without scrolling the table, even beside a long email address (`tests/Browser/PagesTest.php`); combine related values, such as email and phone, in one column when they do not fit. Text longer than that, such as a note or a message body, is cut to one line in the table and read in full in a dialog or on its own page, or the records are shown as cards instead: on a phone a wrapped paragraph becomes a tall strip beside the pinned actions.
 
 ## Keep browser code out of rendering
 

@@ -15,6 +15,31 @@ it('opens without script errors, accessibility problems, or sideways scrolling',
         ->assertNoAccessibilityIssues();
 })->with(array_keys(browserPages()))->with(['light', 'dark']);
 
+it('shows every column of its tables on a desktop, with long email addresses', function (string $entry) {
+    visit(browserPages()[$entry]())->resize(1280, 800)
+        ->assertPresent('#app > *')
+        ->assertScript(<<<'JS'
+            (() => {
+                const tables = [...document.querySelectorAll('[data-slot="table-container"]')];
+
+                for (const table of tables) {
+                    const walker = document.createTreeWalker(table, NodeFilter.SHOW_TEXT);
+
+                    while (walker.nextNode()) {
+                        walker.currentNode.data = walker.currentNode.data.replace(
+                            /\S+@\S+/,
+                            'maria.concepcion.villanueva@procurement.example.com',
+                        );
+                    }
+                }
+
+                return tables.filter((table) => table.scrollWidth > table.clientWidth)
+                    .map((table) => table.scrollWidth + ' > ' + table.clientWidth + ': ' + table.querySelector('thead').innerText)
+                    .join('; ');
+            })()
+            JS, '');
+})->with(array_keys(browserPages()));
+
 it('lets keyboard users jump past the navigation', function () {
     $this->actingAs(User::factory()->create());
 

@@ -11,7 +11,7 @@ Policies map abilities to `$user->can()` checks. Do not authorize by role name a
 
 ## Separate resource and workflow permissions
 
-Use `manage {plural resource} resource` for standard resource CRUD abilities. Give non-CRUD policy abilities their own verb permissions, with only the minimum supporting read access they require.
+Use `manage {plural resource} resource` for standard resource CRUD abilities. Give non-CRUD policy abilities, such as archive or publish, their own verb permissions (`archive suppliers`), with only the minimum supporting read access they require.
 
 ## Allow identity checks for self-service abilities
 

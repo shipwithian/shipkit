@@ -3,22 +3,14 @@
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 
-/**
- * A port nothing listens on.
- */
-function freePort(): int
-{
+it('renders every page on the server', function () {
+    Process::path(base_path())->timeout(120)->run('npx vp build --ssr')->throw();
+
+    // A port nothing listens on.
     $socket = stream_socket_server('tcp://127.0.0.1:0');
     $port = (int) substr(strrchr((string) stream_socket_get_name($socket, false), ':'), 1);
     fclose($socket);
 
-    return $port;
-}
-
-it('renders every page on the server', function () {
-    Process::path(base_path())->timeout(120)->run('npx vp build --ssr')->throw();
-
-    $port = freePort();
     $server = Process::path(base_path())
         ->env(['SSR_TEST_PORT' => (string) $port])
         ->start(['node', '--import', './tests/Browser/fixtures/server-rendering-port.mjs', 'bootstrap/ssr/app.js']);

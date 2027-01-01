@@ -67,7 +67,7 @@ A control that does nothing yet is not shown.
 ## Interactions
 
 - **Dragging is a shortcut.** Whatever can be dragged can also be done with a button: a list people order by hand has a visible handle, plus "Move up" and "Move down" on each item. Show where the item will land, and announce its new position in a live region. Use pointer events, because the HTML `draggable` attribute does not work by touch. A drag library is a new dependency, so ask first. Uploads use `FileDropzone` (see the `js` rule).
-- **Undo beats "Are you sure?".** An action that can be reversed, such as archiving, happens at once and shows a toast with Undo.
+- **Undo beats "Are you sure?".** An action that can be reversed, such as archiving, happens at once and shows a toast with Undo: in the visit's `onSuccess`, `toast.success('Supplier archived', { action: { label: 'Undo', onClick: restore } })` from `sonner`, with no flash toast from the server as well.
 - **A switch that saves by itself changes at once,** with an Inertia optimistic update; if the server refuses, it goes back and says why. A switch inside a form waits for Save, like the other fields.
 - **The control fits the choice.** On or off is a switch or checkbox. Up to about five options are radio buttons, so all are visible; more are a `Select`; a list too long to scan can be searched.
 - **Fill in what the app knows,** such as the user's name or the last choice, and let them change it.
