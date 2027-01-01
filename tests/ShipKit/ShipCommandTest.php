@@ -272,6 +272,70 @@ it('prints nothing of the checks when they pass', function () {
         ->and(Artisan::output())->not->toContain('All checks passed.');
 });
 
+it('runs the browser tests before pushing when the frontend changed, and only then', function (string $changed, int $times) {
+    fakeShip([
+        "git diff --name-only 'origin/main..HEAD' -- ".implode(' ', ShipCommand::FRONTEND) => Process::result($changed),
+        'composer test:browser' => Process::result(),
+    ]);
+
+    $this->artisan('shipkit:ship')->assertSuccessful();
+
+    Process::assertRanTimes('composer test:browser', $times);
+})->with([
+    'a changed page' => ["resources/js/pages/welcome.tsx\n", 1],
+    'no frontend change' => ['', 0],
+]);
+
+it('pushes nothing when the browser tests fail', function (string $output, int $exitCode, string $message) {
+    fakeShip([
+        "git diff --name-only 'origin/main..HEAD' -- ".implode(' ', ShipCommand::FRONTEND) => Process::result("resources/js/pages/welcome.tsx\n"),
+        'composer test:browser' => Process::result($output, '', 2),
+    ]);
+
+    expect(Artisan::call('shipkit:ship'))->toBe($exitCode)
+        ->and(Artisan::output())->toContain($message);
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
+})->with([
+    'a red test' => ['FAILED  Tests\\Browser\\PagesTest', 3, 'PagesTest'],
+    'no Chromium' => ['{"tool":"pest","result":"failed","errors":1,"error_details":[{"test":"PagesTest","file":"PagesTest.php","line":1,"message":"Playwright is outdated. Please run [npm install playwright@latest && npx playwright install] in the root directory of your project."}]}', 1, 'npx playwright install --only-shell chromium'],
+]);
+
+it('installs the dependencies the rebase changed before checking', function (string $changed, array $installs) {
+    $ran = [];
+    $record = function ($process) use (&$ran) {
+        $ran[] = $process->command;
+
+        return Process::result();
+    };
+    fakeShip([
+        'git diff --name-only '.SHIP_END.' HEAD -- composer.lock package-lock.json' => Process::result($changed),
+        'composer install' => $record,
+        'npm install' => $record,
+        'composer ci:check' => $record,
+    ]);
+
+    $this->artisan('shipkit:ship')->assertSuccessful();
+
+    expect($ran)->toBe([...$installs, 'composer ci:check']);
+})->with([
+    'both' => ["composer.lock\npackage-lock.json\n", ['composer install', 'npm install']],
+    'only npm' => ["package-lock.json\n", ['npm install']],
+    'neither' => ['', []],
+]);
+
+it('checks nothing when the changed dependencies cannot be installed', function () {
+    fakeShip([
+        'git diff --name-only '.SHIP_END.' HEAD -- composer.lock package-lock.json' => Process::result("composer.lock\n"),
+        'composer install' => Process::result('', 'Your requirements could not be resolved', 2),
+    ]);
+
+    expect(Artisan::call('shipkit:ship'))->toBe(1)
+        ->and(Artisan::output())->toContain('could not be resolved')->toContain('`composer install` failed');
+
+    Process::assertNotRan('composer ci:check');
+});
+
 it('exits with a code that says what went wrong', function (Closure $overrides, int $exitCode) {
     fakeShip($overrides());
 

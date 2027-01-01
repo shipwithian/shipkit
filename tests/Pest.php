@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\ShipCommand;
 use App\Enums\ApiScope;
 use App\Enums\SystemPermission;
 use App\Enums\SystemRole;
@@ -503,7 +504,9 @@ function fakeShip(array $overrides = []): void
         "git log --reverse --format=%at 'origin/main..HEAD'" => Process::result((now()->getTimestamp() - 2 * 3600)."\n".(now()->getTimestamp() - 600)."\n"),
         "git diff --numstat 'origin/main..HEAD'" => Process::result("12\t3\tapp/Models/Order.php\n40\t0\ttests/Feature/Orders/OrderTotalTest.php\n"),
         "git diff --name-only --diff-filter=AM 'origin/main..HEAD' -- database/migrations" => Process::result(),
+        'git diff --name-only '.SHIP_END.' HEAD -- composer.lock package-lock.json' => Process::result(),
         'composer ci:check' => Process::result('All checks passed.'),
+        "git diff --name-only 'origin/main..HEAD' -- ".implode(' ', ShipCommand::FRONTEND) => Process::result(),
         "git show 'origin/main:.ai/rules/enforcement.md'" => Process::result("| Rule | Check |\n| --- | --- |\n| Layers stay apart | `ArchitectureTest` |\n"),
         "git ls-tree -r --name-only 'origin/main'" => Process::result("tests/ArchitectureTest.php\napp/Models/Order.php\n"),
         "git show 'origin/main:tests/ArchitectureTest.php'" => Process::result("<?php\n\nit('keeps layers apart', fn () => true);\n"),

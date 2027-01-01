@@ -23,7 +23,7 @@ use Symfony\Component\Process\ExecutableFinder;
 /**
  * Integrates the commits on the trunk, or on a short-lived local branch, the one way a change
  * reaches the trunk: wait for any other session of this clone that is shipping, rebase onto the
- * trunk, run every check with `composer ci:check`,
+ * trunk, run every check with `composer ci:check`, and the browser tests when the frontend changed,
  * push to the trunk, then review what was pushed. A branch is never pushed as a branch. The checks
  * are the gate, so a red check pushes nothing. The review is feedback, not a gate: it runs after the
  * push, and its findings are fixed in the next increment. CI on the trunk then decides the deploy.
@@ -54,9 +54,27 @@ class ShipCommand extends Command
     ];
 
     /**
+     * What the browser tests cover. A change to any of it runs them before the push.
+     */
+    public const array FRONTEND = [
+        'resources/js',
+        'resources/css',
+        'resources/views',
+        'tests/Browser',
+        'vite.config.ts',
+        'package.json',
+        'package-lock.json',
+    ];
+
+    /**
      * How long each check command may run, in seconds.
      */
     public const int CHECK_TIMEOUT = 3600;
+
+    /**
+     * How long installing changed dependencies may take, in seconds.
+     */
+    public const int INSTALL_TIMEOUT = 900;
 
     /**
      * How long to wait for other sessions to finish shipping, in seconds.
@@ -67,6 +85,8 @@ class ShipCommand extends Command
      * How many untracked files to name before only counting the rest.
      */
     private const int LISTED_FILES = 20;
+
+    private const string BROWSER_TESTS = 'composer test:browser';
 
     private const string DESTRUCTIVE_SCHEMA_CHANGE = '/->(?:dropColumn|renameColumn|dropSoftDeletes\\w*|dropTimestamps\\w*|dropMorphs|change)\\(|Schema::(?:drop|dropIfExists|rename)\\(/';
 
@@ -407,10 +427,11 @@ class ShipCommand extends Command
     }
 
     /**
-     * @throws RuntimeException when the commits conflict with the trunk
+     * @throws RuntimeException when the commits conflict with the trunk, or its dependencies cannot be installed
      */
     private function rebase(string $trunk): void
     {
+        $before = trim($this->git('rev-parse HEAD', 'reading the current commit'));
         $this->git('fetch --quiet origin '.escapeshellarg($trunk), "fetching origin/{$trunk}");
 
         $rebase = Process::run('git rebase --quiet '.escapeshellarg("origin/{$trunk}"));
@@ -419,6 +440,34 @@ class ShipCommand extends Command
             Process::run('git rebase --abort');
 
             throw new ShipFailed("Your commits conflict with origin/{$trunk}, so nothing was shipped and the rebase was undone. Run `git pull --rebase origin {$trunk}`, resolve the conflicts, and ship again.", ShipFailed::CONFLICT);
+        }
+
+        $this->installChangedDependencies($before);
+    }
+
+    /**
+     * Install what the rebase changed in a lock file, so the checks never run on old dependencies.
+     *
+     * @throws RuntimeException when an install fails
+     */
+    private function installChangedDependencies(string $before): void
+    {
+        $changed = explode("\n", trim($this->git("diff --name-only {$before} HEAD -- composer.lock package-lock.json", 'comparing the lock files')));
+
+        foreach (['composer.lock' => 'composer install', 'package-lock.json' => 'npm install'] as $lockFile => $install) {
+            if (! in_array($lockFile, $changed, true)) {
+                continue;
+            }
+
+            $this->components->info("The rebase changed {$lockFile}. Running {$install}.");
+
+            $result = Process::timeout(self::INSTALL_TIMEOUT)->env($this->withoutLoadedEnvironment())->run($install);
+
+            if ($result->failed()) {
+                $this->showFailure($result->output(), $result->errorOutput(), 'ship-install.log');
+
+                throw new RuntimeException("`{$install}` failed after the rebase, so nothing was checked or pushed. Run it until it succeeds, then ship again.");
+            }
         }
     }
 
@@ -497,12 +546,19 @@ class ShipCommand extends Command
         if ($this->call('shipkit:checks', ['range' => "origin/{$trunk}..HEAD"]) !== self::SUCCESS) {
             throw new ShipFailed('These commits weaken a protected test, so nothing was pushed.', ShipFailed::CHECK_FAILED);
         }
+
+        $frontend = $this->git('diff --name-only '.escapeshellarg("origin/{$trunk}..HEAD").' -- '.implode(' ', self::FRONTEND), 'looking for frontend changes');
+
+        if (trim($frontend) !== '') {
+            $this->components->info('The frontend changed, so running the browser tests ('.self::BROWSER_TESTS.').');
+            $this->runCheck(self::BROWSER_TESTS, 'ship-test-browser.log');
+        }
     }
 
     /**
      * Run one check command, silent when it passes.
      *
-     * @throws RuntimeException when it fails
+     * @throws RuntimeException when it fails, or Chromium is missing
      */
     private function runCheck(string $command, string $log): void
     {
@@ -510,6 +566,12 @@ class ShipCommand extends Command
 
         if ($result->successful()) {
             return;
+        }
+
+        // Without the Chromium that Playwright wants, every browser test fails, and Pest advises
+        // upgrading Playwright, which would change package.json.
+        if ($command === self::BROWSER_TESTS && preg_match("/Playwright is outdated|Executable doesn't exist/", $result->output().$result->errorOutput()) === 1) {
+            throw new RuntimeException('The browser tests need Chromium, so nothing was pushed. Install it with `npx playwright install --only-shell chromium`, then ship again.');
         }
 
         $this->showFailure($result->output(), $result->errorOutput(), $log);
