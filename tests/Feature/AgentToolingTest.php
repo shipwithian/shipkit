@@ -174,6 +174,19 @@ it('keeps the largest rule tables free of alignment padding, which every session
         ->and(preg_grep('/ {2,}|-{4,}/', $rows))->toBeEmpty();
 })->with(['.ai/rules/enforcement.md', '.ai/rules/index.md']);
 
+it('keeps one row per key, and no conflict markers, in the tables that merge by union', function (string $ruleFile, int $key) {
+    $lines = file(base_path($ruleFile), FILE_IGNORE_NEW_LINES) ?: [];
+    $keys = array_map(fn (string $row): string => trim(explode('|', $row)[$key] ?? ''), array_values(preg_grep('/^\|/', $lines) ?: []));
+    $repeated = array_keys(array_filter(array_count_values($keys), fn (int $count): bool => $count > 1));
+
+    expect(preg_grep('/^(<{7}|={7}$|>{7}|\|{7})/', $lines))->toBeEmpty("{$ruleFile} holds conflict markers")
+        ->and($repeated)->toBeEmpty("{$ruleFile} has more than one row for: ".implode(', ', $repeated).'. A union merge keeps both versions of an edited row; keep one.')
+        ->and((string) file_get_contents(base_path('.gitattributes')))->toContain("/{$ruleFile} merge=union");
+})->with([
+    'a rule' => ['.ai/rules/enforcement.md', 1],
+    'a rule file, since two may apply to the same paths' => ['.ai/rules/index.md', 2],
+]);
+
 it('keeps the committed CLAUDE.md and AGENTS.md in step with .ai/guidelines', function () {
     $stale = [];
 

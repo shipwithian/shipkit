@@ -75,6 +75,7 @@ Each architecture rule and what makes it fail when broken. A rule whose enforcer
 | The trunk's history is never rewritten, and the trunk is never deleted | The `{trunk} (trunk)` ruleset that `php artisan shipkit:doctor --fix` creates, and that `shipkit:doctor` fails without; on a private repository whose plan offers no rulesets, nothing enforces it and `shipkit:doctor` warns |
 | ShipKit's rules, skills, and guidelines live in the project's `.ai` folder, and `boost.json` lists no ShipKit package | "keeps all of ShipKit's guidance in the project" in `tests/Feature/AgentToolingTest.php`; every rule file must appear in `.ai/rules/index.md` |
 | The rule tables every session may load carry no alignment padding | "keeps the largest rule tables free of alignment padding" in `tests/Feature/AgentToolingTest.php`; the formatter skips both files (`fmt.ignorePatterns` in `vite.config.ts`) |
+| The two rule tables merge by union, so parallel features both add rows, and neither keeps a row twice or a conflict marker | "keeps one row per key, and no conflict markers" in `tests/Feature/AgentToolingTest.php` |
 | Committed `CLAUDE.md` and `AGENTS.md` match `.ai/guidelines` | `tests/Feature/AgentToolingTest.php` |
 | Code style and types | Pint, `vp check`, PHPStan level 7, all in `composer ci:check` |
 | Protected controller actions call `Gate::authorize()` first | `tests/Feature/RouteAuthorizationTest.php`: every action behind `auth` middleware, parsed; only `$user = $request->user();` may precede it |
