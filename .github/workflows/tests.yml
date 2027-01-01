@@ -218,13 +218,45 @@ jobs:
       - name: Run Concurrency Tests
         run: php artisan test --group=concurrency --fail-on-skipped
 
-  # Push to deploy is off on the host, so a push reaches production only after every check passed
-  # on that exact commit. Set the repository secret LARAVEL_CLOUD_DEPLOY_HOOK to the environment's
-  # deploy hook URL; without it this job does nothing.
-  deploy:
+  # An older commit's checks can finish after a newer one's, and deploying it then would take
+  # production back. A job of its own, so a stale commit never enters the deploy queue, where it
+  # would replace a newer one that waits.
+  trunk-tip:
     needs: [ci, browser, flags-on, concurrency]
     if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', vars.SHIPKIT_TRUNK || 'main')
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    outputs:
+      current: ${{ steps.tip.outputs.current }}
+
+    steps:
+      - name: Compare with the tip of the trunk
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${GITHUB_REF_NAME}" --jq .object.sha)
+          if [ "$tip" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not deploying ${GITHUB_SHA}: ${tip} is newer, and its own run deploys it."
+          fi
+
+  # Push to deploy is off on the host, so a push reaches production only after every check passed
+  # on that exact commit, and only while it is the tip of the trunk. Set the repository secret LARAVEL_CLOUD_DEPLOY_HOOK to the environment's
+  # deploy hook URL; without it this job does nothing.
+  deploy:
+    needs: [ci, browser, flags-on, concurrency, trunk-tip]
+    if: needs.trunk-tip.outputs.current == 'true'
+    runs-on: ubuntu-latest
+
+    # One deploy at a time.
+    concurrency:
+      group: deploy-${{ github.ref }}
+      cancel-in-progress: false
 
     env:
       DEPLOY_HOOK: ${{ secrets.LARAVEL_CLOUD_DEPLOY_HOOK }}

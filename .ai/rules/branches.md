@@ -34,7 +34,7 @@ Regenerate a conflicted lock file or generated file instead of merging it by han
 
 ## After the push
 
-A push is finished when CI is, not when it lands. Follow the `tests` run of the pushed commit in the background (`gh run watch <id> --exit-status`), then show the output table (the `general` rule). A run cancelled by a newer push is replaced by that push's run. When it fails, "When the trunk breaks" below applies to the session that pushed.
+A push is finished when CI is, not when it lands. Follow the `tests` run of the pushed commit in the background (`gh run watch <id> --exit-status`), then show the output table (the `general` rule). A newer push does not cancel it, but only the trunk's tip is deployed: when a newer commit is there by the time the checks pass, the `deploy` job is skipped and that commit's run deploys both. When it fails, "When the trunk breaks" below applies to the session that pushed.
 
 The user reviews in production and opens a new session for what they want changed, so treat a report about production as the most urgent work there is: reproduce it, fix it with a test, and ship.
 
