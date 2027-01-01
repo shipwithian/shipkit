@@ -60,3 +60,5 @@ These rules mirror Fortify's web behaviour and report failures with Laravel's va
 Actions used only by other Auth Actions: `AuthenticateApiUserAction`, `CreateApiTwoFactorChallengeAction`.
 
 Shared helpers, kept off the Actions and Queries so each has one public `handle()`: `App\Services\Auth\ApiTwoFactorChallengeCache` (the two-factor challenge's cache key), `OAuthClient::personalAccessIds()`, and the `OAuthClient::connectedTo()` scope.
+
+No MCP tools: signing in, passwords, two-factor codes, email verification, tokens, and connected apps stay with the person, each with its reason in `shipkit.architecture.without_mcp_tool`. A client connects through OAuth, and must neither handle a secret nor widen its own access.
