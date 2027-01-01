@@ -68,6 +68,12 @@ A page that lists records (an `index` page) is built from the same pieces, so ev
 
 The page receives the filters it was rendered with as a `filters` prop (see the `responses` rule) and passes them straight to `useListFilters`. Settings → Users is the example: search by name or email, a role filter, and pagination.
 
+A table column holds a value that fits on a line. Text longer than that, such as a note or a message body, is cut to one line in the table and read in full in a dialog or on its own page, or the records are shown as cards instead: on a phone a wrapped paragraph becomes a tall strip beside the pinned actions.
+
+## Keep browser code out of rendering
+
+The server renders every page too, where `window` and `document` do not exist. Read them in an effect or an event handler, never while a component renders or a module loads; what the whole app listens for goes in `resources/js/lib/listen-in-browser.ts`. One mistake at load stops the rendering server, and the app then hides it by rendering in the browser only. `tests/Browser/ServerRenderingTest.php` renders every page on the server.
+
 ## Wrap app pages in PageContainer
 
 A routable page that gets the bare `AppLayout` (the `default` case of `layout` in `resources/js/app.tsx`) wraps its content in `<PageContainer>` from `@/components/page-container`; without it the page renders flush against the sidebar and screen edge. Settings, auth, welcome, and error pages are laid out by their own case and need none. `FrontendPrimitivesTest` fails on a page that misses it; record a page that is meant to run edge to edge in `shipkit.architecture.pages_without_container` with the reason.
