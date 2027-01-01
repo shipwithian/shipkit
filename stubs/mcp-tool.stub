@@ -2,6 +2,7 @@
 
 namespace {{ namespace }};
 
+use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request;
@@ -21,6 +22,7 @@ class {{ class }} extends Tool
 {
     public function handle(Request $request): Response|ResponseFactory
     {
+        /** @var User $user */
         $user = $request->user();
         // Name the policy's ability, as in authorize('viewAny', Order::class). Nobody passes until then.
         Gate::forUser($user)->authorize('replace-with-a-policy-ability');

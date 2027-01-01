@@ -83,6 +83,8 @@ class MakeFeaturePermissionsCommand extends Command
             $files->put(base_path($path), $this->sortImports(strtr($files->get(__DIR__."/../../../stubs/{$stub}.stub"), $replacements)));
         }
 
+        $files->delete(base_path("tests/Feature/{$feature}/.gitkeep"));
+
         $this->components->info("Created {$enum} and what gets its permissions into production:");
         $this->components->bulletList(array_keys($targets));
         $this->registerSeeder($files, $seeder);

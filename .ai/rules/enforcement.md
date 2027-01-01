@@ -1,7 +1,8 @@
 ---
 paths:
     - 'tests/ShipKit/**'
-    - '.ai/**'
+    - '.ai/rules/*.md'
+    - '.ai/guidelines/**'
 ---
 
 # Enforcement

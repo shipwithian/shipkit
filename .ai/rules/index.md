@@ -27,5 +27,5 @@ Before planning or editing, find the row whose globs match the file's path and r
 | ** | .ai/rules/branches.md |
 | routes/** | .ai/rules/routes.md |
 | tests/** | .ai/rules/tests.md |
-| tests/ShipKit/**, .ai/** | .ai/rules/enforcement.md |
+| tests/ShipKit/**, .ai/rules/*.md, .ai/guidelines/** | .ai/rules/enforcement.md |
 | ** | .ai/rules/general.md |

@@ -10,6 +10,7 @@
 # tests/Feature/AgentToolingTest.php catches a row kept twice.
 /.ai/rules/enforcement.md merge=union
 /.ai/rules/index.md merge=union
+/.ai/skills/verify-app/features/README.md merge=union
 
 /README.md export-ignore
 /.github/workflows/fresh-project.yml export-ignore
