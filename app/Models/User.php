@@ -7,6 +7,7 @@ use App\Enums\SystemRole;
 use App\Exceptions\LastSuperAdminCannotBeRemoved;
 use App\Exceptions\ProtectedAccountCannotBeDeleted;
 use App\Exceptions\ProtectionMarkerCannotBeChanged;
+use App\Exceptions\RoleExceedsActorPermissions;
 use App\Notifications\ResetPasswordNotification;
 use App\Notifications\VerifyEmailNotification;
 use Database\Factories\UserFactory;
@@ -108,6 +109,46 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable,
             'two_factor_confirmed_at' => 'datetime',
             'is_protected' => 'boolean',
         ];
+    }
+
+    /**
+     * Refuse to let the actor give the user exactly these roles when one they would add or remove
+     * holds a permission the actor lacks.
+     *
+     * @param  array<int, string>  $roleIds
+     *
+     * @throws RoleExceedsActorPermissions
+     */
+    public function ensureRolesCanBeSetBy(User $actor, array $roleIds): void
+    {
+        $roleIds = array_map(strtolower(...), $roleIds);
+        $currentRoleIds = $this->roles()->pluck((new Role)->qualifyColumn('id'))->all();
+
+        Role::ensureAssignableBy($actor, [
+            ...array_diff($roleIds, $currentRoleIds),
+            ...array_diff($currentRoleIds, $roleIds),
+        ]);
+    }
+
+    /**
+     * Refuse to give the user exactly these roles when that takes a role from its last holder.
+     * The pivot guard holds this when the roles are synced; ask here to say so before.
+     *
+     * @param  array<int, string>  $roleIds
+     *
+     * @throws LastSuperAdminCannotBeRemoved
+     */
+    public function ensureSuperAdminRemains(array $roleIds): void
+    {
+        $removedRoleIds = array_diff(
+            $this->roles()->pluck((new Role)->qualifyColumn('id'))->all(),
+            array_map(strtolower(...), $roleIds),
+        );
+
+        Role::query()
+            ->whereKey($removedRoleIds)
+            ->get()
+            ->each(fn (Role $role) => $role->ensureCanLoseHolder($this->getKey()));
     }
 
     /**

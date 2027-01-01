@@ -100,13 +100,28 @@ describe('delete_role', function () {
         $role = Role::factory()->create(['name' => 'in-use-role']);
         User::factory()->create()->assignRole($role);
 
-        $first = AppServer::actingAs($admin)->tool(DeleteRoleTool::class, ['role_id' => $role->id]);
-        $token = confirmationTokenFrom($first);
+        AppServer::actingAs($admin)->tool(DeleteRoleTool::class, ['role_id' => $role->id])
+            ->assertHasErrors(['role: Remove this role from all users before deleting it.'])
+            ->assertDontSee('confirmation_token');
+    });
 
-        AppServer::actingAs($admin)->tool(DeleteRoleTool::class, [
-            'role_id' => $role->id,
-            'confirmation_token' => $token,
-        ])->assertHasErrors();
+    it('refuses a protected role before asking for approval', function () {
+        AppServer::actingAs(userWithPermissions([SystemPermission::ManageRolesResource->value]))
+            ->tool(DeleteRoleTool::class, ['role_id' => protectedRole()->id])
+            ->assertHasErrors(['role: Protected roles cannot be deleted.'])
+            ->assertDontSee('confirmation_token');
+    });
+
+    it('still refuses a role someone got after the summary', function () {
+        $admin = userWithPermissions([SystemPermission::ManageRolesResource->value]);
+        $role = Role::factory()->create();
+        $token = confirmationTokenFrom(AppServer::actingAs($admin)->tool(DeleteRoleTool::class, ['role_id' => $role->id]));
+        User::factory()->create()->assignRole($role);
+
+        AppServer::actingAs($admin)->tool(DeleteRoleTool::class, ['role_id' => $role->id, 'confirmation_token' => $token])
+            ->assertHasErrors(['role: Remove this role from all users before deleting it.']);
+
+        expect($role->fresh())->not->toBeNull();
     });
 });
 
@@ -143,6 +158,27 @@ describe('sync_role_permissions', function () {
             ]);
 
         expect($role->fresh()->hasPermissionTo('edit articles'))->toBeTrue();
+    });
+
+    it('names what it adds and removes before asking for approval', function () {
+        $admin = userWithPermissions([SystemPermission::AssignPermissions->value]);
+        $role = Role::factory()->create(['name' => 'editor']);
+        $role->givePermissionTo(Permission::factory()->create(['name' => 'view articles']));
+        $role->givePermissionTo(Permission::factory()->create(['name' => 'edit articles']));
+        $publish = Permission::factory()->create(['name' => 'publish articles']);
+        $edit = Permission::query()->where('name', 'edit articles')->firstOrFail();
+
+        AppServer::actingAs($admin)->tool(SyncRolePermissionsTool::class, ['role_id' => $role->id, 'permission_ids' => [$edit->id, $publish->id]])
+            ->assertOk()
+            ->assertStructuredContentPath('summary', 'Change the permissions of role "editor". Adds: publish articles. Removes: view articles.');
+    });
+
+    it('says a protected role keeps its protected permissions', function () {
+        $admin = userWithPermissions([SystemPermission::AssignPermissions->value]);
+
+        AppServer::actingAs($admin)->tool(SyncRolePermissionsTool::class, ['role_id' => protectedRole()->id, 'permission_ids' => []])
+            ->assertOk()
+            ->assertStructuredContentPath('summary', 'Change the permissions of role "super-admin". Nothing is added or removed. A protected role always keeps: assign permissions, assign roles, manage permissions resource, manage roles resource.');
     });
 });
 

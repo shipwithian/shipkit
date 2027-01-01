@@ -49,7 +49,7 @@ describe('list_users', function () {
     it('refuses a role_id that is not a role, as the users page does', function (string $roleId) {
         AppServer::actingAs(userWithPermissions([SystemPermission::AssignRoles->value]))
             ->tool(ListUsersTool::class, ['role_id' => $roleId])
-            ->assertHasErrors(['Send role_id as the id of a role from list_roles.']);
+            ->assertHasErrors(['Send role_id as the id of a role from list_assignable_roles.']);
     })->with([
         'an unknown id' => ['00000000-0000-7000-8000-000000000000'],
         'not a UUID' => ['1'],
@@ -96,12 +96,48 @@ describe('sync_user_roles', function () {
         $privilegedRole->givePermissionTo(Permission::factory()->create(['name' => 'secret power']));
         $target = User::factory()->create();
 
-        $arguments = ['user_id' => $target->id, 'role_ids' => [$privilegedRole->id]];
-        $first = AppServer::actingAs($actor)->tool(SyncUserRolesTool::class, $arguments);
-        $token = confirmationTokenFrom($first);
+        AppServer::actingAs($actor)->tool(SyncUserRolesTool::class, ['user_id' => $target->id, 'role_ids' => [$privilegedRole->id]])
+            ->assertHasErrors(['roles: You can only assign or remove roles whose permissions you hold.'])
+            ->assertDontSee('confirmation_token');
+    });
+
+    it('still refuses a role that grew beyond the actor after the summary', function () {
+        $actor = userWithPermissions([SystemPermission::AssignRoles->value]);
+        $role = Role::factory()->create();
+        $target = User::factory()->create();
+        $arguments = ['user_id' => $target->id, 'role_ids' => [$role->id]];
+        $token = confirmationTokenFrom(AppServer::actingAs($actor)->tool(SyncUserRolesTool::class, $arguments));
+        $role->givePermissionTo(Permission::factory()->create(['name' => 'secret power']));
 
         AppServer::actingAs($actor)->tool(SyncUserRolesTool::class, [...$arguments, 'confirmation_token' => $token])
-            ->assertHasErrors();
+            ->assertHasErrors(['roles: You can only assign or remove roles whose permissions you hold.']);
+
+        expect($target->roles()->count())->toBe(0);
+    });
+
+    it('names the roles it adds and removes before asking for approval', function () {
+        $actor = userWithPermissions([SystemPermission::AssignRoles->value]);
+        $kept = Role::factory()->create(['name' => 'barista']);
+        $added = Role::factory()->create(['name' => 'shift lead']);
+        $removed = Role::factory()->create(['name' => 'trainee']);
+        $target = User::factory()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
+        $target->assignRole($kept, $removed);
+
+        AppServer::actingAs($actor)->tool(SyncUserRolesTool::class, ['user_id' => $target->id, 'role_ids' => [$added->id, $kept->id]])
+            ->assertOk()
+            ->assertStructuredContentPath('summary', 'Set the roles of Ada Lovelace (ada@example.com) to: barista, shift lead. Adds: shift lead. Removes: trainee.');
+
+        AppServer::actingAs($actor)->tool(SyncUserRolesTool::class, ['user_id' => $target->id, 'role_ids' => []])
+            ->assertOk()
+            ->assertStructuredContentPath('summary', 'Remove every role from Ada Lovelace (ada@example.com). Removes: barista, trainee.');
+    });
+
+    it('refuses to take the role from the last super admin before asking for approval', function () {
+        $actor = userWithPermissions([SystemPermission::AssignRoles->value, SystemPermission::AssignPermissions->value]);
+
+        AppServer::actingAs($actor)->tool(SyncUserRolesTool::class, ['user_id' => protectedUser()->id, 'role_ids' => []])
+            ->assertHasErrors()
+            ->assertDontSee('confirmation_token');
     });
 });
 

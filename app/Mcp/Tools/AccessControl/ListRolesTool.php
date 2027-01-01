@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools\AccessControl;
 
+use App\Concerns\AccessControlValidationRules;
 use App\Models\Role;
 use App\Queries\AccessControl\RoleListQuery;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -18,20 +19,31 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_roles')]
 #[Title('List roles')]
-#[Description('List the roles, 25 to a page, with how many permissions and users each has. Requires permission to view roles.')]
+#[Description('List the roles, 25 to a page, with how many permissions and users each has. Optionally filter by search text. Requires permission to view roles.')]
 #[IsReadOnly]
 #[IsIdempotent]
 class ListRolesTool extends Tool
 {
+    use AccessControlValidationRules;
+
     public function handle(Request $request, RoleListQuery $roleList): Response|ResponseFactory
     {
         Gate::forUser($request->user())->authorize('viewAny', Role::class);
 
-        /** @var array{page?: int|null} $validated */
-        $validated = $request->validate(['page' => ['nullable', 'integer', 'min:1']], [
+        /** @var array{page?: int|null, search?: string|null} $validated */
+        $validated = $request->validate([
+            'page' => ['nullable', 'integer', 'min:1'],
+            'search' => $this->listSearchRules(),
+        ], [
             'page.*' => 'Send page as a whole number from 1, such as 2 for the second page.',
+            'search.*' => 'Send search as text up to 100 characters, such as "editor".',
         ]);
-        $roles = $roleList->handle(page: $validated['page'] ?? 1);
+
+        $search = isset($validated['search']) ? trim($validated['search']) : '';
+        $roles = $roleList->handle(
+            search: $search === '' ? null : $search,
+            page: $validated['page'] ?? 1,
+        );
 
         return Response::structured([
             'roles' => array_values(array_map(fn (Role $role): array => [
@@ -56,6 +68,7 @@ class ListRolesTool extends Tool
     {
         return [
             'page' => $schema->integer()->description('Which page of 25 roles to list, from 1. Defaults to the first page.'),
+            'search' => $schema->string()->description('Optional text matching a role name.'),
         ];
     }
 

@@ -61,6 +61,8 @@ class RevokeInviteLinkTool extends Tool
             self::class,
             $validated,
             function () use ($inviteLink): string {
+                $inviteLink->ensureCanBeRevoked();
+
                 $label = $inviteLink->label !== null ? " \"{$inviteLink->label}\"" : '';
                 $role = $inviteLink->role !== null ? " for role \"{$inviteLink->role->name}\"" : '';
 

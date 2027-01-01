@@ -62,6 +62,25 @@ class Role extends SpatieRole
     }
 
     /**
+     * The permissions the role holds once these are synced onto it: a protected role always keeps
+     * the protected ones.
+     *
+     * @param  array<int, string>  $permissionIds
+     * @return list<string>
+     */
+    public function permissionIdsAfterSyncing(array $permissionIds): array
+    {
+        if ($this->is_protected) {
+            $permissionIds = [
+                ...$permissionIds,
+                ...Permission::query()->where('is_protected', true)->pluck('id')->all(),
+            ];
+        }
+
+        return array_values(array_unique(array_map(strtolower(...), $permissionIds)));
+    }
+
+    /**
      * @throws ProtectedRoleCannotBeRenamed
      */
     public function ensureCanBeRenamedTo(string $name): void

@@ -6,10 +6,13 @@ use App\Actions\AccessControl\SyncRolePermissionsAction;
 use App\Concerns\AccessControlValidationRules;
 use App\Mcp\Concerns\ReportsDomainExceptions;
 use App\Mcp\Support\ConsequentialActionConfirmation;
+use App\Models\Permission;
 use App\Models\Role;
+use App\Queries\AccessControl\AssignablePermissionListQuery;
 use App\Queries\AccessControl\RoleFindQuery;
 use App\Support\Channel;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -24,7 +27,7 @@ use Spatie\Permission\Models\Permission as SpatiePermission;
 
 #[Name('sync_role_permissions')]
 #[Title('Sync role permissions')]
-#[Description('Replace a role\'s assigned permissions with the given permission_ids (a protected role always keeps its protected permissions). Asks for confirmation first: show the summary to the user, then call again with the confirmation_token. Requires permission to assign permissions.')]
+#[Description('Replace a role\'s assigned permissions with the given permission_ids (a protected role always keeps its protected permissions). Read the role and the assignable permission ids with get_role first. Asks for confirmation first: show the summary to the user, then call again with the confirmation_token. Requires permission to assign permissions.')]
 #[IsDestructive]
 #[IsIdempotent]
 class SyncRolePermissionsTool extends Tool
@@ -34,6 +37,7 @@ class SyncRolePermissionsTool extends Tool
     public function handle(
         Request $request,
         RoleFindQuery $findRole,
+        AssignablePermissionListQuery $assignablePermissions,
         SyncRolePermissionsAction $syncRolePermissions,
         ConsequentialActionConfirmation $confirmation,
         Channel $channel,
@@ -47,11 +51,11 @@ class SyncRolePermissionsTool extends Tool
             ...$this->permissionIdListRules('permission_ids'),
         ], [
             'role_id.*' => 'Send role_id as the id of a role from list_roles.',
-            'permission_ids.present' => 'Send permission_ids as a list of permission ids from list_permissions, or [] to remove them all.',
-            'permission_ids.array' => 'Send permission_ids as a list of permission ids from list_permissions.',
-            'permission_ids.*.uuid' => 'Each entry in permission_ids must be a permission id from list_permissions.',
+            'permission_ids.present' => 'Send permission_ids as a list of permission ids from get_role, or [] to remove them all.',
+            'permission_ids.array' => 'Send permission_ids as a list of permission ids from get_role.',
+            'permission_ids.*.uuid' => 'Each entry in permission_ids must be a permission id from get_role.',
             'permission_ids.*.distinct' => 'Do not repeat the same permission id in permission_ids.',
-            'permission_ids.*.exists' => 'One or more permission_ids do not exist. Call list_permissions to see valid permission ids.',
+            'permission_ids.*.exists' => 'One or more permission_ids do not exist. Call get_role to see valid permission ids.',
         ]);
 
         $role = $findRole->handle($validated['role_id']);
@@ -69,7 +73,7 @@ class SyncRolePermissionsTool extends Tool
             $request,
             self::class,
             $arguments,
-            fn (): string => 'Sync '.count($permissionIds)." permission(s) onto role \"{$role->name}\" (id {$role->id}).",
+            fn (): string => self::summary($role, $permissionIds, $assignablePermissions->handle()),
             function () use ($role, $permissionIds, $syncRolePermissions, $channel): array {
                 $syncRolePermissions->handle($role, $permissionIds, $channel);
                 $role->load('permissions:id,name');
@@ -87,13 +91,49 @@ class SyncRolePermissionsTool extends Tool
     }
 
     /**
+     * The permissions the change adds and removes, by name, for the user to approve.
+     *
+     * @param  array<int, string>  $permissionIds
+     * @param  Collection<int, Permission>  $assignable
+     */
+    private static function summary(Role $role, array $permissionIds, Collection $assignable): string
+    {
+        $names = fn (array $ids): string => $assignable->only($ids)->pluck('name')->sort()->implode(', ');
+        $current = array_map(strval(...), $role->permissions->modelKeys());
+        $after = $role->permissionIdsAfterSyncing($permissionIds);
+        $added = array_diff($after, $current);
+        $removed = array_diff($current, $after);
+        $kept = array_diff($after, array_map(strtolower(...), $permissionIds));
+
+        $summary = "Change the permissions of role \"{$role->name}\".";
+
+        if ($added !== []) {
+            $summary .= " Adds: {$names($added)}.";
+        }
+
+        if ($removed !== []) {
+            $summary .= " Removes: {$names($removed)}.";
+        }
+
+        if ($added === [] && $removed === []) {
+            $summary .= ' Nothing is added or removed.';
+        }
+
+        if ($kept !== []) {
+            $summary .= " A protected role always keeps: {$names($kept)}.";
+        }
+
+        return $summary;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function schema(JsonSchema $schema): array
     {
         return [
             'role_id' => $schema->string()->format('uuid')->description('The id of the role to update, from list_roles.')->required(),
-            'permission_ids' => $schema->array()->items($schema->string()->format('uuid'))->description('The complete list of permission ids from list_permissions the role should hold.')->required(),
+            'permission_ids' => $schema->array()->items($schema->string()->format('uuid'))->description('The complete list of permission ids from get_role the role should hold.')->required(),
             'confirmation_token' => $schema->string()->description('The confirmation_token from the summary, sent only after the user agrees.'),
         ];
     }

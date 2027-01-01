@@ -23,13 +23,7 @@ class SyncUserRolesAction
     public function handle(User $actor, User $user, array $roleIds, Channel $channel): void
     {
         $roleIds = array_values(array_unique(array_map(strtolower(...), $roleIds)));
-        $currentRoleIds = $user->roles()->pluck((new Role)->qualifyColumn('id'))->all();
-        $changedRoleIds = [
-            ...array_diff($roleIds, $currentRoleIds),
-            ...array_diff($currentRoleIds, $roleIds),
-        ];
-
-        Role::ensureAssignableBy($actor, $changedRoleIds);
+        $user->ensureRolesCanBeSetBy($actor, $roleIds);
 
         DB::transaction(function () use ($user, $roleIds): void {
             $user->roles()->sync($roleIds);

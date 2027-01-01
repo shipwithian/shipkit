@@ -40,3 +40,15 @@ it('tells the AI client how to ask for a page it cannot read', function () {
     AppServer::actingAs($user)->tool(ListRolesTool::class, ['page' => 0])
         ->assertHasErrors(['Send page as a whole number from 1']);
 });
+
+it('finds roles by name, as the search on the roles page does', function () {
+    $user = userWithPermissions([SystemPermission::ManageRolesResource->value]);
+    Role::factory()->create(['name' => 'Night Auditor']);
+    Role::factory()->create(['name' => 'Barista']);
+
+    AppServer::actingAs($user)->tool(ListRolesTool::class, ['search' => ' audit '])
+        ->assertOk()
+        ->assertStructuredContentFragment(['name' => 'Night Auditor'])
+        ->assertStructuredContentFragment(['total' => 1])
+        ->assertDontSee('Barista');
+});

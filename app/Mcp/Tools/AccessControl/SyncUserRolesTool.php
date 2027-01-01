@@ -8,9 +8,11 @@ use App\Mcp\Concerns\ReportsDomainExceptions;
 use App\Mcp\Support\ConsequentialActionConfirmation;
 use App\Models\Role;
 use App\Models\User;
+use App\Queries\AccessControl\AssignableRoleListQuery;
 use App\Queries\AccessControl\UserFindQuery;
 use App\Support\Channel;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request;
@@ -25,7 +27,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('sync_user_roles')]
 #[Title('Sync user roles')]
-#[Description('Replace a user\'s assigned roles with the given role_ids. Asks for confirmation first: show the summary to the user, then call again with the confirmation_token. Requires permission to assign roles.')]
+#[Description('Replace a user\'s assigned roles with the given role_ids, chosen from list_assignable_roles. Asks for confirmation first: show the summary to the user, then call again with the confirmation_token. Requires permission to assign roles.')]
 #[IsDestructive]
 #[IsIdempotent]
 class SyncUserRolesTool extends Tool
@@ -35,6 +37,7 @@ class SyncUserRolesTool extends Tool
     public function handle(
         Request $request,
         UserFindQuery $findUser,
+        AssignableRoleListQuery $assignableRoles,
         SyncUserRolesAction $syncUserRoles,
         ConsequentialActionConfirmation $confirmation,
         Channel $channel,
@@ -49,11 +52,11 @@ class SyncUserRolesTool extends Tool
             ...$this->roleIdListRules('role_ids'),
         ], [
             'user_id.*' => 'Send user_id as the id of a user from list_users.',
-            'role_ids.present' => 'Send role_ids as a list of role ids from list_roles, or [] to remove all roles.',
-            'role_ids.array' => 'Send role_ids as a list of role ids from list_roles.',
-            'role_ids.*.uuid' => 'Each entry in role_ids must be a role id from list_roles.',
+            'role_ids.present' => 'Send role_ids as a list of role ids from list_assignable_roles, or [] to remove all roles.',
+            'role_ids.array' => 'Send role_ids as a list of role ids from list_assignable_roles.',
+            'role_ids.*.uuid' => 'Each entry in role_ids must be a role id from list_assignable_roles.',
             'role_ids.*.distinct' => 'Do not repeat the same role id in role_ids.',
-            'role_ids.*.exists' => 'One or more role_ids do not exist. Call list_roles to see valid role ids.',
+            'role_ids.*.exists' => 'One or more role_ids do not exist. Call list_assignable_roles to see valid role ids.',
         ]);
 
         $target = $findUser->handle($validated['user_id']);
@@ -69,9 +72,12 @@ class SyncUserRolesTool extends Tool
             $request,
             self::class,
             $arguments,
-            fn (): string => $roleIds === []
-                ? "Remove all roles from {$target->name} ({$target->email})."
-                : "Set roles for {$target->name} ({$target->email}) to role ids [".implode(', ', $roleIds).'].',
+            function () use ($user, $target, $roleIds, $assignableRoles): string {
+                $target->ensureRolesCanBeSetBy($user, $roleIds);
+                $target->ensureSuperAdminRemains($roleIds);
+
+                return self::summary($target, $assignableRoles->handle()->only(array_map(strtolower(...), $roleIds)));
+            },
             function () use ($user, $target, $roleIds, $syncUserRoles, $channel): array {
                 $syncUserRoles->handle($user, $target, $roleIds, $channel);
                 $target->load('roles:id,name');
@@ -89,13 +95,46 @@ class SyncUserRolesTool extends Tool
     }
 
     /**
+     * The roles the change gives and takes, by name, for the user to approve.
+     *
+     * @param  Collection<int, Role>  $roles  the roles the user will hold
+     */
+    private static function summary(User $target, Collection $roles): string
+    {
+        // Base collections: an empty Eloquent one stays Eloquent through map(), and cannot diff names.
+        $current = $target->roles->toBase()->map(fn (Model $role): string => (string) $role->getAttribute('name'))->sort();
+        $desired = $roles->toBase()->map(fn (Role $role): string => $role->name);
+        $added = $desired->diff($current);
+        $removed = $current->diff($desired);
+        $who = "{$target->name} ({$target->email})";
+
+        $summary = $desired->isEmpty()
+            ? "Remove every role from {$who}."
+            : "Set the roles of {$who} to: {$desired->implode(', ')}.";
+
+        if ($added->isNotEmpty()) {
+            $summary .= " Adds: {$added->implode(', ')}.";
+        }
+
+        if ($removed->isNotEmpty()) {
+            $summary .= " Removes: {$removed->implode(', ')}.";
+        }
+
+        if ($added->isEmpty() && $removed->isEmpty()) {
+            $summary .= ' Nothing is added or removed.';
+        }
+
+        return $summary;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function schema(JsonSchema $schema): array
     {
         return [
             'user_id' => $schema->string()->format('uuid')->description('The id of the user to update, from list_users.')->required(),
-            'role_ids' => $schema->array()->items($schema->string()->format('uuid'))->description('The complete list of role ids from list_roles the user should hold.')->required(),
+            'role_ids' => $schema->array()->items($schema->string()->format('uuid'))->description('The complete list of role ids from list_assignable_roles the user should hold.')->required(),
             'confirmation_token' => $schema->string()->description('The confirmation_token from the summary, sent only after the user agrees.'),
         ];
     }

@@ -16,9 +16,7 @@ class RevokeInviteLinkAction
      */
     public function handle(User $actor, InviteLink $inviteLink, Channel $channel): InviteLink
     {
-        if ($inviteLink->isRevoked()) {
-            throw new InviteLinkAlreadyRevoked;
-        }
+        $inviteLink->ensureCanBeRevoked();
 
         $inviteLink->revoked_at = now();
         $inviteLink->save();

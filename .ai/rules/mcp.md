@@ -55,7 +55,7 @@ Laravel MCP turns any exception other than validation and authorization into "An
 
 A tool is **consequential** when its effect costs money, cannot be undone, or affects someone other than the actor: placing an order, charging a card, cancelling a booking, deleting a record. Mark it `#[IsDestructive]`, so AI clients ask the user before calling it, type-hint `App\Mcp\Support\ConsequentialActionConfirmation` in `handle()`, and run its action through `confirmBeforeActing()`:
 
-- The first call returns a `summary` and a `confirmation_token` and changes nothing.
+- The first call returns a `summary` and a `confirmation_token` and changes nothing. The summary names what changes, not ids. When the act would certainly be refused, the first call says so instead: the summary closure calls the model's `ensure...()` method that the Action relies on, never a copy of the rule.
 - The call with the token acts. The token lasts ten minutes, is bound to the tool, the exact arguments, and the user, and is single-use.
 - Repeating the confirmed call returns the first result without acting again, so a retry never orders twice. The token is the idempotency key. `App\Mcp\Methods\CallToolWhenVerified` answers a repeat before the tool runs, so it still works when acting changed what the tool checks (the record is deleted, the email is now taken) and no tool writes anything for it. The repeat must send the same arguments as the confirmed call, from the same user to the same tool, before the token expires; it runs nothing, so it does not authorize again. A repeat that arrives while the first is still running answers "still being processed"; the lock lasts at most two minutes, so a crashed worker cannot block its token for longer.
 

@@ -50,10 +50,21 @@ describe('create_invite_link', function () {
         $admin = userWithPermissions([UserPermission::ManageUsersResource->value]);
         $role = Role::factory()->create();
         $role->givePermissionTo(Permission::findOrCreate('publish posts', 'web'));
-        $arguments = ['role_id' => $role->id];
-        $token = confirmationTokenFrom(AppServer::actingAs($admin)->tool(CreateInviteLinkTool::class, $arguments));
 
-        AppServer::actingAs($admin)->tool(CreateInviteLinkTool::class, [...$arguments, 'confirmation_token' => $token])
+        AppServer::actingAs($admin)->tool(CreateInviteLinkTool::class, ['role_id' => $role->id])
+            ->assertHasErrors(['roles: You can only assign or remove roles whose permissions you hold.'])
+            ->assertDontSee('confirmation_token');
+
+        expect(InviteLink::query()->count())->toBe(0);
+    });
+
+    it('still refuses a role that grew beyond the user after the summary', function () {
+        $admin = userWithPermissions([UserPermission::ManageUsersResource->value]);
+        $role = Role::factory()->create();
+        $token = confirmationTokenFrom(AppServer::actingAs($admin)->tool(CreateInviteLinkTool::class, ['role_id' => $role->id]));
+        $role->givePermissionTo(Permission::findOrCreate('publish posts', 'web'));
+
+        AppServer::actingAs($admin)->tool(CreateInviteLinkTool::class, ['role_id' => $role->id, 'confirmation_token' => $token])
             ->assertHasErrors(['roles: You can only assign or remove roles whose permissions you hold.']);
 
         expect(InviteLink::query()->count())->toBe(0);
@@ -121,12 +132,19 @@ describe('revoke_invite_link', function () {
 
         expect($link->fresh()->isRevoked())->toBeTrue();
 
-        $second = AppServer::actingAs($admin)->tool(RevokeInviteLinkTool::class, ['invite_link_id' => $link->id]);
-        $secondToken = confirmationTokenFrom($second);
+        AppServer::actingAs($admin)->tool(RevokeInviteLinkTool::class, ['invite_link_id' => $link->id])
+            ->assertHasErrors(['invite: This invite link has already been revoked.'])
+            ->assertDontSee('confirmation_token');
+    });
 
-        AppServer::actingAs($admin)->tool(RevokeInviteLinkTool::class, [
-            'invite_link_id' => $link->id,
-            'confirmation_token' => $secondToken,
-        ])->assertHasErrors();
+    it('still refuses a link someone revoked after the summary', function () {
+        $admin = userWithPermissions([UserPermission::ManageUsersResource->value]);
+        $link = InviteLink::factory()->create();
+        $token = confirmationTokenFrom(AppServer::actingAs($admin)->tool(RevokeInviteLinkTool::class, ['invite_link_id' => $link->id]));
+        $link->revoked_at = now();
+        $link->save();
+
+        AppServer::actingAs($admin)->tool(RevokeInviteLinkTool::class, ['invite_link_id' => $link->id, 'confirmation_token' => $token])
+            ->assertHasErrors(['invite: This invite link has already been revoked.']);
     });
 });

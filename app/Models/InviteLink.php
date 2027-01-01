@@ -174,6 +174,16 @@ class InviteLink extends Model
     /**
      * @throws InviteLinkAlreadyRevoked
      */
+    public function ensureCanBeRevoked(): void
+    {
+        if ($this->isRevoked()) {
+            throw new InviteLinkAlreadyRevoked;
+        }
+    }
+
+    /**
+     * @throws InviteLinkAlreadyRevoked
+     */
     public function ensureRevocationIsPermanent(): void
     {
         if ($this->getOriginal('revoked_at') !== null && $this->isDirty('revoked_at')) {

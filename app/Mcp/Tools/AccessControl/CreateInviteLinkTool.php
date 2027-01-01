@@ -46,7 +46,7 @@ class CreateInviteLinkTool extends Tool
             'role_id' => $this->roleIdRules(),
             ...$this->inviteLinkRules(),
         ], [
-            'role_id.*' => 'Send role_id as the id of a role from list_roles or list_users.',
+            'role_id.*' => 'Send role_id as the id of a role from list_assignable_roles.',
             'label.*' => 'Send label as text up to 100 characters, such as "Kitchen staff".',
             'expires_in_days.*' => 'Send expires_in_days as a whole number between 1 and 365.',
             'max_uses.*' => 'Send max_uses as a whole number between 1 and 1000.',
@@ -55,7 +55,7 @@ class CreateInviteLinkTool extends Tool
         $role = $findRole->handle($validated['role_id']);
 
         if ($role === null) {
-            return Response::error('No role with that id was found. Call list_roles to see available role ids.');
+            return Response::error('No role with that id was found. Call list_assignable_roles to see available role ids.');
         }
 
         $label = isset($validated['label']) && trim($validated['label']) !== '' ? trim($validated['label']) : null;
@@ -73,7 +73,9 @@ class CreateInviteLinkTool extends Tool
             $request,
             self::class,
             $arguments,
-            function () use ($role, $label, $expiresInDays, $maxUses): string {
+            function () use ($user, $role, $label, $expiresInDays, $maxUses): string {
+                $role->ensureCanBeAssignedBy($user);
+
                 $parts = ["Create an invite link for role \"{$role->name}\""];
 
                 if ($label !== null) {
@@ -109,7 +111,7 @@ class CreateInviteLinkTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'role_id' => $schema->string()->format('uuid')->description('The id of the role people who sign up with this link get, from list_roles or list_users.')->required(),
+            'role_id' => $schema->string()->format('uuid')->description('The id of the role people who sign up with this link get, from list_assignable_roles.')->required(),
             'label' => $schema->string()->description('Optional label up to 100 characters, such as "Kitchen staff".'),
             'expires_in_days' => $schema->integer()->description('Optional number of days until the link expires (1 to 365).'),
             'max_uses' => $schema->integer()->description('Optional maximum number of signups allowed (1 to 1000).'),

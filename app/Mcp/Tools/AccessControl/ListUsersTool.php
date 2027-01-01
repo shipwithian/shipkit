@@ -40,7 +40,7 @@ class ListUsersTool extends Tool
         ], [
             'page.*' => 'Send page as a whole number from 1, such as 2 for the second page.',
             'search.*' => 'Send search as text up to 100 characters, such as "Ada".',
-            'role_id.*' => 'Send role_id as the id of a role from list_roles.',
+            'role_id.*' => 'Send role_id as the id of a role from list_assignable_roles.',
         ]);
 
         $search = isset($validated['search']) ? trim($validated['search']) : '';
@@ -78,7 +78,7 @@ class ListUsersTool extends Tool
         return [
             'page' => $schema->integer()->description('Which page of 25 users to list, from 1. Defaults to 1.'),
             'search' => $schema->string()->description('Optional text matching a user\'s name or email.'),
-            'role_id' => $schema->string()->format('uuid')->description('Optional role id from list_roles to show only users holding that role.'),
+            'role_id' => $schema->string()->format('uuid')->description('Optional role id from list_assignable_roles to show only users holding that role.'),
         ];
     }
 

@@ -58,7 +58,11 @@ class DeleteRoleTool extends Tool
             $request,
             self::class,
             $validated,
-            fn (): string => "Permanently delete the role \"{$role->name}\" (id {$role->id}).",
+            function () use ($role): string {
+                $role->ensureCanBeDeleted();
+
+                return "Permanently delete the role \"{$role->name}\" (id {$role->id}).";
+            },
             function () use ($deleteRole, $role, $channel): array {
                 $id = $role->id;
                 $name = $role->name;
