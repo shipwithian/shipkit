@@ -21,7 +21,8 @@ class AppServer extends Server
     protected string $instructions = <<<'MARKDOWN'
         Tools act as the signed-in user and can do only what that user can do in the app. Read-only tools
         never change anything. A tool marked destructive first returns a summary and a confirmation_token;
-        show the summary to the user, and call the tool again with the token only after they agree.
+        show the summary to the user, and call the tool again with the token only after they agree. Sending that confirmed call again is
+        safe: it returns the first result and does nothing more.
         MARKDOWN;
 
     protected function boot(): void

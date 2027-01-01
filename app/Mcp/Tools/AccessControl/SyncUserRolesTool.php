@@ -134,7 +134,7 @@ class SyncUserRolesTool extends Tool
     {
         return [
             'user_id' => $schema->string()->format('uuid')->description('The id of the user to update, from list_users.')->required(),
-            'role_ids' => $schema->array()->items($schema->string()->format('uuid'))->description('The complete list of role ids from list_assignable_roles the user should hold.')->required(),
+            'role_ids' => $schema->array()->items($schema->string()->format('uuid'))->description('The complete list of role ids from list_assignable_roles the user should hold, or [] to remove them all.')->required(),
             'confirmation_token' => $schema->string()->description('The confirmation_token from the summary, sent only after the user agrees.'),
         ];
     }

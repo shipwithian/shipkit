@@ -133,7 +133,7 @@ class SyncRolePermissionsTool extends Tool
     {
         return [
             'role_id' => $schema->string()->format('uuid')->description('The id of the role to update, from list_roles.')->required(),
-            'permission_ids' => $schema->array()->items($schema->string()->format('uuid'))->description('The complete list of permission ids from get_role the role should hold.')->required(),
+            'permission_ids' => $schema->array()->items($schema->string()->format('uuid'))->description('The complete list of permission ids from get_role the role should hold, or [] to remove them all.')->required(),
             'confirmation_token' => $schema->string()->description('The confirmation_token from the summary, sent only after the user agrees.'),
         ];
     }
