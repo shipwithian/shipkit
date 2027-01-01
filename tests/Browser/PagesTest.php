@@ -2,8 +2,9 @@
 
 use App\Models\User;
 
-it('opens without script errors, accessibility problems, or sideways scrolling', function (string $component, string $theme) {
-    $url = browserPages()[$component]();
+it('opens without script errors, accessibility problems, or sideways scrolling', function (string $entry, string $theme) {
+    $url = browserPages()[$entry]();
+    $component = explode(':', $entry)[0];
     $page = visit($url)->on()->mobile();
     $page = $theme === 'dark' ? $page->inDarkMode() : $page->inLightMode();
 

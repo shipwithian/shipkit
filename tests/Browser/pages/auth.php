@@ -16,14 +16,14 @@ return [
 
         return route('password.reset', ['token' => Password::createToken($user), 'email' => $user->email]);
     },
-    'auth/verify-email' => fn (): string => pageAs(User::factory()->unverified()->create(), route('verification.notice')),
-    'auth/confirm-password' => fn (): string => pageAs(User::factory()->create(), route('password.confirm')),
+    'auth/verify-email' => fn (): string => pageAs(route('verification.notice'), userWithEveryPermission(User::factory()->unverified())),
+    'auth/confirm-password' => fn (): string => pageAs(route('password.confirm')),
     'auth/two-factor-challenge' => function (): string {
         test()->withSession(['login.id' => User::factory()->withTwoFactor()->create()->getKey()]);
 
         return route('two-factor.login');
     },
-    'auth/oauth-authorize' => fn (): string => pageAs(User::factory()->create(), url('/oauth/authorize?'.http_build_query([
+    'auth/oauth-authorize' => fn (): string => pageAs(url('/oauth/authorize?'.http_build_query([
         'client_id' => (string) oauthApp()->getKey(),
         'redirect_uri' => 'https://partner.test/callback',
         'response_type' => 'code',

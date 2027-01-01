@@ -11,6 +11,8 @@ use App\Models\User;
 use App\Support\Flags\Flags;
 use App\Support\Review\UsageLimits;
 use Database\Seeders\AccessControlSeeder;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\QueryException;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -32,6 +34,7 @@ use Laravel\Passport\Passport;
 use Laravel\Passport\Token;
 use Pest\Browser\Api\AwaitableWebpage;
 use Pest\Browser\Api\PendingAwaitablePage;
+use Spatie\Permission\PermissionRegistrar;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Process\ExecutableFinder;
 use Tests\TestCase;
@@ -297,7 +300,8 @@ function connectedAppAccessToken(User $user, OAuthClient $app): string
 /**
  * Every page in resources/js/pages with how to reach it: who is signed in, if anyone, and the URL.
  * Each feature lists its own in tests/Browser/pages/{feature}.php, so that features built side by
- * side do not edit the same list.
+ * side do not edit the same list. A key is the page's component, and `{component}:{view}` for a
+ * second way to see it, such as `roles/index:reader`.
  *
  * @return array<string, Closure(): string>
  */
@@ -315,13 +319,30 @@ function browserPageFiles(): array
 }
 
 /**
- * Sign the user in, and give the URL of the page to open as them.
+ * Sign in, and give the URL of the page to open: as a user holding every permission, so the browser
+ * sees every control, or as the given user, for a view with less.
  */
-function pageAs(User $user, string $url): string
+function pageAs(string $url, ?User $user = null): string
 {
-    test()->actingAs($user);
+    test()->actingAs($user ?? userWithEveryPermission());
 
     return $url;
+}
+
+/**
+ * A new user holding every permission the seeders create, seeded as `db:seed` sets up production.
+ *
+ * @param  Factory<User>|null  $factory
+ */
+function userWithEveryPermission(?Factory $factory = null): User
+{
+    test()->seed(DatabaseSeeder::class);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $user = ($factory ?? User::factory())->create();
+    $user->givePermissionTo(Permission::query()->get());
+
+    return $user;
 }
 
 /**

@@ -15,7 +15,9 @@ it('lists every page, so a new page is opened in a browser too', function () {
         ->values()
         ->all();
 
-    expect(collect(browserPages())->keys()->sort()->values()->all())->toBe($pages);
+    $listed = collect(browserPages())->keys()->map(fn (string $entry): string => explode(':', $entry)[0]);
+
+    expect($listed->unique()->sort()->values()->all())->toBe($pages);
 });
 
 it('lists each page in one file only, since a later entry would silently replace an earlier one', function () {
