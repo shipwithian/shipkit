@@ -35,6 +35,12 @@ In `handle()`, the first thing a tool does is `Gate::forUser($user)->authorize(.
 
 The app's server runs every tool through `App\Mcp\Methods\CallToolWhenVerified`, which refuses a user whose email address is not verified, as the `verified` middleware does on the web. Only the profile tools carry `#[App\Support\Mcp\AllowsUnverifiedEmail]`, so a mistyped address can be corrected; `McpEndpointTest` pins that list.
 
+## Override a protocol method in `app/Mcp/Methods`
+
+A class that changes how the server answers an MCP protocol method, such as `tools/call`, lives in `app/Mcp/Methods`, extends Laravel MCP's method class, and is registered with `addMethod()` in the server's `boot()`. Use one only for behaviour every tool must share; anything one tool does stays in the tool.
+
+It is delivery code, like a tool, and runs before one. Laravel MCP hands it the JSON-RPC message and the server context, neither of which carries the user, so `CallToolWhenVerified` reads the user from the MCP request, `Laravel\Mcp\Request::user()`, exactly as a tool's `$request->user()` does. Nothing below delivery may do the same: `ArchitectureTest` refuses ambient request state in Actions, Queries, models, and `app/Mcp/Support`.
+
 ## Describe the tool and its result
 
 Declare `schema()` for the input and `outputSchema()` for the result, and return `Response::structured()` listing every exposed field one by one, never a whole model, a secret, or another user's data. Annotate explicitly, because MCP clients treat a tool that is not read-only and does not say otherwise as destructive: `#[IsReadOnly]` for a tool that changes nothing, `#[IsDestructive]` for a consequential one, `#[IsDestructive(false)]` for a harmless write, and `#[IsIdempotent]` when repeating the call has no further effect.

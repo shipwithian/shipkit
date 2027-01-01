@@ -144,6 +144,8 @@ it('refuses a tool until the user has verified their email, as the web pages do'
     expect(Role::query()->where('name', 'auditor')->exists())->toBeFalse();
 
     $admin->markEmailAsVerified();
+    // Every request in one test shares the app, so the guard would still answer with the user it
+    // loaded for the request above, unverified. A real request starts with no guard.
     $this->app['auth']->forgetGuards();
 
     mcpRequest($token, 'tools/call', ['name' => 'create_role', 'arguments' => ['name' => 'auditor']])
@@ -152,11 +154,26 @@ it('refuses a tool until the user has verified their email, as the web pages do'
 });
 
 it('lets a user correct a mistyped email address before verifying it', function () {
-    $token = User::factory()->unverified()->create()->createToken('Laptop', ['api', 'mcp:use'])->accessToken;
+    $user = User::factory()->unverified()->create(['email' => 'ada@exmaple.com']);
+    $token = $user->createToken('Laptop', ['api', 'mcp:use'])->accessToken;
+    $arguments = ['name' => $user->name, 'email' => 'ada@example.com'];
 
     mcpRequest($token, 'tools/call', ['name' => 'show_my_profile', 'arguments' => new stdClass])
         ->assertOk()
         ->assertJsonPath('result.isError', false);
+
+    $confirmationToken = mcpRequest($token, 'tools/call', ['name' => 'update_my_profile', 'arguments' => $arguments])
+        ->assertOk()
+        ->assertJsonPath('result.isError', false)
+        ->json('result.structuredContent.confirmation_token');
+
+    mcpRequest($token, 'tools/call', ['name' => 'update_my_profile', 'arguments' => [...$arguments, 'confirmation_token' => $confirmationToken]])
+        ->assertOk()
+        ->assertJsonPath('result.structuredContent.confirmed', true);
+
+    expect($user->fresh())
+        ->email->toBe('ada@example.com')
+        ->email_verified_at->toBeNull();
 });
 
 it('opens only the profile tools to a user who has not verified their email', function () {
