@@ -4,6 +4,7 @@ namespace App\Mcp\Tools\Settings;
 
 use App\Mcp\Support\ProfileFields;
 use App\Models\User;
+use App\Support\Mcp\AllowsUnverifiedEmail;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request;
@@ -21,6 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Description('Show the signed-in user\'s profile: name, email, and whether the email is verified.')]
 #[IsReadOnly]
 #[IsIdempotent]
+#[AllowsUnverifiedEmail]
 class ShowMyProfileTool extends Tool
 {
     public function handle(Request $request): Response|ResponseFactory

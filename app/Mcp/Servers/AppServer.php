@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Methods\CallToolWhenVerified;
 use App\Mcp\Tools\AccessControl\CreateInviteLinkTool;
 use App\Mcp\Tools\AccessControl\CreateRoleTool;
 use App\Mcp\Tools\AccessControl\DeleteRoleTool;
@@ -51,6 +52,7 @@ class AppServer extends Server
 
     protected function boot(): void
     {
+        $this->addMethod('tools/call', CallToolWhenVerified::class);
         $this->name = (string) config('app.name');
         $this->instructions = "{$this->name}: ".$this->instructions;
     }

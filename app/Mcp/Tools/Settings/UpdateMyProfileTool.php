@@ -9,6 +9,7 @@ use App\Mcp\Support\ConsequentialActionConfirmation;
 use App\Mcp\Support\ProfileFields;
 use App\Models\User;
 use App\Support\Channel;
+use App\Support\Mcp\AllowsUnverifiedEmail;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request;
@@ -26,6 +27,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[Description('Change the signed-in user\'s name and email. A name change applies at once. Changing the email asks for confirmation first, because it marks the email unverified until the user verifies the new address: show the summary to the user, then call again with the confirmation_token.')]
 #[IsDestructive]
 #[IsIdempotent]
+#[AllowsUnverifiedEmail]
 class UpdateMyProfileTool extends Tool
 {
     use ProfileValidationRules;

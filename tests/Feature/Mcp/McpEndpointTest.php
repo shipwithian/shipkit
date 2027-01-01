@@ -1,8 +1,14 @@
 <?php
 
 use App\Enums\ChannelKind;
+use App\Enums\SystemPermission;
 use App\Http\Middleware\ShareChannel;
+use App\Mcp\Servers\AppServer;
+use App\Mcp\Tools\Settings\ShowMyProfileTool;
+use App\Mcp\Tools\Settings\UpdateMyProfileTool;
+use App\Models\Role;
 use App\Models\User;
+use App\Support\Mcp\AllowsUnverifiedEmail;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Log;
 
@@ -123,4 +129,41 @@ it('checks permissions stored on the web guard when an AI client calls a tool', 
         ->assertOk()
         ->assertJsonPath('result.isError', false)
         ->assertJsonPath('result.structuredContent.roles.0.name', fn (string $name): bool => $name !== '');
+});
+
+it('refuses a tool until the user has verified their email, as the web pages do', function () {
+    $admin = userWithPermissions([SystemPermission::ManageRolesResource->value]);
+    $admin->forceFill(['email_verified_at' => null])->save();
+    $token = connectedAppAccessToken($admin, oauthApp('Claude'));
+
+    mcpRequest($token, 'tools/call', ['name' => 'create_role', 'arguments' => ['name' => 'auditor']])
+        ->assertOk()
+        ->assertJsonPath('result.isError', true)
+        ->assertJsonPath('result.content.0.text', fn (string $text): bool => str_contains($text, 'has not verified their email address'));
+
+    expect(Role::query()->where('name', 'auditor')->exists())->toBeFalse();
+
+    $admin->markEmailAsVerified();
+    $this->app['auth']->forgetGuards();
+
+    mcpRequest($token, 'tools/call', ['name' => 'create_role', 'arguments' => ['name' => 'auditor']])
+        ->assertOk()
+        ->assertJsonPath('result.isError', false);
+});
+
+it('lets a user correct a mistyped email address before verifying it', function () {
+    $token = User::factory()->unverified()->create()->createToken('Laptop', ['api', 'mcp:use'])->accessToken;
+
+    mcpRequest($token, 'tools/call', ['name' => 'show_my_profile', 'arguments' => new stdClass])
+        ->assertOk()
+        ->assertJsonPath('result.isError', false);
+});
+
+it('opens only the profile tools to a user who has not verified their email', function () {
+    $open = collect((new ReflectionProperty(AppServer::class, 'tools'))->getDefaultValue())
+        ->filter(fn (string $tool): bool => (new ReflectionClass($tool))->getAttributes(AllowsUnverifiedEmail::class) !== [])
+        ->values()
+        ->all();
+
+    expect($open)->toBe([ShowMyProfileTool::class, UpdateMyProfileTool::class]);
 });
