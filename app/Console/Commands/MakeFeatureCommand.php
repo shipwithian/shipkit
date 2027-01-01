@@ -84,7 +84,7 @@ class MakeFeatureCommand extends Command
             "Put web controllers and requests in app/Http/Controllers/{$feature} and app/Http/Requests/{$feature}.",
             "Create its permissions with `php artisan make:feature-permissions {$feature} 'manage ... resource'`, which also gets them into production.",
             $withMcp
-                ? "Put MCP tools in app/Mcp/Tools/{$feature}, register them in the server, and follow the mcp rule."
+                ? "Put MCP tools in app/Mcp/Tools/{$feature}, where the server finds them, with `php artisan make:mcp-tool {$feature}/{Name}Tool`, and follow the mcp rule."
                 : "If users would act on this feature through an AI client, run `php artisan make:feature {$feature} --mcp` to add its tool folder.",
             'ShipKit\'s architecture checks already cover the new feature. Delete a folder\'s .gitkeep once it holds a class.',
         ]);
@@ -131,7 +131,7 @@ class MakeFeatureCommand extends Command
 
         $this->components->info("Added MCP tools to the {$feature} feature.");
         $this->components->bulletList([
-            "Put MCP tools in app/Mcp/Tools/{$feature}, register them in the server, and follow the mcp rule.",
+            "Put MCP tools in app/Mcp/Tools/{$feature}, where the server finds them, with `php artisan make:mcp-tool {$feature}/{Name}Tool`, and follow the mcp rule.",
             "List each tool in .ai/rules/features/{$slug}.md.",
         ]);
 

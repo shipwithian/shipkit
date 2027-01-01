@@ -77,6 +77,15 @@ it('keeps a list of seeders written one to a line that way', function () {
         ->toContain("\$this->call([\n            AccessControlSeeder::class,\n            VendorPermissionSeeder::class,\n        ]);");
 });
 
+it('starts an empty list of seeders', function () {
+    (new Filesystem)->put($this->scratchPath.'/database/seeders/DatabaseSeeder.php', "<?php\n\n\$this->call([]);\n");
+
+    makeVendorPermissions($this)->assertSuccessful()->run();
+
+    expect(file_get_contents($this->scratchPath.'/database/seeders/DatabaseSeeder.php'))
+        ->toContain('$this->call([VendorPermissionSeeder::class]);');
+});
+
 it('refuses to write over a feature\'s permissions, and says how to add one', function () {
     makeVendorPermissions($this)->assertSuccessful()->run();
 

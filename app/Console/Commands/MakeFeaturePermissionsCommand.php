@@ -123,7 +123,9 @@ class MakeFeaturePermissionsCommand extends Command
         $contents = $files->exists($path) ? $files->get($path) : '';
         $registered = preg_replace_callback(
             '/(\$this->call\(\[)(.*?)(,?)(\s*\]\);)/s',
-            fn (array $match): string => $match[1].$match[2].','.(str_contains($match[2], "\n") ? "\n            " : ' ')."{$seeder}::class".$match[3].$match[4],
+            fn (array $match): string => trim($match[2]) === ''
+                ? "{$match[1]}{$seeder}::class]);"
+                : $match[1].$match[2].','.(str_contains($match[2], "\n") ? "\n            " : ' ')."{$seeder}::class".$match[3].$match[4],
             $contents,
             1,
             $count,
