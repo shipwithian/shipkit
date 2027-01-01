@@ -19,6 +19,7 @@ Before planning or editing, find the row whose globs match the file's path and r
 | app/Http/Requests/** | .ai/rules/requests.md |
 | app/Http/Resources/**, app/Http/Props/**, app/Http/Middleware/HandleInertiaRequests.php | .ai/rules/responses.md |
 | resources/js/** | .ai/rules/js.md |
+| resources/js/components/{file-dropzone,form-draft,form-dialog}.tsx, and any screen with an upload, a long form, a tall dialog, or full create and edit pages | .ai/rules/js-extras.md |
 | resources/js/**, resources/css/** | .ai/rules/design.md |
 | database/migrations/** | .ai/rules/migrations.md |
 | database/factories/** | .ai/rules/factories.md |
@@ -26,5 +27,5 @@ Before planning or editing, find the row whose globs match the file's path and r
 | ** | .ai/rules/branches.md |
 | routes/** | .ai/rules/routes.md |
 | tests/** | .ai/rules/tests.md |
-| tests/**, tests/ShipKit/**, .ai/** | .ai/rules/enforcement.md |
+| tests/ShipKit/**, .ai/** | .ai/rules/enforcement.md |
 | ** | .ai/rules/general.md |

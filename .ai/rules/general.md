@@ -5,10 +5,6 @@ paths:
 
 # General
 
-## Version repositories with Git tags
-
-In a project created from ShipKit, treat the repository as a versioned product: use semantic versioning and publish stable releases as Git tags in `vMAJOR.MINOR.PATCH` form. Every change is pushed to the trunk, `main` by default, in small increments with `php artisan shipkit:ship` (see the `branches` rule); a release is a tag on the trunk. Use Git tags as the version source of truth. ShipKit itself is not versioned: new projects are created from its trunk.
-
 ## Commit and ship increments
 
 Asking for a change is the request to ship it. Commit each finished increment in the session's worktree, with its test, and ship it with `php artisan shipkit:ship` as soon as it is ready, without asking the user to look at it first: they review it in production. The `branches` rule has the whole flow. Group separable changes into focused logical commits.

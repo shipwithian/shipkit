@@ -7,13 +7,11 @@ description: Create a new feature with its own Actions, Queries, and rule file. 
 
 A feature earns its own folders when it has its own vocabulary and its own invariants. Work that only adds behaviour to roles, permissions, authentication, or the user's settings belongs in that existing feature; check `app/Actions/` and `app/Queries/` first.
 
-If the work has no agreed plan or ticket yet, follow "Before building a feature" in `.ai/guidelines/shipkit/architecture.md` before the steps below.
-
 ## Steps
 
-1. **Scaffold.** Run `php artisan make:feature {Name}` with a StudlyCase name. It creates `app/Actions/{Name}/`, `app/Queries/{Name}/`, `tests/Feature/{Name}/`, the rule file `.ai/rules/features/{name}.md`, and its row in `.ai/rules/index.md`. `tests/ShipKit/ArchitectureTest.php` discovers the feature on its own. Done when `php artisan test --compact --testsuite=ShipKit` passes.
-2. **Decide on AI-client access.** Ask whether a user would act on this feature, or ask about it, through an AI client such as Claude or ChatGPT (ordering, booking, checking a status: yes; internal admin plumbing: usually no). Suggest it to the user with your reason before going on. If yes, run `php artisan make:feature {Name} --mcp` instead (it also adds the tool folder, rule path, and index glob to a feature that already exists) and list the candidate tools, marking which are consequential, in the rule file. If unsure, create the folder anyway and note that tools are planned. If no, record why in one line. Done when the rule file states the decision.
-3. **Model the language.** Call the Skill tool with "domain-modeling" and fill in the rule file's Vocabulary section with the user. Done when every term the first slice needs has a one-line definition.
+1. **Scaffold.** Run `php artisan make:feature {Name}` with a StudlyCase name. `tests/ShipKit/ArchitectureTest.php` discovers the feature on its own. Done when `php artisan test --compact --testsuite=ShipKit` passes.
+2. **Write the plan into the rule file**, `.ai/rules/features/{name}.md`, before any code: the vocabulary (the `domain-modeling` skill), the invariants, who may do what (abilities and the permissions behind them), and the AI-client tools, marking which are consequential. A tool comes with each page action by default; one left out is recorded with its reason in `config/shipkit.php`. Decide what the request leaves open, and list each decision under "Assumed" in your report. Done when every term the first slice needs has a one-line definition.
+3. **Cut it into slices.** Each slice runs from migration to page, tool, and test, and ships on its own; what users should not see yet ships behind a flag. With three or more slices that do not need each other, build them with the `parallel-build` skill. Done when each slice has a one-line outcome.
 4. **Build the first slice.** Model, migration, and factory with `php artisan make:model {Model} -mf --no-interaction`, an Action in `app/Actions/{Name}/`, a Query in `app/Queries/{Name}/`, a policy in `app/Policies/`, and a controller, Form Request, and page props classes under `app/Http/Controllers/{Name}/`, `app/Http/Requests/{Name}/`, and `app/Http/Props/{Name}/`. List each Action, Query, and exception in the rule file's Actions and Queries section. Tools follow `.ai/rules/mcp.md`.
 5. **Guard each invariant.** For every rule that must hold for every caller:
     - add an `ensure...()` method on the model that throws a named exception in `app/Exceptions` extending `App\Exceptions\DomainException`;
@@ -25,4 +23,15 @@ If the work has no agreed plan or ticket yet, follow "Before building a feature"
 
     See `app/Models/Role.php` for the complete pattern.
 
-6. **Verify.** Run `composer ci:check`. Done when it passes with no architecture check weakened. Then commit and ship, as `.ai/rules/general.md` describes.
+6. **Finish.** Check the feature against the list below, then commit and ship, as `.ai/rules/branches.md` describes. Done when every line holds, or the report says which does not and why.
+
+## What a finished feature includes
+
+- [ ] The rule file lists every term, invariant, Action, Query, exception, and tool.
+- [ ] New permissions are seeded, and a migration runs the seeder, so production gets them on deploy (the `seeders` rule).
+- [ ] Every page has a navigation item or a link to it, its entry in the browser page list (the `tests` rule), and its empty, error, and long states (the `design` rule).
+- [ ] Every page action has its MCP tool, or a recorded reason.
+- [ ] Feature tests cover guest, forbidden, validation, success, and each invariant; another user cannot reach the record.
+- [ ] The `verify-app` skill drove the main journey in the running app, including one refusal.
+- [ ] `php artisan shipkit:ship` pushed it, CI is green on that commit, and the findings its review filed are fixed.
+- [ ] The report leads with the output table (`.ai/rules/general.md`) and lists what was assumed.

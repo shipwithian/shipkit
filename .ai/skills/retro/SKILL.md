@@ -45,4 +45,4 @@ You have access to several files in the repo:
 - `.ai/rules/*.md`: scoped by `paths:` globs and mapped in `.ai/rules/index.md`; agents read the ones matching the files they touch. The feature rule files in `.ai/rules/features/` hold each feature's vocabulary and invariants. `/review-diff` reads these as the standards.
 - `.ai/rules/enforcement.md`: pairs each rule with the check that enforces it.
 - Docs: use docs as references files, pointed to by other files. Look for existing docs before writing new ones.
-- Skills: live in `.ai/skills/` (the project's) and `.ai/skills/` (shared), and are synced to every agent by `php artisan boost:update`. Use skills for docs (since their description goes into the agent's context window), or for user-invoked commands. Follow the advice in the `writing-for-agents` skill.
+- Skills: live in `.ai/skills/`, and are synced to every agent by `php artisan boost:update`. Use skills for docs (since their description goes into the agent's context window), or for user-invoked commands. Follow the advice in the `writing-for-agents` skill.

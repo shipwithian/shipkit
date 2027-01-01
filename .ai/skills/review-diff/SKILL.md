@@ -101,8 +101,10 @@ End with a one-line summary: total findings per axis, and the worst issue _withi
 Close the report with a `## Findings` section that lists every finding from both axes, each on one line naming its file, with a severity:
 
 - **fix-first:** a weakened, skipped, or removed check, test, or guidance; a broken invariant; or an invariant change or bug fix with no regression test shown failing without the production change. The next increment fixes or reverts it before anything else.
-- **fix-next:** anything else that should change.
-- **note:** a remark that needs no change.
+- **fix-next:** a defect you can show in the code: wrong behaviour, a broken documented rule, or a false statement in guidance.
+- **note:** everything else: a smell, a preference, a possible improvement, or something you could not confirm. Check a doubt by reading the code before reporting it.
+
+Every `fix-first` and `fix-next` costs someone an increment, a full check, and another review, so each one names the file and what goes wrong. When the commits fix an earlier review's findings, check that each fix works and broke nothing, and report only what is wrong with the fix.
 
 Then say whether this session wrote any of the commits. If it did, the report is a self-review and cannot serve as the independent one.
 

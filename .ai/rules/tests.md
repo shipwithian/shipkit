@@ -25,6 +25,10 @@ When a file would cover unrelated endpoints, create one file per flow, such as `
 
 Within each action, order cases as guest, forbidden, validation, success, then invariants. A success case asserts the response, the database state, and applicable side effects.
 
+## Show that a regression test catches the break
+
+For every bug fix and every change to an invariant (an `ensure...()` method, a guard, a pivot rule, or a multi-model rule in an Action): revert only the production change, run the test, and see it fail for the expected reason; restore the change and see it pass. Name the test and that failure in the commit message. The review treats a missing record as `fix-first`.
+
 ## Keep shared helpers in Pest.php
 
 Helpers used by more than one file belong in `tests/Pest.php`. Do not leave placeholder helpers or expectations.

@@ -25,7 +25,7 @@ Running this skill is the request to ship: commit and ship every finished increm
 
 Work ships on evidence, not on your summary. Collect both items for every increment, and put the first in its commit message:
 
-1. **Regression test.** For a change to an invariant (an `ensure...()` method, a guard, a pivot rule, or a multi-model rule in an Action) and for every bug fix, name the test that proves it. Revert only the production change, run that test, and record that it fails for the expected reason. Restore the change and record that it passes.
+1. **Regression test**, shown failing without the change, as the `tests` rule describes.
 2. **`composer ci:check` passes.** `shipkit:ship` runs it again before it pushes, and pushes nothing while it is red.
 
 ## Ship

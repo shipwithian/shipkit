@@ -1,6 +1,5 @@
 ---
 paths:
-    - 'tests/**'
     - 'tests/ShipKit/**'
     - '.ai/**'
 ---
@@ -21,7 +20,7 @@ Each architecture rule and what makes it fail when broken. A rule whose enforcer
 | Controllers never use `DB` or query models | `arch()` and "keeps Eloquent queries out of controllers" in `ArchitectureTest` |
 | Model invariants hold for every caller | `GuardsInvariants` (events, silenced events, bulk writes); `tests/Feature/AccessControl/AccessControlInvariantsTest.php`, `tests/Feature/CreationInvariantsTest.php` |
 | No query-builder writes on guarded models, even for one row | `GuardedBuilder`, which opens its single-record path only for `GuardsInvariants`' own writes; `tests/ShipKit/GuardedWritesTest.php`; "guards invariants only through GuardsInvariants" in `ArchitectureTest` |
-| Every Laravel builder method is classified as guarded, rejected, or safe | `tests/ShipKit/BuilderClassificationTest.php` fails on an unclassified method, and on a guarded or rejected write `GuardedBuilder` does not override; core's `composer.json` allows only the classified Laravel major |
+| Every Laravel builder method is classified as guarded, rejected, or safe | `tests/ShipKit/BuilderClassificationTest.php` fails on an unclassified method, and on a guarded or rejected write `GuardedBuilder` does not override; `composer.json` allows only the classified Laravel major |
 | No writes through `toBase()` or `getQuery()` | "never writes through the base query builder" in `tests/ShipKit/GuardedTablesTest.php` (a chained call; a base builder kept in a variable still relies on review) |
 | No raw `DB::table()` or SQL writes on guarded tables | `tests/ShipKit/GuardedTablesTest.php`, with tables discovered from `GuardsInvariants` models |
 | Every Action, Query, and exception is listed in a feature rule file | `ArchitectureTest` |
@@ -40,7 +39,7 @@ Each architecture rule and what makes it fail when broken. A rule whose enforcer
 | Inertia props send dates as ISO 8601 strings, never formatted for display | `tests/ShipKit/ArchitectureTest.php`, `tests/ShipKit/UseCaseConventionsTest.php` |
 | Agent skills have valid frontmatter, licenses, and live path references | `tests/Feature/AgentToolingTest.php` |
 | Agent guidance describes the trunk workflow, with no leftovers from the one before it | `tests/Feature/AgentToolingTest.php` |
-| A new feature has an agreed plan (or ticket) before it is coded | Review only: no check sees the conversation a feature starts in |
+| A new feature's plan (vocabulary, invariants, tools, assumptions) is in its rule file before it is coded | Partial: `ArchitectureTest` requires its Actions, Queries, and exceptions to be listed there; the rest is review only |
 | Nothing reaches the trunk while a check fails | `php artisan shipkit:ship` runs `composer ci:check` before every push and pushes nothing while it is red (`tests/ShipKit/ShipCommandTest.php`); CI runs again on the trunk |
 | Each session that changes the project works in its own worktree | Partial: `shipkit:worktree` creates, sets up, and clears them without losing work (`tests/ShipKit/WorktreeCommandTest.php`); that a session uses one is review only |
 | A change a revert could not undo is confirmed with the user before it ships | Partial: `shipkit:ship` warns about a migration that drops, renames, or changes a column or table (`ShipCommandTest`); asking is review only |

@@ -31,9 +31,9 @@ Run it first whenever anything looks off. It is read-only and reports the pid, t
 D=.ai/skills/verify-app/scripts/drive.sh
 $D login                                   # web session as the super admin
 $D login someone@example.com secret        # or as another user
-$D page /roles                             # Inertia page JSON
-$D send POST /roles '{"name":"editor"}'    # submit a form; prints the page it redirects to
-$D send DELETE "/roles/<id>"               # props.errors holds validation and domain errors
+$D page /settings/roles                             # Inertia page JSON
+$D send POST /settings/roles '{"name":"editor"}'    # submit a form; prints the page it redirects to
+$D send DELETE "/settings/roles/<id>"               # props.errors holds validation and domain errors
 $D api POST /api/v1/login '{"email":"admin@example.com","password":"password","device_name":"verify"}'
 VERIFY_TOKEN='<token>' $D api GET /api/v1/user
 ```

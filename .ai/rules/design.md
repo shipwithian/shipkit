@@ -13,7 +13,7 @@ How a screen looks and behaves. The `js` rule covers which components to build i
 Generated interfaces look alike because a model without a direction falls back to the average of what it has seen. Banning one cliché only moves it to the next, so start from something specific:
 
 1. Name the product, who uses the page, and the one thing they came to do.
-2. Take one reference: a page already in this app, the project's brand, or a product the user names. Follow it closely instead of averaging several. With no brand or reference for a new public page, ask the user for one.
+2. Take one reference: a page already in this app, the project's brand, or a product the user names. Follow it closely instead of averaging several. With none, follow the landing page already in this app, and say so when you report.
 3. Put the brand into the tokens of `resources/css/app.css` (colours, `--radius`, `--font-sans`), each with a light and a dark value, so every page follows it.
 4. Build with the real content, then do a separate pass that only removes: anything the page works without goes.
 

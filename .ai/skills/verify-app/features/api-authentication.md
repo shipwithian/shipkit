@@ -30,7 +30,7 @@ VERIFY_TOKEN="$T1" $D api GET /api/v1/tokens                       # 200; data l
 VERIFY_TOKEN="$T1" $D api DELETE /api/v1/tokens/<id>               # 204; the revoked token's next request is 401
 ```
 
-Another user's token answers 404: log in as a second user (create one with tinker against the scratch database) and `DELETE` the first user's token id; the row stays in `personal_access_tokens`.
+Another user's token answers 404: log in as a second user (create one with tinker against the scratch database) and `DELETE` the first user's token id; the row stays in `oauth_access_tokens`.
 
 ## Gotchas
 

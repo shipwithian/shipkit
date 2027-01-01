@@ -87,7 +87,8 @@ class ReviewContract
             'You are the independent review: you did not write this code.',
             'The review is feedback, not approval: it never blocks a push, and the tests prove correctness.',
             'Do not edit, stage, commit, push, or comment; this command publishes your result.',
-            "Return {$reportScope}, as markdown, in `report`, and every finding in `findings`, each with a one-line `summary` that names the file, and a `severity`: fix-first for a weakened or removed check, test, or guidance, or a broken invariant; fix-next for anything else to change; note for a remark that needs no change. An empty `findings` means nothing to change.",
+            "Return {$reportScope}, as markdown, in `report`, and every finding in `findings`, each with a one-line `summary` that names the file, and a `severity`: fix-first for a weakened or removed check, test, or guidance, or a broken invariant; fix-next for a defect you can show in the code: wrong behaviour, a broken documented rule, or a false statement in guidance; note for everything else, such as a smell, a preference, a possible improvement, or something you could not confirm. Check a doubt by reading the code before reporting it. An empty `findings` is a good result.",
+            "When the commits fix an earlier review's findings, check that each fix works and broke nothing, and report only what is wrong with the fix.",
         ];
     }
 }

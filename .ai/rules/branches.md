@@ -28,7 +28,7 @@ Reference the ticket in the commit message ("Refs #41", or "Closes #41" on its l
 Other sessions ship while this one builds, so a moved trunk is normal and no reason to stop: `shipkit:ship` rebases onto it and runs every check again. When the rebase conflicts, run `git pull --rebase origin main` (the trunk's name), and:
 
 - **Both changes can stand** (imports, neighbouring lines, a list both added to): keep both, run the affected tests, and ship.
-- **They disagree about behaviour** (a rule, a name, or what a screen does): read the other commit's message, and ask the user which one wins. Never drop another session's work to make a conflict go away.
+- **They disagree about behaviour** (a rule, a name, or what a screen does): read the other commit's message. What is already on the trunk stands: adapt your change to it, and say in your report what you changed. Ask only when your request cannot be delivered without undoing theirs.
 
 Regenerate a conflicted lock file or generated file instead of merging it by hand.
 
@@ -48,7 +48,9 @@ When CI goes red on the trunk or production misbehaves, fixing it comes before a
 
 ## Review findings come first
 
-`shipkit:ship` files the review's findings as one GitHub issue labelled `review` and assigned to the person who pushed. Before starting new work, fix your open `review` issues in the next increment, `fix-first` findings before any other, and close each issue from the commit that fixes it ("Fixes #90"), keeping the ticket's "Refs #41" beside it so `shipkit:review` reviews the fix against the ticket. `shipkit:doctor` warns about a `review` issue open longer than `shipkit.ship.review_issue_days`.
+`shipkit:ship` files the review's findings as one GitHub issue labelled `review` and assigned to the person who pushed. The session that pushed fixes its own `review` issue in its next increment, `fix-first` findings before any other, and closes it from the commit that fixes it ("Fixes #90"), keeping the ticket's "Refs #41" beside it so `shipkit:review` reviews the fix against the ticket. `shipkit:doctor` warns about a `review` issue open longer than `shipkit.ship.review_issue_days`.
+
+An issue nobody is working on, because its session ended, is claimed before it is fixed: `gh issue comment <number> --body "Fixing in <worktree>"`, and only when no such comment from the last day is there. That keeps agents that share one GitHub account from fixing the same issue twice.
 
 ## Outside contributors and opt-in approval
 
@@ -56,4 +58,4 @@ Outside contributors without push access to the trunk—and teams that explicitl
 
 ## Releases
 
-In a project created from ShipKit, a release is a version tag on the trunk, cut by the maintainer. Nothing needs merging to release: the trunk is always what would ship. ShipKit itself has no releases: a new project is created from its trunk, as with Laravel's starter kits.
+In a project created from ShipKit, a release is a `vMAJOR.MINOR.PATCH` tag on the trunk, cut by the maintainer, and the tags are the version's source of truth. Nothing needs merging to release: the trunk is always what would ship. ShipKit itself has no releases: a new project is created from its trunk, as with Laravel's starter kits.

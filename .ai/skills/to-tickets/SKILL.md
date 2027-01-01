@@ -58,7 +58,7 @@ Ask the user:
 - Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it?
 - Should any tickets be merged or split further?
 
-Iterate until the user approves the breakdown. In an unattended run, publish it with every ticket labelled `ready-for-human` instead of `ready-for-agent`, so no ticket is picked up before a person approves it ("When a decision needs a person" in the architecture guideline).
+Iterate until the user approves the breakdown. In an unattended run, publish it with every ticket labelled `ready-for-human` instead of `ready-for-agent`, so no ticket is picked up before a person approves it.
 
 ### 5. Publish the tickets as GitHub issues
 
