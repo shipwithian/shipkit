@@ -43,9 +43,11 @@ export function PermissionsTable({
                     <TableBody>
                         {permissions.map((permission) => (
                             <TableRow key={permission.id}>
-                                <TableCell className="px-4 py-3">
-                                    <div className="flex items-center gap-2 font-medium">
-                                        {permission.name}
+                                <TableCell className="px-4 py-3 whitespace-normal">
+                                    <div className="flex min-w-40 items-center gap-2 font-medium">
+                                        <span className="wrap-anywhere">
+                                            {permission.name}
+                                        </span>
                                         {permission.is_protected && (
                                             <Badge variant="secondary">
                                                 Protected

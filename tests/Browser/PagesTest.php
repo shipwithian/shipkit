@@ -15,21 +15,27 @@ it('opens without script errors, accessibility problems, or sideways scrolling',
         ->assertNoAccessibilityIssues();
 })->with(array_keys(browserPages()))->with(['light', 'dark']);
 
-it('shows every column of its tables on a desktop, with long email addresses', function (string $entry) {
+it('shows every column of its tables on a desktop, with a long value in every row', function (string $entry) {
     visit(browserPages()[$entry]())->resize(1280, 800)
         ->assertPresent('#app > *')
+        ->assertScript('document.querySelectorAll("table").length === document.querySelectorAll("[data-slot=table-container] > table").length', true)
         ->assertScript(<<<'JS'
             (() => {
+                const long = 'maria.concepcion.villanueva@procurement.example.com';
                 const tables = [...document.querySelectorAll('[data-slot="table-container"]')];
 
-                for (const table of tables) {
-                    const walker = document.createTreeWalker(table, NodeFilter.SHOW_TEXT);
+                for (const row of document.querySelectorAll('[data-slot="table-body"] > tr')) {
+                    const texts = [];
+                    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
 
                     while (walker.nextNode()) {
-                        walker.currentNode.data = walker.currentNode.data.replace(
-                            /\S+@\S+/,
-                            'maria.concepcion.villanueva@procurement.example.com',
-                        );
+                        texts.push(walker.currentNode);
+                    }
+
+                    const emails = texts.filter((text) => /\S+@\S+/.test(text.data));
+
+                    for (const text of emails.length > 0 ? emails : texts.slice(0, 1)) {
+                        text.data = long;
                     }
                 }
 

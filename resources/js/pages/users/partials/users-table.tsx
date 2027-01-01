@@ -47,7 +47,7 @@ export function UsersTable({
                     <TableBody>
                         {users.map((user) => (
                             <TableRow key={user.id}>
-                                <TableCell className="px-4 py-3">
+                                <TableCell className="min-w-40 px-4 py-3 wrap-anywhere whitespace-normal">
                                     <div className="font-medium">
                                         {user.name}
                                     </div>

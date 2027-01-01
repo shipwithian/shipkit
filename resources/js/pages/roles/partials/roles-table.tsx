@@ -45,9 +45,11 @@ export function RolesTable({ roles, emptyMessage, onClearFilters }: Props) {
                     <TableBody>
                         {roles.map((role) => (
                             <TableRow key={role.id}>
-                                <TableCell className="px-4 py-3">
-                                    <div className="flex items-center gap-2 font-medium">
-                                        {role.name}
+                                <TableCell className="px-4 py-3 whitespace-normal">
+                                    <div className="flex min-w-40 items-center gap-2 font-medium">
+                                        <span className="wrap-anywhere">
+                                            {role.name}
+                                        </span>
                                         {role.is_protected && (
                                             <Badge variant="secondary">
                                                 Protected

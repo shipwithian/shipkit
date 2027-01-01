@@ -107,6 +107,6 @@ Each architecture rule and what makes it fail when broken. A rule whose enforcer
 | Tests create records with factories, and links use route names or Wayfinder functions | Review only |
 | Every page is listed for the browser suite, in one file of `tests/Browser/pages` | `tests/ShipKit/BrowserPagesTest.php`, in `composer ci:check` |
 | Every page renders on the server, without `window` or `document` | `tests/Browser/ServerRenderingTest.php`, in `composer test:browser` |
-| A list table shows every column on a desktop, with a long email address in it | `tests/Browser/PagesTest.php`, in `composer test:browser` |
+| A list table shows every column on a desktop, with a long value in every row | `tests/Browser/PagesTest.php`, in `composer test:browser` |
 | A line break in submitted text counts as one character, as the browser counts it | `NormalizeLineBreaks` middleware, `tests/Feature/NormalizeLineBreaksTest.php` |
 | Every page opens on a phone in both themes without script errors, serious accessibility problems, or sideways scrolling, and a failed form moves focus to its first invalid field | `tests/Browser` (`PagesTest`, `LoginTest`, `RoleDialogTest`), run by `composer test:browser`, by `shipkit:ship` when the frontend changed, and by CI's `browser` job, not by `composer ci:check`. That a new form or dialog moves focus correctly relies on review |
