@@ -545,7 +545,7 @@ function forgetUsageLimits(): void
 function scratchDirectory(string $name): string
 {
     $directory = sys_get_temp_dir()."/shipkit-{$name}-".Str::uuid();
-    File::ensureDirectoryExists($directory);
+    (new Filesystem)->ensureDirectoryExists($directory);
     ScratchDirectories::$created[] = $directory;
 
     return $directory;
