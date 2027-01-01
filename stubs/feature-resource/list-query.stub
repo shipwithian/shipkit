@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Queries\{{ Feature }};
+
+use App\Concerns\SearchesText;
+use App\Models\{{ Model }};
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+
+class {{ Model }}ListQuery
+{
+    use SearchesText;
+
+    /**
+     * The {{ wordsPlural }} by {{ titleLabelLower }}, 10 to a page, filtered by search text.
+     *
+     * @return LengthAwarePaginator<int, {{ Model }}>
+     */
+    public function handle(?string $search = null, ?int $page = null): LengthAwarePaginator
+    {
+        return $this->whereContains({{ Model }}::query(), [{{ searchable }}], $search)
+            ->orderBy('{{ title }}')
+            ->orderBy('id')
+            ->paginate(10, page: $page)
+            ->withQueryString();
+    }
+}

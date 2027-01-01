@@ -1,0 +1,16 @@
+<?php
+
+use App\Models\{{ Model }};
+
+/**
+ * The {{ wordsPlural }} page, empty and with a long value.
+ */
+return [
+    '{{ slug }}/index' => function (): string {
+        {{ Model }}::factory()->count(2)->create();
+        {{ Model }}::factory()->create(['{{ title }}' => str_repeat('Unbroken', 15)]);
+
+        return pageAs(route('{{ slug }}.index'));
+    },
+    '{{ slug }}/index:empty' => fn (): string => pageAs(route('{{ slug }}.index')),
+];

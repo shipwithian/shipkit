@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Mcp\Tools\{{ Feature }};
+
+use App\Actions\{{ Feature }}\Update{{ Model }}Action;
+use App\Concerns\{{ Model }}ValidationRules;
+use App\Mcp\Concerns\Presents{{ Models }};
+use App\Mcp\Concerns\ReportsDomainExceptions;
+use App\Models\{{ Model }};
+use App\Models\User;
+use App\Queries\{{ Feature }}\{{ Model }}FindQuery;
+use App\Support\Channel;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Facades\Gate;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\ResponseFactory;
+use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
+use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
+use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
+
+#[Name('update_{{ snake }}')]
+#[Title('Update {{ words }}')]
+#[Description('Change {{ a words }}. Fields you leave out keep their value; send null to clear an optional one. Requires permission to manage {{ wordsPlural }}.')]
+#[IsDestructive(false)]
+#[IsIdempotent]
+class Update{{ Model }}Tool extends Tool
+{
+    use Presents{{ Models }}, ReportsDomainExceptions, {{ Model }}ValidationRules;
+
+    public function handle(Request $request, {{ Model }}FindQuery $find{{ Model }}, Update{{ Model }}Action $update{{ Model }}, Channel $channel): Response|ResponseFactory
+    {
+        /** @var User $user */
+        $user = $request->user();
+        Gate::forUser($user)->authorize('update', {{ Model }}::class);
+
+        /** @var array{ {{ snake }}_id: string} $target */
+        $target = $request->validate(['{{ snake }}_id' => ['required', 'uuid']], [
+            '{{ snake }}_id.*' => 'Send {{ snake }}_id as the id of {{ a words }} from list_{{ snakes }}.',
+        ]);
+
+        ${{ var }} = $find{{ Model }}->handle($target['{{ snake }}_id']);
+
+        if (! ${{ var }} instanceof {{ Model }}) {
+            return $this->{{ var }}NotFound();
+        }
+
+        $this->prepare{{ Model }}Input($request, ${{ var }});
+
+        /** @var {{ shape }} $validated */
+        $validated = $request->validate($this->{{ var }}Rules(), $this->{{ var }}Messages());
+
+        return $this->reportingDomainExceptions(fn (): ResponseFactory => Response::structured($this->present{{ Model }}(
+            $update{{ Model }}->handle(${{ var }}, {{ validatedArguments }}, $channel),
+        )));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function schema(JsonSchema $schema): array
+    {
+        return [
+            '{{ snake }}_id' => $schema->string()->format('uuid')->description('The id of the {{ words }}, from list_{{ snakes }}.')->required(),
+{{ updateSchema }}
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return $this->{{ var }}Properties($schema);
+    }
+}

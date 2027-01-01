@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Mcp\Tools\{{ Feature }};
+
+use App\Concerns\SearchValidationRules;
+use App\Mcp\Concerns\Presents{{ Models }};
+use App\Models\{{ Model }};
+use App\Models\User;
+use App\Queries\{{ Feature }}\{{ Model }}ListQuery;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Facades\Gate;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\ResponseFactory;
+use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
+use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+
+#[Name('list_{{ snakes }}')]
+#[Title('List {{ wordsPlural }}')]
+#[Description('List the {{ wordsPlural }} by {{ titleLabelLower }}, 10 to a page, optionally filtered by search text. Requires permission to manage {{ wordsPlural }}.')]
+#[IsReadOnly]
+#[IsIdempotent]
+class List{{ Models }}Tool extends Tool
+{
+    use Presents{{ Models }}, SearchValidationRules;
+
+    public function handle(Request $request, {{ Model }}ListQuery ${{ var }}List): Response|ResponseFactory
+    {
+        /** @var User $user */
+        $user = $request->user();
+        Gate::forUser($user)->authorize('viewAny', {{ Model }}::class);
+
+        /** @var array{page?: int|null, search?: string|null} $validated */
+        $validated = $request->validate([
+            'page' => ['nullable', 'integer', 'min:1'],
+            'search' => $this->listSearchRules(),
+        ], [
+            'page.*' => 'Send page as a whole number from 1, such as 2 for the second page.',
+            'search.*' => 'Send search as text up to 100 characters.',
+        ]);
+
+        $search = trim($validated['search'] ?? '');
+        ${{ vars }} = ${{ var }}List->handle(search: $search === '' ? null : $search, page: $validated['page'] ?? 1);
+
+        return Response::structured([
+            '{{ snakes }}' => array_values(array_map($this->present{{ Model }}(...), ${{ vars }}->items())),
+            'pagination' => [
+                'current_page' => ${{ vars }}->currentPage(),
+                'last_page' => ${{ vars }}->lastPage(),
+                'total' => ${{ vars }}->total(),
+            ],
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function schema(JsonSchema $schema): array
+    {
+        return [
+            'page' => $schema->integer()->description('Which page of 10 to list, from 1. Defaults to the first page.'),
+            'search' => $schema->string()->description('Optional text matching {{ searchLabels }}.'),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return [
+            '{{ snakes }}' => $schema->array()->items($schema->object($this->{{ var }}Properties($schema)))->required(),
+            'pagination' => $schema->object([
+                'current_page' => $schema->integer()->required(),
+                'last_page' => $schema->integer()->required(),
+                'total' => $schema->integer()->required(),
+            ])->description('Which page this is, and how many there are. Ask for the next with page.')->required(),
+        ];
+    }
+}

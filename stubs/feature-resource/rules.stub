@@ -1,0 +1,21 @@
+<?php
+
+namespace App\Concerns;
+
+use Illuminate\Contracts\Validation\ValidationRule;
+
+/**
+ * Validation rules for {{ a words }}, shared by the web Form Request and the MCP tools.
+ */
+trait {{ Model }}ValidationRules
+{
+    /**
+     * @return array<string, array<int, ValidationRule|array<mixed>|string>>
+     */
+    protected function {{ var }}Rules(): array
+    {
+        return [
+{{ rules }}
+        ];
+    }
+}

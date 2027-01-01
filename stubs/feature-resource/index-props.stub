@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Http\Props\{{ Feature }};
+
+use App\Http\Props\PageProps;
+use App\Http\Props\Pagination;
+use App\Http\Props\SearchFilters;
+use Spatie\TypeScriptTransformer\Attributes\TypeScript;
+
+/**
+ * Props for `{{ slug }}/index`.
+ */
+#[TypeScript]
+final readonly class {{ Model }}IndexProps extends PageProps
+{
+    /**
+     * @param  list<{{ Model }}ListItem>  ${{ vars }}
+     */
+    public function __construct(
+        public array ${{ vars }},
+        public Pagination $pagination,
+        public {{ Model }}IndexAbilities $can,
+        public SearchFilters $filters,
+    ) {}
+}

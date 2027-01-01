@@ -1,0 +1,69 @@
+import { Head } from '@inertiajs/react';
+import Heading from '@/components/heading';
+import { ListPagination } from '@/components/list-pagination';
+import { ListToolbar } from '@/components/list-toolbar';
+import { PageContainer } from '@/components/page-container';
+import { useListFilters } from '@/hooks/use-list-filters';
+import { Create{{ Model }}Dialog } from '@/pages/{{ slug }}/partials/create-{{ kebab }}-dialog';
+import { {{ Models }}Table } from '@/pages/{{ slug }}/partials/{{ slug }}-table';
+import { index } from '@/routes/{{ slug }}';
+import type { {{ Model }}IndexProps } from '@/types';
+
+export default function {{ Models }}Index({
+    {{ vars }},
+    pagination,
+    can,
+    filters,
+}: {{ Model }}IndexProps) {
+    const { apply } = useListFilters(filters);
+
+    return (
+        <>
+            <Head title="{{ Title }}" />
+
+            <PageContainer>
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                    <Heading
+                        as="h1"
+                        className="mb-0"
+                        title="{{ Title }}"
+                        description="Everything you keep about your {{ wordsPlural }}."
+                    />
+
+                    {can.create && <Create{{ Model }}Dialog />}
+                </div>
+
+                <ListToolbar
+                    search={filters.search}
+                    onSearch={(search) => apply({ search })}
+                    placeholder="Search {{ wordsPlural }}"
+                />
+
+                <{{ Models }}Table
+                    {{ vars }}={{{ vars }}}
+                    emptyMessage={
+                        filters.search
+                            ? 'No {{ wordsPlural }} match your search.'
+                            : 'No {{ wordsPlural }} yet.'
+                    }
+                    onClearFilters={
+                        filters.search
+                            ? () => apply({ search: null })
+                            : undefined
+                    }
+                />
+
+                <ListPagination pagination={pagination} noun="{{ wordsPlural }}" />
+            </PageContainer>
+        </>
+    );
+}
+
+{{ Models }}Index.layout = {
+    breadcrumbs: [
+        {
+            title: '{{ Title }}',
+            href: index(),
+        },
+    ],
+};

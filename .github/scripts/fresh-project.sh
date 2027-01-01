@@ -79,6 +79,12 @@ git init --quiet
 git add --all
 php artisan test --compact tests/Feature/TemplateArchiveTest.php
 
+step "A feature make:feature-resource writes passes composer ci:check untouched"
+php artisan make:feature-resource Rentals EquipmentItem item_name:string contact_email:email:optional daily_rate:integer care_notes:text:optional returned_on:date:optional --no-interaction
+composer types:generate
+composer fix
+composer ci:check --no-interaction
+
 step "composer ci:check fails when ShipKit's testsuite is not registered"
 cp phpunit.xml phpunit.xml.orig
 perl -0pi -e 's#\s*<testsuite name="ShipKit">.*?</testsuite>##s' phpunit.xml

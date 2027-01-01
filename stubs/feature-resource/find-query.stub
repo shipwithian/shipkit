@@ -1,0 +1,16 @@
+<?php
+
+namespace App\Queries\{{ Feature }};
+
+use App\Models\{{ Model }};
+
+class {{ Model }}FindQuery
+{
+    /**
+     * Find one {{ words }} by id, or null when there is none.
+     */
+    public function handle(string ${{ var }}Id): ?{{ Model }}
+    {
+        return {{ Model }}::query()->find(${{ var }}Id);
+    }
+}

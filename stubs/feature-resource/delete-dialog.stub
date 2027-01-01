@@ -1,0 +1,66 @@
+import { Form } from '@inertiajs/react';
+import { Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import {{ Model }}Controller from '@/actions/App/Http/Controllers/{{ Feature }}/{{ Model }}Controller';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import type { {{ Model }}ListItem } from '@/types';
+
+export function Delete{{ Model }}Dialog({ {{ var }} }: { {{ var }}: {{ Model }}ListItem }) {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button
+                    size="icon"
+                    variant="destructive"
+                    aria-label={`Delete ${{{ var }}.{{ title }}}`}
+                >
+                    <Trash2 />
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle className="wrap-anywhere">
+                        Delete &ldquo;{{{ var }}.{{ title }}}&rdquo;?
+                    </DialogTitle>
+                    <DialogDescription>
+                        This cannot be undone.
+                    </DialogDescription>
+                </DialogHeader>
+                <Form
+                    {...{{ Model }}Controller.destroy.form({{ var }}.id)}
+                    options={{ preserveScroll: true }}
+                    onSuccess={() => setOpen(false)}
+                >
+                    {({ processing }) => (
+                        <DialogFooter>
+                            <DialogClose asChild>
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    disabled={processing}
+                                >
+                                    Cancel
+                                </Button>
+                            </DialogClose>
+                            <Button variant="destructive" disabled={processing}>
+                                {processing ? 'Deleting…' : 'Delete {{ words }}'}
+                            </Button>
+                        </DialogFooter>
+                    )}
+                </Form>
+            </DialogContent>
+        </Dialog>
+    );
+}

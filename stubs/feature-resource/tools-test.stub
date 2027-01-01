@@ -1,0 +1,70 @@
+<?php
+
+use App\Enums\{{ Enum }};
+use App\Mcp\Servers\AppServer;
+use App\Mcp\Tools\{{ Feature }}\Create{{ Model }}Tool;
+use App\Mcp\Tools\{{ Feature }}\Delete{{ Model }}Tool;
+use App\Mcp\Tools\{{ Feature }}\List{{ Models }}Tool;
+use App\Mcp\Tools\{{ Feature }}\Update{{ Model }}Tool;
+use App\Models\{{ Model }};
+use App\Models\User;
+
+it('refuses every tool to someone without permission, whether or not the id exists', function (string $tool) {
+    ${{ var }} = {{ Model }}::factory()->create();
+    $outsider = User::factory()->create();
+
+    foreach ([${{ var }}->id, '00000000-0000-0000-0000-000000000000'] as $id) {
+        AppServer::actingAs($outsider)->tool($tool, ['{{ snake }}_id' => $id, {{ sample }}])
+            ->assertHasErrors(['This action is unauthorized.']);
+    }
+
+    expect({{ Model }}::query()->count())->toBe(1);
+})->with([
+    List{{ Models }}Tool::class,
+    Create{{ Model }}Tool::class,
+    Update{{ Model }}Tool::class,
+    Delete{{ Model }}Tool::class,
+]);
+
+it('creates, lists, and edits {{ a words }}, and deletes it only once confirmed', function () {
+    $actor = userWithPermissions([{{ Enum }}::{{ Case }}->value]);
+
+    AppServer::actingAs($actor)->tool(Create{{ Model }}Tool::class, [{{ sample }}])->assertOk();
+    ${{ var }} = {{ Model }}::query()->sole();
+
+    AppServer::actingAs($actor)->tool(List{{ Models }}Tool::class)->assertOk()->assertSee(${{ var }}->id);
+
+    AppServer::actingAs($actor)->tool(Update{{ Model }}Tool::class, ['{{ snake }}_id' => ${{ var }}->id, '{{ title }}' => '  Renamed  '])
+        ->assertOk();
+
+    expect(${{ var }}->refresh()->{{ title }})->toBe('Renamed');
+
+    $summary = AppServer::actingAs($actor)->tool(Delete{{ Model }}Tool::class, ['{{ snake }}_id' => ${{ var }}->id])->assertOk();
+    expect({{ Model }}::query()->count())->toBe(1);
+
+    AppServer::actingAs($actor)->tool(Delete{{ Model }}Tool::class, [
+        '{{ snake }}_id' => ${{ var }}->id,
+        'confirmation_token' => confirmationTokenFrom($summary),
+    ])->assertOk();
+    expect({{ Model }}::query()->count())->toBe(0);
+});
+
+it('keeps the fields an update leaves out', function () {
+    $actor = userWithPermissions([{{ Enum }}::{{ Case }}->value]);
+    ${{ var }} = {{ Model }}::factory()->create();
+    $before = ${{ var }}->refresh()->only([{{ names }}]);
+
+    AppServer::actingAs($actor)->tool(Update{{ Model }}Tool::class, ['{{ snake }}_id' => ${{ var }}->id])->assertOk();
+
+    expect(${{ var }}->refresh()->only([{{ names }}]))->toEqual($before);
+});
+
+it('says what to send when the id or a field is wrong', function () {
+    $actor = userWithPermissions([{{ Enum }}::{{ Case }}->value]);
+
+    AppServer::actingAs($actor)->tool(Update{{ Model }}Tool::class, ['{{ snake }}_id' => '00000000-0000-0000-0000-000000000000'])
+        ->assertHasErrors(['No {{ words }} with that id was found. Call list_{{ snakes }} to see the ids.']);
+
+    AppServer::actingAs($actor)->tool(Create{{ Model }}Tool::class, [{{ sample }}, '{{ title }}' => ' '])
+        ->assertHasErrors(['Send {{ title }} as']);
+});

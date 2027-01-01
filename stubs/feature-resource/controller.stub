@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Http\Controllers\{{ Feature }};
+
+use App\Actions\{{ Feature }}\Create{{ Model }}Action;
+use App\Actions\{{ Feature }}\Delete{{ Model }}Action;
+use App\Actions\{{ Feature }}\Update{{ Model }}Action;
+use App\Http\Controllers\Controller;
+use App\Http\Props\Pagination;
+use App\Http\Props\SearchFilters;
+use App\Http\Props\{{ Feature }}\{{ Model }}Abilities;
+use App\Http\Props\{{ Feature }}\{{ Model }}IndexAbilities;
+use App\Http\Props\{{ Feature }}\{{ Model }}IndexProps;
+use App\Http\Props\{{ Feature }}\{{ Model }}ListItem;
+use App\Http\Requests\ListRequest;
+use App\Http\Requests\{{ Feature }}\Save{{ Model }}Request;
+use App\Models\{{ Model }};
+use App\Queries\{{ Feature }}\{{ Model }}ListQuery;
+use App\Support\Channel;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class {{ Model }}Controller extends Controller
+{
+    public function index(ListRequest $request, {{ Model }}ListQuery ${{ var }}List): Response
+    {
+        Gate::authorize('viewAny', {{ Model }}::class);
+
+        ${{ vars }} = ${{ var }}List->handle($request->search());
+
+        return Inertia::render('{{ slug }}/index', new {{ Model }}IndexProps(
+            {{ vars }}: array_values(array_map(
+                fn ({{ Model }} ${{ var }}): {{ Model }}ListItem => {{ Model }}ListItem::from(${{ var }}, new {{ Model }}Abilities(
+                    update: Gate::allows('update', ${{ var }}),
+                    delete: Gate::allows('delete', ${{ var }}),
+                )),
+                ${{ vars }}->items(),
+            )),
+            pagination: Pagination::from(${{ vars }}),
+            can: new {{ Model }}IndexAbilities(create: Gate::allows('create', {{ Model }}::class)),
+            filters: new SearchFilters(search: $request->search()),
+        ));
+    }
+
+    public function store(Save{{ Model }}Request $request, Create{{ Model }}Action $create{{ Model }}, Channel $channel): RedirectResponse
+    {
+        Gate::authorize('create', {{ Model }}::class);
+
+        /** @var {{ shape }} $validated */
+        $validated = $request->validated();
+        $create{{ Model }}->handle({{ validatedArguments }}, $channel);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('{{ Words }} added.')]);
+
+        return to_route('{{ slug }}.index');
+    }
+
+    public function update(Save{{ Model }}Request $request, {{ Model }} ${{ var }}, Update{{ Model }}Action $update{{ Model }}, Channel $channel): RedirectResponse
+    {
+        Gate::authorize('update', ${{ var }});
+
+        /** @var {{ shape }} $validated */
+        $validated = $request->validated();
+        $update{{ Model }}->handle(${{ var }}, {{ validatedArguments }}, $channel);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('{{ Words }} updated.')]);
+
+        return back();
+    }
+
+    public function destroy({{ Model }} ${{ var }}, Delete{{ Model }}Action $delete{{ Model }}, Channel $channel): RedirectResponse
+    {
+        Gate::authorize('delete', ${{ var }});
+
+        $delete{{ Model }}->handle(${{ var }}, $channel);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('{{ Words }} deleted.')]);
+
+        return back();
+    }
+}

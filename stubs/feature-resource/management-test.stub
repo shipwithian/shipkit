@@ -1,0 +1,60 @@
+<?php
+
+use App\Enums\{{ Enum }};
+use App\Models\{{ Model }};
+use App\Models\User;
+use Inertia\Testing\AssertableInertia;
+
+beforeEach(function () {
+    $this->fields = [{{ sample }}];
+    $this->manager = userWithPermissions([{{ Enum }}::{{ Case }}->value]);
+});
+
+it('sends a guest to sign in', function () {
+    $this->get(route('{{ slug }}.index'))->assertRedirect(route('login'));
+});
+
+it('refuses someone without permission, and changes nothing', function () {
+    ${{ var }} = {{ Model }}::factory()->create(['{{ title }}' => 'Kept']);
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('{{ slug }}.index'))->assertForbidden();
+    $this->post(route('{{ slug }}.store'), $this->fields)->assertForbidden();
+    $this->put(route('{{ slug }}.update', ${{ var }}), $this->fields)->assertForbidden();
+    $this->delete(route('{{ slug }}.destroy', ${{ var }}))->assertForbidden();
+
+    expect({{ Model }}::query()->sole()->{{ title }})->toBe('Kept');
+});
+
+it('lists the {{ wordsPlural }} that match a search', function () {
+    {{ Model }}::factory()->create(['{{ title }}' => 'Xylophone quartz']);
+    {{ Model }}::factory()->create(['{{ title }}' => 'Another']);
+
+    $this->actingAs($this->manager)->get(route('{{ slug }}.index', ['search' => 'xylophone q']))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('{{ slug }}/index')
+            ->has('{{ vars }}', 1)
+            ->where('{{ vars }}.0.{{ title }}', 'Xylophone quartz')
+            ->where('can.create', true));
+});
+
+it('refuses missing and overlong values', function () {
+    $this->actingAs($this->manager);
+
+    $this->post(route('{{ slug }}.store'), [])->assertSessionHasErrors([{{ required }}]);
+    $this->post(route('{{ slug }}.store'), [...$this->fields, '{{ title }}' => str_repeat('a', 151)])->assertSessionHasErrors('{{ title }}');
+});
+
+it('adds, edits, and deletes {{ a words }}', function () {
+    $this->actingAs($this->manager);
+
+    $this->post(route('{{ slug }}.store'), $this->fields)->assertRedirect(route('{{ slug }}.index'));
+    ${{ var }} = {{ Model }}::query()->sole();
+    expect(${{ var }}->{{ title }})->toBe($this->fields['{{ title }}']);
+
+    $this->put(route('{{ slug }}.update', ${{ var }}), [...$this->fields, '{{ title }}' => 'Renamed'])->assertSessionHasNoErrors();
+    expect(${{ var }}->refresh()->{{ title }})->toBe('Renamed');
+
+    $this->delete(route('{{ slug }}.destroy', ${{ var }}))->assertRedirect();
+    expect({{ Model }}::query()->count())->toBe(0);
+});

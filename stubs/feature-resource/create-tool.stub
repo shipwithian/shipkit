@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Mcp\Tools\{{ Feature }};
+
+use App\Actions\{{ Feature }}\Create{{ Model }}Action;
+use App\Concerns\{{ Model }}ValidationRules;
+use App\Mcp\Concerns\Presents{{ Models }};
+use App\Mcp\Concerns\ReportsDomainExceptions;
+use App\Models\{{ Model }};
+use App\Models\User;
+use App\Support\Channel;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Facades\Gate;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\ResponseFactory;
+use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
+use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
+
+#[Name('create_{{ snake }}')]
+#[Title('Create {{ words }}')]
+#[Description('Add {{ a words }}. Requires permission to manage {{ wordsPlural }}.')]
+#[IsDestructive(false)]
+class Create{{ Model }}Tool extends Tool
+{
+    use Presents{{ Models }}, ReportsDomainExceptions, {{ Model }}ValidationRules;
+
+    public function handle(Request $request, Create{{ Model }}Action $create{{ Model }}, Channel $channel): Response|ResponseFactory
+    {
+        /** @var User $user */
+        $user = $request->user();
+        Gate::forUser($user)->authorize('create', {{ Model }}::class);
+
+        $this->prepare{{ Model }}Input($request);
+
+        /** @var {{ shape }} $validated */
+        $validated = $request->validate($this->{{ var }}Rules(), $this->{{ var }}Messages());
+
+        return $this->reportingDomainExceptions(fn (): ResponseFactory => Response::structured($this->present{{ Model }}(
+            $create{{ Model }}->handle({{ validatedArguments }}, $channel),
+        )));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function schema(JsonSchema $schema): array
+    {
+        return [
+{{ createSchema }}
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return $this->{{ var }}Properties($schema);
+    }
+}

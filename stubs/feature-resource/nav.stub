@@ -1,0 +1,10 @@
+import { List } from 'lucide-react';
+import { index } from '@/routes/{{ slug }}';
+import type { FeatureNavItem } from '@/types';
+
+export default {
+    title: '{{ Title }}',
+    href: index(),
+    icon: List,
+    viewable: '{{ Model }}',
+} satisfies FeatureNavItem;

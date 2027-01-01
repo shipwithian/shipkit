@@ -1,0 +1,14 @@
+<?php
+
+namespace App\Http\Props\{{ Feature }};
+
+use Spatie\TypeScriptTransformer\Attributes\TypeScript;
+
+#[TypeScript]
+final readonly class {{ Model }}Abilities
+{
+    public function __construct(
+        public bool $update,
+        public bool $delete,
+    ) {}
+}

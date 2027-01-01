@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Str;
 
-#[Signature('make:feature {name : The feature name in StudlyCase, such as Billing} {--mcp : Add the MCP tool folder, app/Mcp/Tools/{Name}, to a feature that already exists; a new feature gets one anyway} {--without-mcp : Leave the MCP tool folder out of a new feature}')]
+#[Signature('make:feature {name : The feature name in StudlyCase, such as Billing} {--model= : Its main model, when that is not the feature in the singular} {--mcp : Add the MCP tool folder, app/Mcp/Tools/{Name}, to a feature that already exists; a new feature gets one anyway} {--without-mcp : Leave the MCP tool folder out of a new feature}')]
 #[Description('Scaffold a feature: its Actions, Queries, feature test, and MCP tool folders, its agent rule file, and its rules index row')]
 class MakeFeatureCommand extends Command
 {
@@ -60,12 +60,13 @@ class MakeFeatureCommand extends Command
         }
 
         $withMcp = ! $this->option('without-mcp');
+        $model = $this->stringOption('model') ?? Str::singular($feature);
 
         if ($withMcp) {
             $this->ensureKeptDirectory($files, base_path("app/Mcp/Tools/{$feature}"));
         }
 
-        $paths = $this->ruleGlobs($feature, $slug, $withMcp);
+        $paths = $this->ruleGlobs($feature, $model, $withMcp);
 
         $files->ensureDirectoryExists(base_path('.ai/rules/features'));
         $files->put(base_path(".ai/rules/features/{$slug}.md"), str_replace(
@@ -97,14 +98,13 @@ class MakeFeatureCommand extends Command
     }
 
     /**
-     * What loads a new feature's rule: its own folders, and the model and policy it most likely
-     * has, named after the feature in the singular.
+     * What loads a new feature's rule: its own folders, and its main model, policy, and pages.
      *
      * @return list<string>
      */
-    private function ruleGlobs(string $feature, string $slug, bool $withMcp): array
+    private function ruleGlobs(string $feature, string $model, bool $withMcp): array
     {
-        $model = Str::singular($feature);
+        $pages = Str::kebab(Str::plural($model));
 
         return [
             "app/Actions/{$feature}/**",
@@ -113,7 +113,7 @@ class MakeFeatureCommand extends Command
             "app/Http/Controllers/{$feature}/**",
             "app/Http/Requests/{$feature}/**",
             "app/Http/Props/{$feature}/**",
-            "resources/js/pages/{$slug}/**",
+            "resources/js/pages/{$pages}/**",
             "app/Models/{$model}.php",
             "app/Policies/{$model}Policy.php",
         ];

@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Policies;
+
+use App\Enums\{{ Enum }};
+use App\Models\User;
+
+/**
+ * No ability depends on the record, so an AI-client tool can authorize on the class before it
+ * looks a record up.
+ */
+class {{ Model }}Policy
+{
+    public function viewAny(User $user): bool
+    {
+        return $user->can({{ Enum }}::{{ Case }}->value);
+    }
+
+    public function create(User $user): bool
+    {
+        return $user->can({{ Enum }}::{{ Case }}->value);
+    }
+
+    public function update(User $user): bool
+    {
+        return $user->can({{ Enum }}::{{ Case }}->value);
+    }
+
+    public function delete(User $user): bool
+    {
+        return $user->can({{ Enum }}::{{ Case }}->value);
+    }
+}

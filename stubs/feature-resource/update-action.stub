@@ -1,0 +1,18 @@
+<?php
+
+namespace App\Actions\{{ Feature }};
+
+use App\Models\{{ Model }};
+use App\Support\Channel;
+
+class Update{{ Model }}Action
+{
+    public function handle({{ Model }} ${{ var }}, {{ parameters }}, Channel $channel): {{ Model }}
+    {
+        ${{ var }}->update([{{ attributes }}]);
+
+        $channel->logInfo('{{ Words }} updated', ['{{ snake }}_id' => ${{ var }}->id]);
+
+        return ${{ var }};
+    }
+}

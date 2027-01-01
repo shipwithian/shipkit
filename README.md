@@ -263,7 +263,7 @@ ShipKit's skills live in `.ai/skills/`, its path rules in `.ai/rules/`, and its 
 
 | Skill                                | Use it to                                                                                      |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `new-feature`                        | Create a feature with `php artisan make:feature {Name}`                                        |
+| `new-feature`                        | Create a feature, starting from `php artisan make:feature-resource` when it keeps a list       |
 | `parallel-build`                     | Build several slices at once, one agent and one worktree each                                  |
 | `recipes`                            | Build photos, private links, large uploads, unsubscribing, and boards the proven way           |
 | `to-spec`, `to-tickets`, `implement` | Turn a conversation into a GitHub issue spec, split it into tickets, and build them test-first |
@@ -650,7 +650,7 @@ When working on a focused change, run the narrowest relevant Pest tests first, t
 
 ## Extending a generated project
 
-Start with the application's business capabilities rather than adding more foundation layers. Give each capability with its own vocabulary and invariants a feature with `php artisan make:feature {Name}`: its Actions in `app/Actions/{Feature}`, its Queries in `app/Queries/{Feature}`, and a rule file in `.ai/rules/features/`. `php artisan make:feature-permissions {Name} 'manage ... resource'` then writes its permissions, their seeder, and the migration that gets them into production. The architecture checks in `tests/ShipKit` discover every feature and cover it without changes.
+Start with the application's business capabilities rather than adding more foundation layers. Give each capability with its own vocabulary and invariants a feature with `php artisan make:feature {Name}`: its Actions in `app/Actions/{Feature}`, its Queries in `app/Queries/{Feature}`, and a rule file in `.ai/rules/features/`. `php artisan make:feature-permissions {Name} 'manage ... resource'` then writes its permissions, their seeder, and the migration that gets them into production. When the feature keeps a list, `php artisan make:feature-resource Suppliers Supplier name:string email:email:optional notes:text:optional` does all of that and writes the working feature too: table, model, policy, Actions, Queries, page, AI-client tools, and tests. The architecture checks in `tests/ShipKit` discover every feature and cover it without changes.
 
 For example, an ecommerce project might add products, orders, payments, and inventory. A community-management project might add residents, households, certificates, and programs. Those features belong to their individual applications, not to ShipKit.
 

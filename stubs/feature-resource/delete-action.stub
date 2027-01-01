@@ -1,0 +1,16 @@
+<?php
+
+namespace App\Actions\{{ Feature }};
+
+use App\Models\{{ Model }};
+use App\Support\Channel;
+
+class Delete{{ Model }}Action
+{
+    public function handle({{ Model }} ${{ var }}, Channel $channel): void
+    {
+        ${{ var }}->delete();
+
+        $channel->logInfo('{{ Words }} deleted', ['{{ snake }}_id' => ${{ var }}->id]);
+    }
+}

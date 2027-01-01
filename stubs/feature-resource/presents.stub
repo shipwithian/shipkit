@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Mcp\Concerns;
+
+use App\Models\{{ Model }};
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+
+/**
+ * How the {{ words }} tools read the record they take and describe the one they return.
+ */
+trait Presents{{ Models }}
+{
+    protected function {{ var }}NotFound(): Response
+    {
+        return Response::error('No {{ words }} with that id was found. Call list_{{ snakes }} to see the ids.');
+    }
+
+    /**
+     * Trim the text sent, as the web form does, and keep the fields left out of an update.
+     */
+    protected function prepare{{ Model }}Input(Request $request, ?{{ Model }} ${{ var }} = null): void
+    {
+        $current = ${{ var }} instanceof {{ Model }} ? $this->present{{ Model }}(${{ var }}) : [];
+        $sent = $request->all();
+
+        foreach ([{{ names }}] as $field) {
+            $value = array_key_exists($field, $sent) ? $sent[$field] : ($current[$field] ?? null);
+            $value = is_string($value) ? trim($value) : $value;
+            $request->merge([$field => $value === '' ? null : $value]);
+        }
+    }
+
+    /**
+     * @return {{ outputShape }}
+     */
+    protected function present{{ Model }}({{ Model }} ${{ var }}): array
+    {
+        return [
+            'id' => ${{ var }}->id,
+{{ presented }}
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function {{ var }}Properties(JsonSchema $schema): array
+    {
+        return [
+            'id' => $schema->string()->format('uuid'),
+{{ outputSchema }}
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function {{ var }}Messages(): array
+    {
+        return [
+{{ messages }}
+        ];
+    }
+}

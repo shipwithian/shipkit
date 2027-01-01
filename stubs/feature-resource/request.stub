@@ -1,0 +1,22 @@
+<?php
+
+namespace App\Http\Requests\{{ Feature }};
+
+use App\Concerns\{{ Model }}ValidationRules;
+use Illuminate\Foundation\Http\FormRequest;
+
+/**
+ * Creating and editing {{ a words }} take the same fields.
+ */
+class Save{{ Model }}Request extends FormRequest
+{
+    use {{ Model }}ValidationRules;
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function rules(): array
+    {
+        return $this->{{ var }}Rules();
+    }
+}

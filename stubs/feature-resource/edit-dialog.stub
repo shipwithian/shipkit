@@ -1,0 +1,41 @@
+import { Pencil } from 'lucide-react';
+import { useState } from 'react';
+import {{ Model }}Controller from '@/actions/App/Http/Controllers/{{ Feature }}/{{ Model }}Controller';
+import { FormDialogContent } from '@/components/form-dialog';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogTrigger } from '@/components/ui/dialog';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { {{ Model }}Form } from '@/pages/{{ slug }}/partials/{{ kebab }}-form';
+import type { {{ Model }}ListItem } from '@/types';
+
+export function Edit{{ Model }}Dialog({ {{ var }} }: { {{ var }}: {{ Model }}ListItem }) {
+    const [open, setOpen] = useState(false);
+    const unsaved = useUnsavedChanges(setOpen);
+
+    return (
+        <Dialog open={open} onOpenChange={unsaved.onOpenChange}>
+            <DialogTrigger asChild>
+                <Button
+                    size="icon"
+                    variant="outline"
+                    aria-label={`Edit ${{{ var }}.{{ title }}}`}
+                >
+                    <Pencil />
+                </Button>
+            </DialogTrigger>
+            <FormDialogContent
+                title="Edit {{ words }}"
+                description="Changes show in the list as soon as you save."
+            >
+                <{{ Model }}Form
+                    action={{{ Model }}Controller.update.form({{ var }}.id)}
+                    name={`{{ kebab }}-${{{ var }}.id}`}
+                    submitLabel="Save changes"
+                    {{ var }}={{{ var }}}
+                    onSaved={() => setOpen(false)}
+                    onChange={unsaved.track}
+                />
+            </FormDialogContent>
+        </Dialog>
+    );
+}

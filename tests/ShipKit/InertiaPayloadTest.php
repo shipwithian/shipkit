@@ -30,6 +30,13 @@ it('renders Inertia pages with a typed props object, never an array', function (
     expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
 });
 
+it('gives every property of a props class a type', function () {
+    $lines = file(dirname(__DIR__, 2).'/resources/js/types/generated.ts') ?: [];
+    $untyped = array_map(trim(...), array_values(preg_grep('/\bundefined\b/', $lines) ?: []));
+
+    expect($untyped)->toBeEmpty('These generated types are undefined, so TypeScript checks nothing that uses them. Mark the enum or class behind each one #[TypeScript], then run `composer types:generate`: '.implode('; ', $untyped));
+});
+
 /**
  * The props argument of an `Inertia::render()`, `inertia()`, or `Route::inertia()` call, or null
  * when the node is not one of those calls or passes no props.

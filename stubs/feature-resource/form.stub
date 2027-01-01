@@ -1,0 +1,48 @@
+import { Form } from '@inertiajs/react';
+import type { ComponentProps } from 'react';
+import { FormDialogBody } from '@/components/form-dialog';
+import { FormField } from '@/components/form-field';
+import { Input } from '@/components/ui/input';
+{{ textareaImport }}import { UnsavedChanges } from '@/components/unsaved-changes';
+import type { {{ Model }}ListItem } from '@/types';
+
+type Props = {
+    action: Pick<ComponentProps<typeof Form>, 'action' | 'method'>;
+    /** Makes the field ids unique. */
+    name: string;
+    submitLabel: string;
+    {{ var }}?: {{ Model }}ListItem;
+    onSaved: () => void;
+    onChange: (hasChanges: boolean) => void;
+};
+
+/** The fields of {{ a words }}, for the create and edit dialogs. */
+export function {{ Model }}Form({
+    action,
+    name,
+    submitLabel,
+    {{ var }},
+    onSaved,
+    onChange,
+}: Props) {
+    return (
+        <Form
+            {...action}
+            options={{ preserveScroll: true }}
+            onSuccess={onSaved}
+        >
+            {({ errors, processing, isDirty }) => (
+                <FormDialogBody
+                    submitLabel={submitLabel}
+                    canSubmit={!processing && isDirty}
+                >
+                    <UnsavedChanges
+                        when={isDirty && !processing}
+                        onChange={onChange}
+                    />
+{{ controls }}
+                </FormDialogBody>
+            )}
+        </Form>
+    );
+}

@@ -1,0 +1,63 @@
+import { TableActionsCell, TableActionsHead } from '@/components/table-actions';
+import { TableEmptyRow } from '@/components/table-empty-row';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
+import { Delete{{ Model }}Dialog } from '@/pages/{{ slug }}/partials/delete-{{ kebab }}-dialog';
+import { Edit{{ Model }}Dialog } from '@/pages/{{ slug }}/partials/edit-{{ kebab }}-dialog';
+import type { {{ Model }}ListItem } from '@/types';
+
+type Props = {
+    {{ vars }}: {{ Model }}ListItem[];
+    emptyMessage: string;
+    onClearFilters?: () => void;
+};
+
+export function {{ Models }}Table({ {{ vars }}, emptyMessage, onClearFilters }: Props) {
+    return (
+        <div className="bg-card overflow-hidden rounded-xl border">
+            <Table>
+                <TableHeader className="bg-muted/50">
+                    <TableRow>
+                        <TableHead className="px-4 py-3 font-medium">{{ titleLabel }}</TableHead>
+{{ heads }}
+                        <TableActionsHead />
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {{{ vars }}.map(({{ var }}) => (
+                        <TableRow key={{{ var }}.id}>
+                            <TableCell className="px-4 py-3 whitespace-normal">
+                                <div className="min-w-40 wrap-anywhere">
+                                    <p className="font-medium">{{{ var }}.{{ title }}}</p>
+{{ details }}
+                                </div>
+                            </TableCell>
+{{ cells }}
+                            <TableActionsCell>
+                                {{{ var }}.can.update && (
+                                    <Edit{{ Model }}Dialog {{ var }}={{{ var }}} />
+                                )}
+                                {{{ var }}.can.delete && (
+                                    <Delete{{ Model }}Dialog {{ var }}={{{ var }}} />
+                                )}
+                            </TableActionsCell>
+                        </TableRow>
+                    ))}
+                    {{{ vars }}.length === 0 && (
+                        <TableEmptyRow
+                            colSpan={{{ columnCount }}}
+                            message={emptyMessage}
+                            onClearFilters={onClearFilters}
+                        />
+                    )}
+                </TableBody>
+            </Table>
+        </div>
+    );
+}

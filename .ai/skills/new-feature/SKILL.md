@@ -9,14 +9,22 @@ A feature earns its own folders when it has its own vocabulary and its own invar
 
 ## Steps
 
-1. **Scaffold.** Run `php artisan make:feature {Name}` with a StudlyCase name, adding `--without-mcp` only when it will have no AI-client tools. `tests/ShipKit/ArchitectureTest.php` discovers the feature on its own. Done when `php artisan test --compact --testsuite=ShipKit` passes.
+1. **Scaffold.** When the feature keeps a list people add to, edit, and delete from, as most do, let one command write all of it, from the table to the page, the AI-client tools, and their tests:
+
+    ```bash
+    php artisan make:feature-resource Suppliers Supplier name:string email:email:optional notes:text:optional
+    composer types:generate && composer fix
+    ```
+
+    The types are `string`, `text`, `email`, `integer`, and `date`. What it writes passes every check as it stands, so do not read it all: change only what makes this feature different, which is its rules, fields of other types, who may do what, its wording, and its icon. Delete what the feature should not have, page and tool alike. For any other shape, run `php artisan make:feature {Name}` with a StudlyCase name, adding `--model={Model}` when its main model is not its singular, and `--without-mcp` only when it will have no AI-client tools. `tests/ShipKit/ArchitectureTest.php` discovers the feature on its own. Done when `php artisan test --compact --testsuite=ShipKit` passes.
+
 2. **Write the plan into the rule file**, `.ai/rules/features/{name}.md`, before any code: the vocabulary (the `domain-modeling` skill), the invariants, who may do what (abilities and the permissions behind them), and the AI-client tools, marking which are consequential. A tool comes with each page action by default; one left out is recorded with its reason in `config/shipkit.php`. Decide what the request leaves open, and list each decision under "Assumed" in the rule file and your report. Done when every term the first slice needs has a one-line definition.
 3. **Cut it into slices.** Each slice runs from migration to page, tool, and test, and ships on its own; what users should not see yet ships behind a flag. With three or more slices that do not need each other, build them with the `parallel-build` skill. Done when each slice has a one-line outcome.
-4. **Build the first slice.** Model, migration, and factory with `php artisan make:model {Model} -mf --no-interaction`, an Action in `app/Actions/{Name}/`, a Query in `app/Queries/{Name}/`, a policy in `app/Policies/` (its permissions from `php artisan make:feature-permissions {Name} 'manage ... resource'`), and a controller, Form Request, and page props classes under `app/Http/Controllers/{Name}/`, `app/Http/Requests/{Name}/`, and `app/Http/Props/{Name}/`. List each Action, Query, and exception in the rule file's Actions and Queries section. Tools follow `.ai/rules/mcp.md`.
+4. **Build the first slice.** After `make:feature-resource` this is editing what it wrote. Otherwise: model, migration, and factory with `php artisan make:model {Model} -mf --no-interaction`, an Action in `app/Actions/{Name}/`, a Query in `app/Queries/{Name}/`, a policy in `app/Policies/` (its permissions from `php artisan make:feature-permissions {Name} 'manage ... resource'`), and a controller, Form Request, and page props classes under `app/Http/Controllers/{Name}/`, `app/Http/Requests/{Name}/`, and `app/Http/Props/{Name}/`. List each Action, Query, and exception in the rule file's Actions and Queries section. Tools follow `.ai/rules/mcp.md`.
 5. **Guard each invariant.** For every rule that must hold for every caller:
     - add an `ensure...()` method on the model that throws a named exception in `app/Exceptions` extending `App\Exceptions\DomainException`;
     - call it from the model's `guardCreate()`, `guardUpdate()` or `guardDelete()` override (`guardCreate()` for a limit such as "at most 50 per user"), and add `use GuardsInvariants;` to the model;
-    - give the model's table foreign keys `restrictOnDelete()` rather than `cascadeOnDelete()`, so a database cascade can't skip the guard (`GuardedTablesTest` fails otherwise unless you record why the parent owns the rows);
+    - give the model's table foreign keys `restrictOnDelete()` rather than `cascadeOnDelete()`, so a database cascade can't skip the guard, and `nullOnDelete()` for one to `users`, because people can delete their own account (`GuardedTablesTest` fails otherwise unless you record why the parent owns the rows);
     - add a row to the rule file's Invariants table;
     - add a feature test that calls the model directly and asserts the named exception;
     - for a rule about a relationship (an owner must remain, a protected record keeps its parts), put the guard on a pivot model with `GuardsPivotInvariants` and attach it with `->using()` on both sides, as `RolePermission` and `RoleAssignment` do.

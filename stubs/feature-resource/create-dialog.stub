@@ -1,0 +1,36 @@
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
+import {{ Model }}Controller from '@/actions/App/Http/Controllers/{{ Feature }}/{{ Model }}Controller';
+import { FormDialogContent } from '@/components/form-dialog';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogTrigger } from '@/components/ui/dialog';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { {{ Model }}Form } from '@/pages/{{ slug }}/partials/{{ kebab }}-form';
+
+export function Create{{ Model }}Dialog() {
+    const [open, setOpen] = useState(false);
+    const unsaved = useUnsavedChanges(setOpen);
+
+    return (
+        <Dialog open={open} onOpenChange={unsaved.onOpenChange}>
+            <DialogTrigger asChild>
+                <Button className="shrink-0">
+                    <Plus />
+                    New {{ words }}
+                </Button>
+            </DialogTrigger>
+            <FormDialogContent
+                title="New {{ words }}"
+                description="Add {{ a words }} to the list."
+            >
+                <{{ Model }}Form
+                    action={{{ Model }}Controller.store.form()}
+                    name="new-{{ kebab }}"
+                    submitLabel="Add {{ words }}"
+                    onSaved={() => setOpen(false)}
+                    onChange={unsaved.track}
+                />
+            </FormDialogContent>
+        </Dialog>
+    );
+}
