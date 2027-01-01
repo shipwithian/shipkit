@@ -11,6 +11,9 @@ final readonly class {{ Model }}ListItem
     public function __construct(
         public string $id,
 {{ itemParameters }}
+{{#archive}}
+        public ?string $archived_at,
+{{/archive}}
         public {{ Model }}Abilities $can,
     ) {}
 
@@ -19,6 +22,9 @@ final readonly class {{ Model }}ListItem
         return new self(
             id: ${{ var }}->id,
 {{ itemArguments }}
+{{#archive}}
+            archived_at: ${{ var }}->archived_at?->toIso8601String(),
+{{/archive}}
             can: $can,
         );
     }

@@ -6,19 +6,20 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * One field `make:feature-resource` writes code for, given as `name:type`, or `name:type:optional`
- * when it may stay empty.
+ * One field `make:feature-resource` writes code for, given as `name:type`, `name:type:optional`
+ * when it may stay empty, or `name:type:unique` when no two records share it.
  */
 final readonly class ResourceField
 {
     public const array TYPES = ['string', 'text', 'email', 'integer', 'date'];
 
-    private const array RESERVED = ['id', 'can', 'created_at', 'updated_at', 'page', 'search', 'confirmation_token', 'channel'];
+    private const array RESERVED = ['id', 'can', 'created_at', 'updated_at', 'page', 'search', 'confirmation_token', 'channel', 'status', 'archived_at'];
 
     private function __construct(
         public string $name,
         public string $type,
         public bool $optional,
+        public bool $unique,
     ) {}
 
     /**
@@ -26,7 +27,7 @@ final readonly class ResourceField
      */
     public static function parse(string $definition): self
     {
-        if (preg_match('/^([a-z][a-z0-9_]*):('.implode('|', self::TYPES).')(:optional)?$/', $definition, $match) !== 1) {
+        if (preg_match('/^([a-z][a-z0-9_]*):('.implode('|', self::TYPES).')(:optional|:unique)?$/', $definition, $match) !== 1) {
             throw new InvalidArgumentException("A field is name:type, such as phone:string, or phone:string:optional when it may stay empty; got \"{$definition}\". Types: ".implode(', ', self::TYPES).'.');
         }
 
@@ -34,7 +35,7 @@ final readonly class ResourceField
             throw new InvalidArgumentException("\"{$match[1]}\" is taken by every record or tool. Give the field another name.");
         }
 
-        return new self($match[1], $match[2], isset($match[3]));
+        return new self($match[1], $match[2], ($match[3] ?? '') === ':optional', ($match[3] ?? '') === ':unique');
     }
 
     public function label(): string
@@ -100,7 +101,10 @@ final readonly class ResourceField
             default => "{$this->type}('{$this->name}')",
         };
 
-        return "            \$table->{$column}".($this->optional ? '->nullable()' : '').';';
+        $line = "            \$table->{$column}".($this->optional ? '->nullable()' : '').';';
+
+        // Lower-casing can lengthen text, so the key has room to spare.
+        return $line.($this->unique ? "\n            \$table->string('{$this->name}_key', 450)->unique();" : '');
     }
 
     public function rules(): string
@@ -119,7 +123,7 @@ final readonly class ResourceField
     public function fake(): string
     {
         $fake = match ($this->type) {
-            'string' => 'fake()->sentence(3)',
+            'string' => str_contains($this->name, 'phone') ? 'fake()->phoneNumber()' : 'fake()->unique()->company()',
             'text' => 'fake()->sentence(12)',
             'email' => 'fake()->unique()->safeEmail()',
             'integer' => 'fake()->numberBetween(1, 500)',
@@ -211,7 +215,7 @@ final readonly class ResourceField
         $value = "{{$record}.{$this->name}".($this->optional ? " ?? '—'" : '').'}';
 
         return $this->isText()
-            ? "<TableCell className=\"text-muted-foreground px-4 py-3 whitespace-normal max-sm:hidden\"><div className=\"min-w-32 wrap-anywhere\">{$value}</div></TableCell>"
+            ? '<TableCell className="text-muted-foreground px-4 py-3 whitespace-normal max-sm:hidden"><div className="'.($this->type === 'email' ? 'min-w-48' : 'min-w-32')." wrap-anywhere\">{$value}</div></TableCell>"
             : "<TableCell className=\"text-muted-foreground px-4 py-3 tabular-nums max-sm:hidden\">{$value}</TableCell>";
     }
 

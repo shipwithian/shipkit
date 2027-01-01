@@ -20,10 +20,17 @@ final readonly class Pagination
     ) {}
 
     /**
+     * Where the list is. A page past the end, which deleting the last row of the last page leaves,
+     * sends the user to the page that is now last, because an empty page has no links back.
+     *
      * @param  LengthAwarePaginator<array-key, mixed>  $paginator
      */
     public static function from(LengthAwarePaginator $paginator): self
     {
+        if ($paginator->currentPage() > $paginator->lastPage()) {
+            abort(redirect()->to($paginator->url($paginator->lastPage())));
+        }
+
         return new self(
             current_page: $paginator->currentPage(),
             last_page: $paginator->lastPage(),

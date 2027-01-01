@@ -1,0 +1,21 @@
+<?php
+
+namespace App\Exceptions;
+
+class {{ Taken }} extends DomainException
+{
+    public function __construct()
+    {
+{{#archive}}
+        parent::__construct(__('Another {{ words }} has this {{ titleLabelLower }}, perhaps an archived one. Choose another, or restore that one.'));
+{{/archive}}
+{{^archive}}
+        parent::__construct(__('Another {{ words }} has this {{ titleLabelLower }}. Choose another.'));
+{{/archive}}
+    }
+
+    public function field(): string
+    {
+        return '{{ title }}';
+    }
+}

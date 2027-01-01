@@ -1,0 +1,57 @@
+import { router } from '@inertiajs/react';
+import { Archive, ArchiveRestore } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import {{ Model }}Controller from '@/actions/App/Http/Controllers/{{ Feature }}/{{ Model }}Controller';
+import { Button } from '@/components/ui/button';
+import type { {{ Model }}ListItem } from '@/types';
+
+/** Archives at once, with Undo in place of a confirmation. */
+export function Archive{{ Model }}Button({
+    {{ var }},
+}: {
+    {{ var }}: {{ Model }}ListItem;
+}) {
+    const [processing, setProcessing] = useState(false);
+    const archived = {{ var }}.archived_at !== null;
+    const Icon = archived ? ArchiveRestore : Archive;
+
+    const restore = () =>
+        router.put(
+            {{ Model }}Controller.restore.url({{ var }}.id),
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setProcessing(true),
+                onFinish: () => setProcessing(false),
+            },
+        );
+
+    const archive = () =>
+        router.put(
+            {{ Model }}Controller.archive.url({{ var }}.id),
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setProcessing(true),
+                onFinish: () => setProcessing(false),
+                onSuccess: () => {
+                    toast.success('{{ Words }} archived', {
+                        action: { label: 'Undo', onClick: restore },
+                    });
+                },
+            },
+        );
+
+    return (
+        <Button
+            size="icon"
+            variant="outline"
+            disabled={processing}
+            onClick={archived ? restore : archive}
+            aria-label={`${archived ? 'Restore' : 'Archive'} ${{{ var }}.{{ title }}}`}
+        >
+            <Icon />
+        </Button>
+    );
+}

@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Http\Requests\{{ Feature }};
+
+use App\Http\Requests\ListRequest;
+
+/**
+ * The {{ wordsPlural }} page's search box and status filter.
+ */
+class {{ Model }}ListRequest extends ListRequest
+{
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function rules(): array
+    {
+        return [
+            ...parent::rules(),
+            'status' => ['nullable', 'in:archived'],
+        ];
+    }
+
+    /**
+     * "archived" when those are asked for, or null for the active ones.
+     */
+    public function status(): ?string
+    {
+        return $this->filled('status') ? $this->string('status')->toString() : null;
+    }
+}

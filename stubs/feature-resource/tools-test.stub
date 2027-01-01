@@ -3,7 +3,13 @@
 use App\Enums\{{ Enum }};
 use App\Mcp\Servers\AppServer;
 use App\Mcp\Tools\{{ Feature }}\Create{{ Model }}Tool;
+{{^archive}}
 use App\Mcp\Tools\{{ Feature }}\Delete{{ Model }}Tool;
+{{/archive}}
+{{#archive}}
+use App\Mcp\Tools\{{ Feature }}\Archive{{ Model }}Tool;
+use App\Mcp\Tools\{{ Feature }}\Restore{{ Model }}Tool;
+{{/archive}}
 use App\Mcp\Tools\{{ Feature }}\List{{ Models }}Tool;
 use App\Mcp\Tools\{{ Feature }}\Update{{ Model }}Tool;
 use App\Models\{{ Model }};
@@ -23,10 +29,21 @@ it('refuses every tool to someone without permission, whether or not the id exis
     List{{ Models }}Tool::class,
     Create{{ Model }}Tool::class,
     Update{{ Model }}Tool::class,
+{{^archive}}
     Delete{{ Model }}Tool::class,
+{{/archive}}
+{{#archive}}
+    Archive{{ Model }}Tool::class,
+    Restore{{ Model }}Tool::class,
+{{/archive}}
 ]);
 
+{{^archive}}
 it('creates, lists, and edits {{ a words }}, and deletes it only once confirmed', function () {
+{{/archive}}
+{{#archive}}
+it('creates, lists, edits, archives, and restores {{ a words }}', function () {
+{{/archive}}
     $actor = userWithPermissions([{{ Enum }}::{{ Case }}->value]);
 
     AppServer::actingAs($actor)->tool(Create{{ Model }}Tool::class, [{{ sample }}])->assertOk();
@@ -39,6 +56,7 @@ it('creates, lists, and edits {{ a words }}, and deletes it only once confirmed'
 
     expect(${{ var }}->refresh()->{{ title }})->toBe('Renamed');
 
+{{^archive}}
     $summary = AppServer::actingAs($actor)->tool(Delete{{ Model }}Tool::class, ['{{ snake }}_id' => ${{ var }}->id])->assertOk();
     expect({{ Model }}::query()->count())->toBe(1);
 
@@ -47,6 +65,16 @@ it('creates, lists, and edits {{ a words }}, and deletes it only once confirmed'
         'confirmation_token' => confirmationTokenFrom($summary),
     ])->assertOk();
     expect({{ Model }}::query()->count())->toBe(0);
+{{/archive}}
+{{#archive}}
+    $archiver = userWithPermissions([{{ Enum }}::{{ ArchiveCase }}->value]);
+    AppServer::actingAs($archiver)->tool(Archive{{ Model }}Tool::class, ['{{ snake }}_id' => ${{ var }}->id])->assertOk();
+    AppServer::actingAs($archiver)->tool(List{{ Models }}Tool::class)->assertOk()->assertDontSee(${{ var }}->id);
+    AppServer::actingAs($archiver)->tool(List{{ Models }}Tool::class, ['status' => 'archived'])->assertOk()->assertSee(${{ var }}->id);
+
+    AppServer::actingAs($archiver)->tool(Restore{{ Model }}Tool::class, ['{{ snake }}_id' => ${{ var }}->id])->assertOk();
+    expect(${{ var }}->refresh()->archived_at)->toBeNull();
+{{/archive}}
 });
 
 it('keeps the fields an update leaves out', function () {

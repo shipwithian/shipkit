@@ -2,14 +2,30 @@
 
 namespace App\Actions\{{ Feature }};
 
+{{#unique}}
+use App\Exceptions\{{ Taken }};
+{{/unique}}
 use App\Models\{{ Model }};
 use App\Support\Channel;
+{{#unique}}
+use Illuminate\Database\UniqueConstraintViolationException;
+{{/unique}}
 
 class Update{{ Model }}Action
 {
     public function handle({{ Model }} ${{ var }}, {{ parameters }}, Channel $channel): {{ Model }}
     {
+{{^unique}}
         ${{ var }}->update([{{ attributes }}]);
+{{/unique}}
+{{#unique}}
+        try {
+            ${{ var }}->update([{{ attributes }}]);
+        } catch (UniqueConstraintViolationException) {
+            // Another request took it after the guard looked.
+            throw new {{ Taken }};
+        }
+{{/unique}}
 
         $channel->logInfo('{{ Words }} updated', ['{{ snake }}_id' => ${{ var }}->id]);
 

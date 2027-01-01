@@ -3,16 +3,32 @@
 namespace App\Http\Controllers\{{ Feature }};
 
 use App\Actions\{{ Feature }}\Create{{ Model }}Action;
+{{^archive}}
 use App\Actions\{{ Feature }}\Delete{{ Model }}Action;
+{{/archive}}
+{{#archive}}
+use App\Actions\{{ Feature }}\Archive{{ Model }}Action;
+use App\Actions\{{ Feature }}\Restore{{ Model }}Action;
+{{/archive}}
 use App\Actions\{{ Feature }}\Update{{ Model }}Action;
 use App\Http\Controllers\Controller;
 use App\Http\Props\Pagination;
+{{^archive}}
 use App\Http\Props\SearchFilters;
+{{/archive}}
+{{#archive}}
+use App\Http\Props\{{ Feature }}\{{ Model }}ListFilters;
+{{/archive}}
 use App\Http\Props\{{ Feature }}\{{ Model }}Abilities;
 use App\Http\Props\{{ Feature }}\{{ Model }}IndexAbilities;
 use App\Http\Props\{{ Feature }}\{{ Model }}IndexProps;
 use App\Http\Props\{{ Feature }}\{{ Model }}ListItem;
+{{^archive}}
 use App\Http\Requests\ListRequest;
+{{/archive}}
+{{#archive}}
+use App\Http\Requests\{{ Feature }}\{{ Model }}ListRequest;
+{{/archive}}
 use App\Http\Requests\{{ Feature }}\Save{{ Model }}Request;
 use App\Models\{{ Model }};
 use App\Queries\{{ Feature }}\{{ Model }}ListQuery;
@@ -24,23 +40,44 @@ use Inertia\Response;
 
 class {{ Model }}Controller extends Controller
 {
+{{^archive}}
     public function index(ListRequest $request, {{ Model }}ListQuery ${{ var }}List): Response
+{{/archive}}
+{{#archive}}
+    public function index({{ Model }}ListRequest $request, {{ Model }}ListQuery ${{ var }}List): Response
+{{/archive}}
     {
         Gate::authorize('viewAny', {{ Model }}::class);
 
+{{^archive}}
         ${{ vars }} = ${{ var }}List->handle($request->search());
+{{/archive}}
+{{#archive}}
+        ${{ vars }} = ${{ var }}List->handle($request->search(), archived: $request->status() === 'archived');
+{{/archive}}
 
         return Inertia::render('{{ slug }}/index', new {{ Model }}IndexProps(
             {{ vars }}: array_values(array_map(
                 fn ({{ Model }} ${{ var }}): {{ Model }}ListItem => {{ Model }}ListItem::from(${{ var }}, new {{ Model }}Abilities(
                     update: Gate::allows('update', ${{ var }}),
+{{^archive}}
                     delete: Gate::allows('delete', ${{ var }}),
+{{/archive}}
+{{#archive}}
+                    archive: Gate::allows('archive', ${{ var }}),
+                    restore: Gate::allows('restore', ${{ var }}),
+{{/archive}}
                 )),
                 ${{ vars }}->items(),
             )),
             pagination: Pagination::from(${{ vars }}),
             can: new {{ Model }}IndexAbilities(create: Gate::allows('create', {{ Model }}::class)),
+{{^archive}}
             filters: new SearchFilters(search: $request->search()),
+{{/archive}}
+{{#archive}}
+            filters: new {{ Model }}ListFilters(search: $request->search(), status: $request->status()),
+{{/archive}}
         ));
     }
 
@@ -70,6 +107,7 @@ class {{ Model }}Controller extends Controller
         return back();
     }
 
+{{^archive}}
     public function destroy({{ Model }} ${{ var }}, Delete{{ Model }}Action $delete{{ Model }}, Channel $channel): RedirectResponse
     {
         Gate::authorize('delete', ${{ var }});
@@ -80,4 +118,27 @@ class {{ Model }}Controller extends Controller
 
         return back();
     }
+{{/archive}}
+{{#archive}}
+    public function archive({{ Model }} ${{ var }}, Archive{{ Model }}Action $archive{{ Model }}, Channel $channel): RedirectResponse
+    {
+        Gate::authorize('archive', ${{ var }});
+
+        // No toast from here: the page shows its own, with Undo.
+        $archive{{ Model }}->handle(${{ var }}, $channel);
+
+        return back();
+    }
+
+    public function restore({{ Model }} ${{ var }}, Restore{{ Model }}Action $restore{{ Model }}, Channel $channel): RedirectResponse
+    {
+        Gate::authorize('restore', ${{ var }});
+
+        $restore{{ Model }}->handle(${{ var }}, $channel);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('{{ Words }} restored.')]);
+
+        return back();
+    }
+{{/archive}}
 }

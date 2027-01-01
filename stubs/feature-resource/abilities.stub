@@ -9,6 +9,12 @@ final readonly class {{ Model }}Abilities
 {
     public function __construct(
         public bool $update,
+{{^archive}}
         public bool $delete,
+{{/archive}}
+{{#archive}}
+        public bool $archive,
+        public bool $restore,
+{{/archive}}
     ) {}
 }

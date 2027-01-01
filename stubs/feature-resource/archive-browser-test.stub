@@ -1,0 +1,18 @@
+<?php
+
+use App\Models\{{ Model }};
+
+/*
+ * Undo lives in a toast shown after the row has left the list, which only a browser can show.
+ */
+it('archives {{ a words }} at once, and brings it back with Undo', function () {
+    ${{ var }} = {{ Model }}::factory()->create(['{{ title }}' => 'Acme']);
+
+    visit(pageAs(route('{{ slug }}.index')))
+        ->click('role=button[name="Archive Acme"]')
+        ->assertSee('No {{ wordsPlural }} yet.')
+        ->click('role=button[name="Undo"]')
+        ->assertPresent('role=button[name="Archive Acme"]');
+
+    expect(${{ var }}->refresh()->archived_at)->toBeNull();
+});

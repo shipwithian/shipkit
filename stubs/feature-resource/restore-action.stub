@@ -1,0 +1,18 @@
+<?php
+
+namespace App\Actions\{{ Feature }};
+
+use App\Models\{{ Model }};
+use App\Support\Channel;
+
+class Restore{{ Model }}Action
+{
+    public function handle({{ Model }} ${{ var }}, Channel $channel): {{ Model }}
+    {
+        ${{ var }}->restore();
+
+        $channel->logInfo('{{ Words }} restored', ['{{ snake }}_id' => ${{ var }}->id]);
+
+        return ${{ var }};
+    }
+}

@@ -19,7 +19,8 @@ use InvalidArgumentException;
 #[Signature('make:feature-resource
     {feature : The feature in StudlyCase, such as Suppliers; created when it does not exist}
     {model : The record in the singular, such as Supplier}
-    {fields* : Each field as name:type, or name:type:optional when it may stay empty, such as name:string phone:string:optional}')]
+    {fields* : Each field as name:type, or name:type:optional when it may stay empty, such as name:string:unique phone:string:optional}
+    {--archive : Archive and restore records, with Undo, in place of deleting them}')]
 #[Description('Write a working, tested list feature: table, model, policy, Actions, Queries, page, and MCP tools')]
 class MakeFeatureResourceCommand extends Command
 {
@@ -61,13 +62,21 @@ class MakeFeatureResourceCommand extends Command
             return self::FAILURE;
         }
 
+        if (array_filter(array_slice($fields, 1), fn (ResourceField $field): bool => $field->unique) !== []) {
+            $this->components->error('Only the first field can be unique here. Write the guard of another one by hand, in the same shape.');
+
+            return self::FAILURE;
+        }
+
         if (count(array_unique(array_column($fields, 'name'))) !== count($fields)) {
             $this->components->error('Two fields have the same name.');
 
             return self::FAILURE;
         }
 
-        $targets = $this->targets($feature, $model);
+        $archive = (bool) $this->option('archive');
+        $unique = $fields[0]->unique;
+        $targets = $this->targets($feature, $model, $fields[0], $archive);
         $taken = [
             ...array_filter(array_keys($targets), fn (string $path): bool => $files->exists(base_path($path))),
             ...$files->glob(base_path('database/migrations/*_create_'.Str::snake(Str::plural($model)).'_table.php')),
@@ -88,27 +97,30 @@ class MakeFeatureResourceCommand extends Command
 
         $permission = 'manage '.Str::lower(Str::headline(Str::plural($model))).' resource';
 
-        if ($this->call('make:feature-permissions', ['feature' => $feature, 'names' => [$permission]]) !== self::SUCCESS) {
+        $archivePermission = 'archive '.Str::lower(Str::headline(Str::plural($model)));
+
+        if ($this->call('make:feature-permissions', ['feature' => $feature, 'names' => [$permission, ...($archive ? [$archivePermission] : [])]]) !== self::SUCCESS) {
             return self::FAILURE;
         }
 
-        $replacements = $this->replacements($feature, $model, $permission, $fields);
+        $replacements = $this->replacements($feature, $model, $permission, $archivePermission, $fields);
 
         foreach ($targets as $path => $stub) {
             $files->ensureDirectoryExists(dirname(base_path($path)));
-            $files->put(base_path($path), strtr($files->get(__DIR__."/../../../stubs/feature-resource/{$stub}.stub"), $replacements));
+            $contents = $this->choose($files->get(__DIR__."/../../../stubs/feature-resource/{$stub}.stub"), ['archive' => $archive, 'unique' => $unique]);
+            $files->put(base_path($path), strtr($contents, $replacements));
             $files->delete(dirname(base_path($path)).'/.gitkeep');
         }
 
-        $this->addRoutes($files, $slug, $feature, $model);
-        $this->describe($files, $slug, $replacements);
+        $this->addRoutes($files, $slug, $feature, $model, $archive);
+        $this->describe($files, $slug, $replacements, $archive, $unique);
 
         $this->components->info("Wrote the {$feature} list: ".count($targets).' files, from its table to its page, tools, and tests.');
         $this->components->bulletList([
             'Finish it with `composer types:generate && composer fix`, which also puts every file in the house style. It then passes every check.',
             "Now make it yours: the vocabulary and invariants in .ai/rules/features/{$slug}.md, who may see and do what in the policy, the page's wording, the icon in resources/js/navigation/{$slug}.ts, and each column's width.",
             'Anyone with the permission "'.$permission.'" may see and change everything; the super admin has it once seeded.',
-            'Deleting is permanent. When people would rather archive, replace it, page and tool alike.',
+            ...($archive ? [] : ['Deleting is permanent. When people would rather archive, start again with --archive.']),
             'Add its journey to .ai/skills/verify-app/features/.',
         ]);
 
@@ -118,7 +130,7 @@ class MakeFeatureResourceCommand extends Command
     /**
      * @return array<string, string> each file and the stub it comes from
      */
-    private function targets(string $feature, string $model): array
+    private function targets(string $feature, string $model, ResourceField $title, bool $archive): array
     {
         $models = Str::plural($model);
         $kebab = Str::kebab($model);
@@ -133,7 +145,6 @@ class MakeFeatureResourceCommand extends Command
             "app/Concerns/{$model}ValidationRules.php" => 'rules',
             "app/Actions/{$feature}/Create{$model}Action.php" => 'create-action',
             "app/Actions/{$feature}/Update{$model}Action.php" => 'update-action',
-            "app/Actions/{$feature}/Delete{$model}Action.php" => 'delete-action',
             "app/Queries/{$feature}/{$model}FindQuery.php" => 'find-query',
             "app/Queries/{$feature}/{$model}ListQuery.php" => 'list-query',
             "app/Http/Requests/{$feature}/Save{$model}Request.php" => 'request',
@@ -146,17 +157,30 @@ class MakeFeatureResourceCommand extends Command
             "app/Mcp/Tools/{$feature}/List{$models}Tool.php" => 'list-tool',
             "app/Mcp/Tools/{$feature}/Create{$model}Tool.php" => 'create-tool',
             "app/Mcp/Tools/{$feature}/Update{$model}Tool.php" => 'update-tool',
-            "app/Mcp/Tools/{$feature}/Delete{$model}Tool.php" => 'delete-tool',
             'resources/js/navigation/'.Str::kebab($feature).'.ts' => 'nav',
             "{$pages}/index.tsx" => 'page',
             "{$pages}/partials/{$slug}-table.tsx" => 'table',
             "{$pages}/partials/{$kebab}-form.tsx" => 'form',
             "{$pages}/partials/create-{$kebab}-dialog.tsx" => 'create-dialog',
             "{$pages}/partials/edit-{$kebab}-dialog.tsx" => 'edit-dialog',
-            "{$pages}/partials/delete-{$kebab}-dialog.tsx" => 'delete-dialog',
             'tests/Browser/pages/'.Str::kebab($feature).'.php' => 'browser-pages',
             "tests/Feature/{$feature}/{$model}ManagementTest.php" => 'management-test',
             "tests/Feature/{$feature}/{$model}ToolsTest.php" => 'tools-test',
+            ...($archive ? [
+                "app/Actions/{$feature}/Archive{$model}Action.php" => 'archive-action',
+                "app/Actions/{$feature}/Restore{$model}Action.php" => 'restore-action',
+                "app/Http/Props/{$feature}/{$model}ListFilters.php" => 'list-filters',
+                "app/Http/Requests/{$feature}/{$model}ListRequest.php" => 'list-request',
+                "app/Mcp/Tools/{$feature}/Archive{$model}Tool.php" => 'archive-tool',
+                "app/Mcp/Tools/{$feature}/Restore{$model}Tool.php" => 'restore-tool',
+                "{$pages}/partials/archive-{$kebab}-button.tsx" => 'archive-button',
+                "tests/Browser/{$feature}/Archive{$model}Test.php" => 'archive-browser-test',
+            ] : [
+                "app/Actions/{$feature}/Delete{$model}Action.php" => 'delete-action',
+                "app/Mcp/Tools/{$feature}/Delete{$model}Tool.php" => 'delete-tool',
+                "{$pages}/partials/delete-{$kebab}-dialog.tsx" => 'delete-dialog',
+            ]),
+            ...($title->unique ? ['app/Exceptions/'.$this->takenException($model, $title).'.php' => 'taken-exception'] : []),
         ];
     }
 
@@ -164,7 +188,7 @@ class MakeFeatureResourceCommand extends Command
      * @param  non-empty-list<ResourceField>  $fields
      * @return array<string, string>
      */
-    private function replacements(string $feature, string $model, string $permission, array $fields): array
+    private function replacements(string $feature, string $model, string $permission, string $archivePermission, array $fields): array
     {
         $models = Str::plural($model);
         $words = Str::lower(Str::headline($model));
@@ -176,7 +200,10 @@ class MakeFeatureResourceCommand extends Command
         $searchable = array_values(array_filter($fields, fn (ResourceField $field): bool => $field->isText()));
         $columns = array_slice(array_values(array_filter(array_slice($fields, 1), fn (ResourceField $field): bool => $field->type !== 'text')), 0, self::COLUMNS);
         $dates = array_filter($fields, fn (ResourceField $field): bool => $field->type === 'date');
-        $casts = implode("\n", array_map(fn (ResourceField $field): string => "            '{$field->name}' => 'date',", $dates));
+        $casts = implode("\n", [
+            ...array_map(fn (ResourceField $field): string => "            '{$field->name}' => 'date',", $dates),
+            ...($this->option('archive') ? ["            'archived_at' => 'datetime',"] : []),
+        ]);
 
         return [
             '{{ Feature }}' => $feature,
@@ -190,13 +217,18 @@ class MakeFeatureResourceCommand extends Command
             '{{ kebab }}' => Str::kebab($model),
             '{{ slug }}' => Str::kebab($models),
             '{{ words }}' => $words,
-            '{{ a words }}' => (preg_match('/^[aeiou]/', $words) === 1 ? 'an ' : 'a ').$words,
+            '{{ a words }}' => $this->withArticle($words),
             '{{ Words }}' => Str::ucfirst($words),
             '{{ wordsPlural }}' => $wordsPlural,
             '{{ Title }}' => Str::ucfirst($wordsPlural),
             '{{ Enum }}' => Str::singular($feature).'Permission',
             '{{ Case }}' => Str::studly($permission),
+            '{{ ArchiveCase }}' => Str::studly($archivePermission),
+            '{{ Taken }}' => $this->takenException($model, $fields[0]),
             '{{ title }}' => $fields[0]->name,
+            '{{ titleCamel }}' => Str::camel($fields[0]->name),
+            '{{ TitleField }}' => Str::studly($fields[0]->name),
+            '{{ a titleLabel }}' => $this->withArticle(Str::lower($fields[0]->label())),
             '{{ titleLabelLower }}' => Str::lower($fields[0]->label()),
             '{{ columns }}' => $lines(fn (ResourceField $field): string => $field->column()),
             '{{ properties }}' => $lines(fn (ResourceField $field): string => $field->property()),
@@ -230,14 +262,47 @@ class MakeFeatureResourceCommand extends Command
         ];
     }
 
+    private function takenException(string $model, ResourceField $field): string
+    {
+        return $model.Str::studly($field->name).'AlreadyTaken';
+    }
+
+    private function withArticle(string $words): string
+    {
+        return (preg_match('/^[aeiou]/', $words) === 1 ? 'an ' : 'a ').$words;
+    }
+
+    /**
+     * Keep the stub's `{{#name}}` blocks when the choice is on, and its `{{^name}}` blocks when off.
+     *
+     * @param  array<string, bool>  $choices
+     */
+    private function choose(string $stub, array $choices): string
+    {
+        foreach ($choices as $name => $on) {
+            $stub = (string) preg_replace_callback(
+                "/^\\{\\{([#^]){$name}\\}\\}\n(.*?)^\\{\\{\\/{$name}\\}\\}\n/ms",
+                fn (array $match): string => ($match[1] === '#') === $on ? $match[2] : '',
+                $stub,
+            );
+        }
+
+        return $stub;
+    }
+
     /**
      * Add the list's routes to the feature's own route file.
      */
-    private function addRoutes(Filesystem $files, string $slug, string $feature, string $model): void
+    private function addRoutes(Filesystem $files, string $slug, string $feature, string $model, bool $archive): void
     {
         $path = base_path("routes/features/{$slug}.php");
         $contents = $files->exists($path) ? $files->get($path) : $files->get(__DIR__.'/../../../stubs/feature-routes.stub');
-        $route = "    Route::resource('".Str::kebab(Str::plural($model))."', {$model}Controller::class)->only(['index', 'store', 'update', 'destroy']);\n";
+        $uri = Str::kebab(Str::plural($model));
+        $route = "    Route::resource('{$uri}', {$model}Controller::class)->only(['index', 'store', 'update'".($archive ? '' : ", 'destroy'")."]);\n";
+
+        foreach ($archive ? ['archive', 'restore'] : [] as $action) {
+            $route .= "    Route::put('{$uri}/{".Str::snake($model)."}/{$action}', [{$model}Controller::class, '{$action}'])->name('{$uri}.{$action}');\n";
+        }
 
         if (! str_contains($contents, "    //\n")) {
             $this->components->warn("routes/features/{$slug}.php has routes already; add this one yourself: ".trim($route));
@@ -257,16 +322,25 @@ class MakeFeatureResourceCommand extends Command
      *
      * @param  array<string, string>  $names
      */
-    private function describe(Filesystem $files, string $slug, array $names): void
+    private function describe(Filesystem $files, string $slug, array $names, bool $archive, bool $unique): void
     {
         $path = base_path(".ai/rules/features/{$slug}.md");
         $contents = $files->get($path);
         $sections = [
-            '/^- Actions: none yet\.$/m' => '- Actions: `Create{{ Model }}Action`, `Update{{ Model }}Action`, `Delete{{ Model }}Action`.',
+            '/^- Actions: none yet\.$/m' => '- Actions: `Create{{ Model }}Action`, `Update{{ Model }}Action`, '.($archive ? '`Archive{{ Model }}Action`, `Restore{{ Model }}Action`' : '`Delete{{ Model }}Action`').'.',
             '/^- Queries: none yet\.$/m' => '- Queries: `{{ Model }}ListQuery` (search, 10 to a page), `{{ Model }}FindQuery`.',
-            '/^_None decided yet\..*$/m' => '- `viewAny`, `create`, `update`, and `delete` on `{{ Model }}Policy`: `{{ Enum }}::{{ Case }}`.',
-            '/^_None listed yet\..*$/m' => '- `list_{{ snakes }}`, `create_{{ snake }}`, and `update_{{ snake }}` act at once; `delete_{{ snake }}` is consequential, so it asks for confirmation.',
+            '/^_None decided yet\..*$/m' => $archive
+                ? "- `create` and `update` on `{{ Model }}Policy`: `{{ Enum }}::{{ Case }}`.\n- `archive` and `restore`: `{{ Enum }}::{{ ArchiveCase }}`.\n- `viewAny`: either."
+                : '- `viewAny`, `create`, `update`, and `delete` on `{{ Model }}Policy`: `{{ Enum }}::{{ Case }}`.',
+            '/^_None listed yet\..*$/m' => $archive
+                ? '- `list_{{ snakes }}`, `create_{{ snake }}`, `update_{{ snake }}`, `archive_{{ snake }}`, and `restore_{{ snake }}`; each can be changed back, so none asks for confirmation.'
+                : '- `list_{{ snakes }}`, `create_{{ snake }}`, and `update_{{ snake }}` act at once; `delete_{{ snake }}` is consequential, so it asks for confirmation.',
         ];
+
+        if ($unique) {
+            $sections['/^(\\| -+ \\| -+ \\| -+ \\|)$/m'] = "| ---- | ----------- | --------- |\n| No two {{ wordsPlural }} have the same {{ titleLabelLower }}, ignoring letter case and extra spaces".($archive ? ', archived ones included' : '').' | `{{ Model }}::ensure{{ TitleField }}IsFree()` and a unique index on `{{ title }}_key` | `{{ Taken }}` |';
+            $sections['/^_No invariants yet\..*\n\n/m'] = '';
+        }
 
         foreach ($sections as $from => $to) {
             $to = strtr($to, $names);

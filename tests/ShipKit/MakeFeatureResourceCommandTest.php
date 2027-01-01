@@ -35,6 +35,7 @@ it('refuses what it cannot write, before writing anything', function (array $arg
     'an unknown type' => [['feature' => 'Rentals', 'model' => 'Item', 'fields' => ['name:string', 'price:money']], 'Types: string, text, email, integer, date'],
     'a name every record has' => [['feature' => 'Rentals', 'model' => 'Item', 'fields' => ['name:string', 'id:integer']], 'is taken'],
     'an optional first field' => [['feature' => 'Rentals', 'model' => 'Item', 'fields' => ['name:string:optional']], 'The first field names the record'],
+    'a unique field that is not the first' => [['feature' => 'Rentals', 'model' => 'Item', 'fields' => ['name:string', 'code:string:unique']], 'Only the first field can be unique'],
     'a field given twice' => [['feature' => 'Rentals', 'model' => 'Item', 'fields' => ['name:string', 'name:text']], 'Two fields have the same name'],
 ]);
 
@@ -58,6 +59,26 @@ it('writes the whole feature, with nothing left to fill in', function () {
         ->toContain("- 'resources/js/pages/equipment-items/**'")
         ->toContain('- Actions: `CreateEquipmentItemAction`')
         ->toContain('`delete_equipment_item` is consequential');
+});
+
+it('archives instead of deleting, and guards a unique name, when asked', function () {
+    $this->artisan('make:feature-resource', [
+        'feature' => 'Suppliers',
+        'model' => 'Supplier',
+        'fields' => ['name:string:unique', 'email:email:optional'],
+        '--archive' => true,
+    ])->assertSuccessful();
+
+    $written = collect((new Filesystem)->allFiles($this->scratchPath));
+
+    expect($written->filter(fn (SplFileInfo $file): bool => str_contains($file->getFilename(), 'Delete')))->toBeEmpty()
+        ->and($written->filter(fn (SplFileInfo $file): bool => preg_match('/\{\{[#^\/]/', (string) file_get_contents($file->getPathname())) === 1))->toBeEmpty()
+        ->and(file_get_contents($this->scratchPath.'/routes/features/suppliers.php'))
+        ->toContain("Route::put('suppliers/{supplier}/archive', [SupplierController::class, 'archive'])->name('suppliers.archive');")
+        ->not->toContain('destroy')
+        ->and(file_get_contents($this->scratchPath.'/.ai/rules/features/suppliers.md'))
+        ->toContain('| `SupplierNameAlreadyTaken` |')
+        ->toContain('`SupplierPermission::ArchiveSuppliers`');
 });
 
 it('overwrites nothing when part of the feature exists', function () {

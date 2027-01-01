@@ -1,13 +1,25 @@
 <?php
 
 use App\Enums\{{ Enum }};
+{{#unique}}
+use App\Exceptions\{{ Taken }};
+{{/unique}}
 use App\Models\{{ Model }};
 use App\Models\User;
+{{#unique}}
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+{{/unique}}
 use Inertia\Testing\AssertableInertia;
 
 beforeEach(function () {
     $this->fields = [{{ sample }}];
+{{^archive}}
     $this->manager = userWithPermissions([{{ Enum }}::{{ Case }}->value]);
+{{/archive}}
+{{#archive}}
+    $this->manager = userWithPermissions([{{ Enum }}::{{ Case }}->value, {{ Enum }}::{{ ArchiveCase }}->value]);
+{{/archive}}
 });
 
 it('sends a guest to sign in', function () {
@@ -21,9 +33,19 @@ it('refuses someone without permission, and changes nothing', function () {
     $this->get(route('{{ slug }}.index'))->assertForbidden();
     $this->post(route('{{ slug }}.store'), $this->fields)->assertForbidden();
     $this->put(route('{{ slug }}.update', ${{ var }}), $this->fields)->assertForbidden();
+{{^archive}}
     $this->delete(route('{{ slug }}.destroy', ${{ var }}))->assertForbidden();
+{{/archive}}
+{{#archive}}
+    $this->put(route('{{ slug }}.archive', ${{ var }}))->assertForbidden();
+    $this->put(route('{{ slug }}.restore', ${{ var }}))->assertForbidden();
+{{/archive}}
 
-    expect({{ Model }}::query()->sole()->{{ title }})->toBe('Kept');
+    expect({{ Model }}::query()->sole()->{{ title }})->toBe('Kept')
+{{#archive}}
+        ->and(${{ var }}->refresh()->archived_at)->toBeNull()
+{{/archive}}
+    ;
 });
 
 it('lists the {{ wordsPlural }} that match a search', function () {
@@ -45,7 +67,12 @@ it('refuses missing and overlong values', function () {
     $this->post(route('{{ slug }}.store'), [...$this->fields, '{{ title }}' => str_repeat('a', 151)])->assertSessionHasErrors('{{ title }}');
 });
 
+{{^archive}}
 it('adds, edits, and deletes {{ a words }}', function () {
+{{/archive}}
+{{#archive}}
+it('adds, edits, archives, and restores {{ a words }}', function () {
+{{/archive}}
     $this->actingAs($this->manager);
 
     $this->post(route('{{ slug }}.store'), $this->fields)->assertRedirect(route('{{ slug }}.index'));
@@ -55,6 +82,54 @@ it('adds, edits, and deletes {{ a words }}', function () {
     $this->put(route('{{ slug }}.update', ${{ var }}), [...$this->fields, '{{ title }}' => 'Renamed'])->assertSessionHasNoErrors();
     expect(${{ var }}->refresh()->{{ title }})->toBe('Renamed');
 
+{{^archive}}
     $this->delete(route('{{ slug }}.destroy', ${{ var }}))->assertRedirect();
     expect({{ Model }}::query()->count())->toBe(0);
+{{/archive}}
+{{#archive}}
+    $this->put(route('{{ slug }}.archive', ${{ var }}))->assertRedirect();
+    $this->get(route('{{ slug }}.index'))->assertInertia(fn (AssertableInertia $page) => $page->has('{{ vars }}', 0));
+    $this->get(route('{{ slug }}.index', ['status' => 'archived']))->assertInertia(fn (AssertableInertia $page) => $page->has('{{ vars }}', 1));
+
+    $this->put(route('{{ slug }}.restore', ${{ var }}))->assertRedirect();
+    expect(${{ var }}->refresh()->archived_at)->toBeNull();
+{{/archive}}
 });
+{{#archive}}
+
+it('keeps archiving to those who may archive', function () {
+    ${{ var }} = {{ Model }}::factory()->create();
+
+    $this->actingAs(userWithPermissions([{{ Enum }}::{{ Case }}->value]))
+        ->put(route('{{ slug }}.archive', ${{ var }}))->assertForbidden();
+
+    $this->actingAs(userWithPermissions([{{ Enum }}::{{ ArchiveCase }}->value]))
+        ->put(route('{{ slug }}.update', ${{ var }}), $this->fields)->assertForbidden();
+
+    expect(${{ var }}->refresh()->archived_at)->toBeNull();
+});
+{{/archive}}
+{{#unique}}
+
+it('refuses {{ a titleLabel }} in use, ignoring letter case and spaces', function () {
+    {{ Model }}::factory()->create(['{{ title }}' => 'Taken twice']);
+    ${{ var }} = {{ Model }}::factory()->create(['{{ title }}' => 'Free']);
+
+    $this->actingAs($this->manager)
+        ->post(route('{{ slug }}.store'), [...$this->fields, '{{ title }}' => ' TAKEN  twice '])
+        ->assertSessionHasErrors('{{ title }}');
+
+    expect(fn () => ${{ var }}->update(['{{ title }}' => 'taken twice']))->toThrow({{ Taken }}::class)
+        ->and(${{ var }}->refresh()->{{ title }})->toBe('Free')
+        ->and({{ Model }}::query()->count())->toBe(2);
+});
+
+it('reports one another request took after the check as the same refusal', function () {
+    // The other request's row lands between the guard and the insert.
+    {{ Model }}::creating(function (): void {
+        DB::table('{{ table }}')->insert([...$this->fields, 'id' => '00000000-0000-0000-0000-000000000001', '{{ title }}_key' => Str::lower($this->fields['{{ title }}'])]);
+    });
+
+    $this->actingAs($this->manager)->post(route('{{ slug }}.store'), $this->fields)->assertSessionHasErrors('{{ title }}');
+});
+{{/unique}}

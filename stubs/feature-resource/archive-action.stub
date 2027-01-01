@@ -1,0 +1,18 @@
+<?php
+
+namespace App\Actions\{{ Feature }};
+
+use App\Models\{{ Model }};
+use App\Support\Channel;
+
+class Archive{{ Model }}Action
+{
+    public function handle({{ Model }} ${{ var }}, Channel $channel): {{ Model }}
+    {
+        ${{ var }}->archive();
+
+        $channel->logInfo('{{ Words }} archived', ['{{ snake }}_id' => ${{ var }}->id]);
+
+        return ${{ var }};
+    }
+}

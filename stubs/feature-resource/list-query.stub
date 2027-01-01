@@ -5,6 +5,9 @@ namespace App\Queries\{{ Feature }};
 use App\Concerns\SearchesText;
 use App\Models\{{ Model }};
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+{{#archive}}
+use Illuminate\Database\Eloquent\Builder;
+{{/archive}}
 
 class {{ Model }}ListQuery
 {
@@ -12,12 +15,23 @@ class {{ Model }}ListQuery
 
     /**
      * The {{ wordsPlural }} by {{ titleLabelLower }}, 10 to a page, filtered by search text.
+{{#archive}}
+     * Lists the active ones, or the archived ones instead.
+{{/archive}}
      *
      * @return LengthAwarePaginator<int, {{ Model }}>
      */
+{{^archive}}
     public function handle(?string $search = null, ?int $page = null): LengthAwarePaginator
+{{/archive}}
+{{#archive}}
+    public function handle(?string $search = null, bool $archived = false, ?int $page = null): LengthAwarePaginator
+{{/archive}}
     {
         return $this->whereContains({{ Model }}::query(), [{{ searchable }}], $search)
+{{#archive}}
+            ->when($archived, fn (Builder $query) => $query->whereNotNull('archived_at'), fn (Builder $query) => $query->whereNull('archived_at'))
+{{/archive}}
             ->orderBy('{{ title }}')
             ->orderBy('id')
             ->paginate(10, page: $page)

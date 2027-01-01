@@ -21,7 +21,12 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_{{ snakes }}')]
 #[Title('List {{ wordsPlural }}')]
+{{^archive}}
 #[Description('List the {{ wordsPlural }} by {{ titleLabelLower }}, 10 to a page, optionally filtered by search text. Requires permission to manage {{ wordsPlural }}.')]
+{{/archive}}
+{{#archive}}
+#[Description('List the active or the archived {{ wordsPlural }} by {{ titleLabelLower }}, 10 to a page, optionally filtered by search text. Requires permission to manage or archive {{ wordsPlural }}.')]
+{{/archive}}
 #[IsReadOnly]
 #[IsIdempotent]
 class List{{ Models }}Tool extends Tool
@@ -34,17 +39,37 @@ class List{{ Models }}Tool extends Tool
         $user = $request->user();
         Gate::forUser($user)->authorize('viewAny', {{ Model }}::class);
 
+{{^archive}}
         /** @var array{page?: int|null, search?: string|null} $validated */
+{{/archive}}
+{{#archive}}
+        /** @var array{page?: int|null, search?: string|null, status?: string|null} $validated */
+{{/archive}}
         $validated = $request->validate([
             'page' => ['nullable', 'integer', 'min:1'],
             'search' => $this->listSearchRules(),
+{{#archive}}
+            'status' => ['nullable', 'in:active,archived'],
+{{/archive}}
         ], [
             'page.*' => 'Send page as a whole number from 1, such as 2 for the second page.',
             'search.*' => 'Send search as text up to 100 characters.',
+{{#archive}}
+            'status.*' => 'Send status as active or archived.',
+{{/archive}}
         ]);
 
         $search = trim($validated['search'] ?? '');
+{{^archive}}
         ${{ vars }} = ${{ var }}List->handle(search: $search === '' ? null : $search, page: $validated['page'] ?? 1);
+{{/archive}}
+{{#archive}}
+        ${{ vars }} = ${{ var }}List->handle(
+            search: $search === '' ? null : $search,
+            archived: ($validated['status'] ?? null) === 'archived',
+            page: $validated['page'] ?? 1,
+        );
+{{/archive}}
 
         return Response::structured([
             '{{ snakes }}' => array_values(array_map($this->present{{ Model }}(...), ${{ vars }}->items())),
@@ -64,6 +89,9 @@ class List{{ Models }}Tool extends Tool
         return [
             'page' => $schema->integer()->description('Which page of 10 to list, from 1. Defaults to the first page.'),
             'search' => $schema->string()->description('Optional text matching {{ searchLabels }}.'),
+{{#archive}}
+            'status' => $schema->string()->enum(['active', 'archived'])->description('Which {{ wordsPlural }} to list. Defaults to active.'),
+{{/archive}}
         ];
     }
 

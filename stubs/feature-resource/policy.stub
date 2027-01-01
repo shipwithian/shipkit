@@ -13,7 +13,13 @@ class {{ Model }}Policy
 {
     public function viewAny(User $user): bool
     {
+{{^archive}}
         return $user->can({{ Enum }}::{{ Case }}->value);
+{{/archive}}
+{{#archive}}
+        return $user->can({{ Enum }}::{{ Case }}->value)
+            || $user->can({{ Enum }}::{{ ArchiveCase }}->value);
+{{/archive}}
     }
 
     public function create(User $user): bool
@@ -26,8 +32,21 @@ class {{ Model }}Policy
         return $user->can({{ Enum }}::{{ Case }}->value);
     }
 
+{{^archive}}
     public function delete(User $user): bool
     {
         return $user->can({{ Enum }}::{{ Case }}->value);
     }
+{{/archive}}
+{{#archive}}
+    public function archive(User $user): bool
+    {
+        return $user->can({{ Enum }}::{{ ArchiveCase }}->value);
+    }
+
+    public function restore(User $user): bool
+    {
+        return $user->can({{ Enum }}::{{ ArchiveCase }}->value);
+    }
+{{/archive}}
 }

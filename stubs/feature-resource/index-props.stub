@@ -4,7 +4,9 @@ namespace App\Http\Props\{{ Feature }};
 
 use App\Http\Props\PageProps;
 use App\Http\Props\Pagination;
+{{^archive}}
 use App\Http\Props\SearchFilters;
+{{/archive}}
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 /**
@@ -20,6 +22,11 @@ final readonly class {{ Model }}IndexProps extends PageProps
         public array ${{ vars }},
         public Pagination $pagination,
         public {{ Model }}IndexAbilities $can,
+{{^archive}}
         public SearchFilters $filters,
+{{/archive}}
+{{#archive}}
+        public {{ Model }}ListFilters $filters,
+{{/archive}}
     ) {}
 }

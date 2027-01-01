@@ -40,6 +40,9 @@ trait Presents{{ Models }}
         return [
             'id' => ${{ var }}->id,
 {{ presented }}
+{{#archive}}
+            'archived_at' => ${{ var }}->archived_at?->toIso8601String(),
+{{/archive}}
         ];
     }
 
@@ -51,6 +54,9 @@ trait Presents{{ Models }}
         return [
             'id' => $schema->string()->format('uuid'),
 {{ outputSchema }}
+{{#archive}}
+            'archived_at' => $schema->string()->nullable()->description('When it was archived; null while active.'),
+{{/archive}}
         ];
     }
 

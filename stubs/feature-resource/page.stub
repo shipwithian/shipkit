@@ -1,5 +1,8 @@
 import { Head } from '@inertiajs/react';
 import Heading from '@/components/heading';
+{{#archive}}
+import { ListFilter } from '@/components/list-filter';
+{{/archive}}
 import { ListPagination } from '@/components/list-pagination';
 import { ListToolbar } from '@/components/list-toolbar';
 import { PageContainer } from '@/components/page-container';
@@ -36,15 +39,38 @@ export default function {{ Models }}Index({
                 <ListToolbar
                     search={filters.search}
                     onSearch={(search) => apply({ search })}
+{{^archive}}
                     placeholder="Search {{ wordsPlural }}"
                 />
+{{/archive}}
+{{#archive}}
+                    placeholder="Search {{ wordsPlural }}"
+                >
+                    <ListFilter
+                        value={filters.status}
+                        onChange={(status) => apply({ status })}
+                        label="Show {{ wordsPlural }}"
+                        allLabel="Active {{ wordsPlural }}"
+                        options={[
+                            { value: 'archived', label: 'Archived {{ wordsPlural }}' },
+                        ]}
+                    />
+                </ListToolbar>
+{{/archive}}
 
                 <{{ Models }}Table
                     {{ vars }}={{{ vars }}}
                     emptyMessage={
                         filters.search
                             ? 'No {{ wordsPlural }} match your search.'
+{{^archive}}
                             : 'No {{ wordsPlural }} yet.'
+{{/archive}}
+{{#archive}}
+                            : filters.status === 'archived'
+                              ? 'No archived {{ wordsPlural }}.'
+                              : 'No {{ wordsPlural }} yet.'
+{{/archive}}
                     }
                     onClearFilters={
                         filters.search

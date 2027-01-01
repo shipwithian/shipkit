@@ -2,16 +2,32 @@
 
 namespace App\Models;
 
+{{#unique}}
+use App\Concerns\GuardsInvariants;
+use App\Exceptions\{{ Taken }};
+{{/unique}}
 use Carbon\CarbonImmutable;
 use Database\Factories\{{ Model }}Factory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+{{#unique}}
+use Illuminate\Database\Eloquent\Casts\Attribute;
+{{/unique}}
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+{{#unique}}
+use Illuminate\Support\Str;
+{{/unique}}
 
 /**
  * @property string $id
 {{ properties }}
+{{#unique}}
+ * @property string ${{ title }}_key
+{{/unique}}
+{{#archive}}
+ * @property CarbonImmutable|null $archived_at
+{{/archive}}
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -19,5 +35,67 @@ use Illuminate\Database\Eloquent\Model;
 class {{ Model }} extends Model
 {
     /** @use HasFactory<{{ Model }}Factory> */
+{{#unique}}
+    use GuardsInvariants, HasFactory, HasUuids;
+{{/unique}}
+{{^unique}}
     use HasFactory, HasUuids;
-{{ casts }}}
+{{/unique}}
+{{ casts }}
+{{#unique}}
+
+    /**
+     * Setting it also sets the key that tells two apart, ignoring letter case and extra spaces.
+     *
+     * @return Attribute<string, string>
+     */
+    protected function {{ titleCamel }}(): Attribute
+    {
+        return Attribute::set(fn (string $value): array => [
+            '{{ title }}' => Str::squish($value),
+            '{{ title }}_key' => Str::lower(Str::squish($value)),
+        ]);
+    }
+
+    /**
+     * @throws {{ Taken }}
+     */
+    public function ensure{{ TitleField }}IsFree(): void
+    {
+        if (self::query()->where('{{ title }}_key', $this->{{ title }}_key)->whereKeyNot($this->getKey())->exists()) {
+            throw new {{ Taken }};
+        }
+    }
+{{/unique}}
+{{#archive}}
+
+    /**
+     * Out of use, but kept. Archiving again keeps the first date.
+     */
+    public function archive(): void
+    {
+        $this->archived_at ??= now();
+        $this->save();
+    }
+
+    public function restore(): void
+    {
+        $this->archived_at = null;
+        $this->save();
+    }
+{{/archive}}
+{{#unique}}
+
+    protected function guardCreate(): void
+    {
+        $this->ensure{{ TitleField }}IsFree();
+    }
+
+    protected function guardUpdate(): void
+    {
+        if ($this->isDirty('{{ title }}_key')) {
+            $this->ensure{{ TitleField }}IsFree();
+        }
+    }
+{{/unique}}
+}

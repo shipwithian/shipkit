@@ -8,7 +8,12 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+{{#archive}}
+import { Archive{{ Model }}Button } from '@/pages/{{ slug }}/partials/archive-{{ kebab }}-button';
+{{/archive}}
+{{^archive}}
 import { Delete{{ Model }}Dialog } from '@/pages/{{ slug }}/partials/delete-{{ kebab }}-dialog';
+{{/archive}}
 import { Edit{{ Model }}Dialog } from '@/pages/{{ slug }}/partials/edit-{{ kebab }}-dialog';
 import type { {{ Model }}ListItem } from '@/types';
 
@@ -43,9 +48,18 @@ export function {{ Models }}Table({ {{ vars }}, emptyMessage, onClearFilters }: 
                                 {{{ var }}.can.update && (
                                     <Edit{{ Model }}Dialog {{ var }}={{{ var }}} />
                                 )}
+{{^archive}}
                                 {{{ var }}.can.delete && (
                                     <Delete{{ Model }}Dialog {{ var }}={{{ var }}} />
                                 )}
+{{/archive}}
+{{#archive}}
+                                {({{ var }}.archived_at === null
+                                    ? {{ var }}.can.archive
+                                    : {{ var }}.can.restore) && (
+                                    <Archive{{ Model }}Button {{ var }}={{{ var }}} />
+                                )}
+{{/archive}}
                             </TableActionsCell>
                         </TableRow>
                     ))}

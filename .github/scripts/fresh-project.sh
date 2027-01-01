@@ -81,6 +81,7 @@ php artisan test --compact tests/Feature/TemplateArchiveTest.php
 
 step "A feature make:feature-resource writes passes composer ci:check untouched"
 php artisan make:feature-resource Rentals EquipmentItem item_name:string contact_email:email:optional daily_rate:integer care_notes:text:optional returned_on:date:optional --no-interaction
+php artisan make:feature-resource Suppliers Supplier name:string:unique email:email:optional notes:text:optional --archive --no-interaction
 composer types:generate
 composer fix
 composer ci:check --no-interaction

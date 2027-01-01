@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Mcp\Tools\{{ Feature }};
+
+use App\Actions\{{ Feature }}\Archive{{ Model }}Action;
+use App\Mcp\Concerns\Presents{{ Models }};
+use App\Mcp\Concerns\ReportsDomainExceptions;
+use App\Models\{{ Model }};
+use App\Models\User;
+use App\Queries\{{ Feature }}\{{ Model }}FindQuery;
+use App\Support\Channel;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Facades\Gate;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\ResponseFactory;
+use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
+use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
+use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
+
+#[Name('archive_{{ snake }}')]
+#[Title('Archive {{ words }}')]
+#[Description('Archive {{ a words }}: it leaves the list of active {{ wordsPlural }}, and restore_{{ snake }} brings it back. Requires permission to archive {{ wordsPlural }}.')]
+#[IsDestructive(false)]
+#[IsIdempotent]
+class Archive{{ Model }}Tool extends Tool
+{
+    use Presents{{ Models }}, ReportsDomainExceptions;
+
+    public function handle(Request $request, {{ Model }}FindQuery $find{{ Model }}, Archive{{ Model }}Action $archive{{ Model }}, Channel $channel): Response|ResponseFactory
+    {
+        /** @var User $user */
+        $user = $request->user();
+        Gate::forUser($user)->authorize('archive', {{ Model }}::class);
+
+        /** @var array{ {{ snake }}_id: string} $target */
+        $target = $request->validate(['{{ snake }}_id' => ['required', 'uuid']], [
+            '{{ snake }}_id.*' => 'Send {{ snake }}_id as the id of {{ a words }} from list_{{ snakes }}.',
+        ]);
+
+        ${{ var }} = $find{{ Model }}->handle($target['{{ snake }}_id']);
+
+        if (! ${{ var }} instanceof {{ Model }}) {
+            return $this->{{ var }}NotFound();
+        }
+
+        return $this->reportingDomainExceptions(fn (): ResponseFactory => Response::structured($this->present{{ Model }}(
+            $archive{{ Model }}->handle(${{ var }}, $channel),
+        )));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function schema(JsonSchema $schema): array
+    {
+        return [
+            '{{ snake }}_id' => $schema->string()->format('uuid')->description('The id of the {{ words }}, from list_{{ snakes }}.')->required(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return $this->{{ var }}Properties($schema);
+    }
+}
