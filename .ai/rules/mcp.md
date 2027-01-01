@@ -9,7 +9,7 @@ A tool lets an AI client act as the signed-in user. It is delivery code, like a 
 
 ## Parity
 
-Whatever a signed-in user can do on a page, they can do through a tool, with the same ability, validation rules, and Action or Query, and the same search and filters. One left out is listed in `config/shipkit.php` under `architecture.without_mcp_tool` with its own true reason, such as that a password would pass through the conversation.
+Whatever a signed-in user can do on a page, they can do through a tool, with the same ability, validation rules, and Action or Query, and the same search and filters. One left out is listed in `config/shipkit.php` under `architecture.without_mcp_tool` with its own true reason, such as that a password would pass through the conversation. Leaving one out is the user's decision.
 
 ## Authorize, then call the domain
 

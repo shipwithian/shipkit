@@ -9,7 +9,7 @@ The checks refuse raw elements, colours outside the theme, missing save guards, 
 
 ## Pages and partials
 
-- `pages/{feature}/{action}.tsx` is a page, named after its controller action. Its pieces are in `partials/` beside it: `create-{model}-dialog.tsx`, `edit-{model}-dialog.tsx`, `delete-{model}-dialog.tsx`, `{models}-table.tsx`. State and handlers that grow go in a `use-{feature}.ts` hook.
+- `pages/{feature}/{action}.tsx` is a page, named after its controller action. Its pieces are in `partials/` beside it: `create-{model}-dialog.tsx`, `edit-{model}-dialog.tsx`, `delete-{model}-dialog.tsx`, `{models}-table.tsx`. A page with more than one action only composes them. State and handlers that grow go in a `use-{feature}.ts` hook.
 - A page is at most 200 lines and other files 400. A piece moves to `components/` when a second feature uses it.
 - A page with the bare `AppLayout` wraps its content in `<PageContainer>`.
 - Prop types come from PHP through `@/types`. Change the props class and run `composer types:generate`; a partial takes a `Pick<>`.

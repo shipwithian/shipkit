@@ -10,7 +10,7 @@ paths:
 - Feature tests are in `tests/Feature/{Feature}/`: `{Model}ManagementTest` for a resource, with a `describe()` per controller action, and `{Model}PolicyTest`, `{Verb}{Model}ActionTest`, `{Model}ListQueryTest` for one class, kept flat. Leave the starter kit's files in `tests/Feature/Auth` as they are.
 - Write cases with `it()`, one behaviour each, in the order guest, forbidden, validation, success, invariants. Success asserts the response, the database, and side effects. One user can never read or change another's records.
 - Create records with factories and their states. Call Actions and Queries against the real test database. Expect an invariant's named exception, not `ValidationException`.
-- Helpers used by several files go in `tests/Pest.php`, and scratch files in a folder from `scratchDirectory()`.
+- Helpers used by several files go in `tests/Pest.php`, and scratch files in a folder from `scratchDirectory()`. Never delete from the system temp folder by pattern, because another agent may be testing.
 - A test that reuses a revoked bearer token calls `Auth::forgetGuards()` first.
 
 ## Prove a regression test

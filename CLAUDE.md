@@ -16,7 +16,7 @@ A Laravel app that one person owns and agents build. The user says what they wan
 5. **Ship when it works**: commit your files by name, then `php artisan shipkit:ship`. It runs every check and pushes, so do not run `composer ci:check` yourself first. Red pushes nothing: fix it and ship again. Each push deploys, so it is complete in itself; unfinished work stays off behind a flag (`.ai/rules/flags.md`).
 6. **Report at once**, without waiting for CI: what is different in the user's words, where to see it (`shipkit.workflow.production_url`), what you checked, and anything you assumed. Use a table of what changed, where to see it, and what they should see when there are three things or more. They review in production, never the code.
 
-`.ai/rules/branches.md` covers a stopped ship, a red CI, and a shared folder. Never force-push, and never weaken, skip, or delete a check to get a push through; `shipkit:checks` refuses a weakened test unless its commit has a `Weakens-check: <TestName> <reason>` line.
+`.ai/rules/branches.md` covers a stopped ship, a red CI, and a shared folder. Never force-push, and never weaken, skip, or delete a check or test to get a push through; `shipkit:checks` refuses a weakened test unless its commit has a `Weakens-check: <TestName> <reason>` line.
 
 ## Architecture
 
@@ -28,6 +28,7 @@ Read:  Controller → Query object → Eloquent model → Database
 - A **feature** (`AccessControl`, `Settings`) is a folder name repeated under `app/Actions`, `app/Queries`, `app/Http/Controllers`, `app/Http/Requests`, `app/Http/Props`, `app/Mcp/Tools`, and `tests/Feature`, with pages in `resources/js/pages/{feature}`. Its words and rules are in `.ai/rules/features/{feature}.md`. Everything else sits where Laravel puts it.
 - **Action**: one write, `{Verb}{Model}Action`, one `handle()` with typed values and the acting user as `$actor`. It owns the transaction. **Query**: one read, one `handle()`, never writes. Neither they, models, nor policies touch `auth()` or `request()`.
 - **Models guard their own rules** for every caller: an `ensure...()` method called from `guardCreate()`, `guardUpdate()`, or `guardDelete()`, throwing a named exception that extends `DomainException`.
+- **Services** hold shared logic or an outside system, never a catch-all `{Model}Service`. **Events** are completed facts; work never hides in observers.
 - **Controllers**: `Gate::authorize()`, one Action or Query, the response. Form Requests validate, never authorize. URLs are named after the resource, never the role that uses it.
 - **Props** are typed classes in `app/Http/Props`; `composer types:generate` writes their TypeScript. Never expose a secret.
 - **Pages** use the components in `resources/js/components/ui` and the colours in `resources/css/app.css`, never raw elements or colours.

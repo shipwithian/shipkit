@@ -40,7 +40,7 @@ VERIFY_TOKEN='<token>' $D api GET /api/v1/user
 
 To act as a user with specific permissions, create them in the scratch database with `php artisan tinker` using the same environment (`DB_DATABASE="$VERIFY_DIR/database.sqlite"`), then `login` as that user.
 
-[`features/README.md`](features/README.md) maps each user-facing feature to its journey. Drive the one that changed; drive them all only when asked to prove a whole feature.
+[`features/README.md`](features/README.md) maps the features that have a written journey; the rest are covered by their tests. Drive the one that changed; drive them all only when asked to prove a whole feature.
 
 ## Evidence
 

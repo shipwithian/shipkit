@@ -38,6 +38,8 @@ Use the tokens: `text-muted-foreground`, `bg-muted`, `text-success`, `text-destr
 - **Destructive:** confirm what cannot be undone, naming the thing, with the verb on the button.
 - **Addressable:** search, filters, tabs, and pages live in the URL.
 
+A control that does nothing yet is not shown.
+
 ## Interactions
 
 - **Undo beats "Are you sure?".** What can be reversed happens at once, with `toast.success('Supplier archived', { action: { label: 'Undo', onClick: restore } })` from `sonner` in `onSuccess`, and no flash toast as well.
