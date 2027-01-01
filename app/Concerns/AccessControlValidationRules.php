@@ -12,15 +12,7 @@ use Illuminate\Validation\Rule;
  */
 trait AccessControlValidationRules
 {
-    /**
-     * Get the validation rules for a list's search text.
-     *
-     * @return array<int, ValidationRule|array<mixed>|string>
-     */
-    protected function listSearchRules(): array
-    {
-        return ['nullable', 'string', 'max:100'];
-    }
+    use SearchValidationRules;
 
     /**
      * Get the validation rules for filtering a list by one web-guard role.

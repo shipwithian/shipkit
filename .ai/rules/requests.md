@@ -11,7 +11,7 @@ Form Requests own validation and normalization only. Do not add actor authorizat
 
 ## Group requests by feature
 
-Place Form Requests in `app/Http/Requests/{Feature}/`, named exactly after a feature folder in `app/Actions` or `app/Queries`, or `app/Http/Requests/Api/V{n}/` for the versioned API.
+Place Form Requests in `app/Http/Requests/{Feature}/`, named exactly after a feature folder in `app/Actions` or `app/Queries`, or `app/Http/Requests/Api/V{n}/` for the versioned API. Only a request every feature shares, such as `ListRequest`, sits directly in `app/Http/Requests/`.
 
 ## Never let input decide ownership
 

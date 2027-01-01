@@ -1,16 +1,16 @@
 <?php
 
-namespace App\Http\Requests\AccessControl;
+namespace App\Http\Requests;
 
-use App\Concerns\AccessControlValidationRules;
+use App\Concerns\SearchValidationRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * The search box of an access-control list page. A page with filters of its own extends it.
+ * The search box of a list page. A page with filters of its own extends it.
  */
 class ListRequest extends FormRequest
 {
-    use AccessControlValidationRules;
+    use SearchValidationRules;
 
     /**
      * @return array<string, array<int, mixed>>
