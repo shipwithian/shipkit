@@ -10,7 +10,7 @@ uses(TestCase::class);
 
 /**
  * A repository still set up for the pull request workflow: `staging` is the default branch, the
- * trunk has no ruleset, and the `review` label is missing.
+ * trunk has no ruleset.
  *
  * @param  array<string, FakeProcessResult>  $overrides
  */
@@ -18,12 +18,10 @@ function fakePullRequestRepository(array $overrides = []): void
 {
     fakeGitHub([
         'gh api repos/acme/cafe --jq .default_branch' => Process::result("staging\n"),
-        'gh api repos/acme/cafe/labels/review --jq .name' => Process::result('', 'gh: Not Found (HTTP 404)', 1),
         TRUNK_RULES_LOOKUP => Process::result("\n"),
         TRUNK_RULESET_ID_LOOKUP => Process::result("\n"),
         TRUNK_RULESET_CREATE => Process::result(),
         'gh api -X PATCH repos/acme/cafe -f default_branch=main --silent' => Process::result(),
-        "gh api repos/acme/cafe/labels -f name=review -f color=d93f0b -f 'description=Findings from shipkit:review, fixed in the next increment' --silent" => Process::result(),
         ...$overrides,
     ]);
 }
@@ -46,7 +44,6 @@ function rulesetsNeedAPaidPlan(): FakeProcessResult
 
 const FIX_COMMANDS = [
     'gh api -X PATCH repos/acme/cafe -f default_branch=main --silent',
-    "gh api repos/acme/cafe/labels -f name=review -f color=d93f0b -f 'description=Findings from shipkit:review, fixed in the next increment' --silent",
     TRUNK_RULESET_CREATE,
 ];
 
@@ -62,16 +59,12 @@ beforeEach(function () {
     ghInstalled(true);
     config([
         'shipkit.workflow.trunk' => 'main',
-        'shipkit.workflow.require_approval' => false,
-        'shipkit.workflow.approvals' => 1,
-        'shipkit.workflow.approval_bypass_actors' => [],
         'shipkit.review.runner' => 'claude',
         'shipkit.review.fallback' => 'codex',
-        'shipkit.ship.review' => 'now',
     ]);
 });
 
-it('passes when the trunk is the default branch and the review label exists', function () {
+it('passes when the trunk is the default branch and protected', function () {
     fakeGitHub();
 
     $this->artisan('shipkit:doctor')
@@ -160,30 +153,12 @@ it('updates a disabled or partial trunk ruleset with --fix instead of creating a
     Process::assertNotRan(TRUNK_RULESET_CREATE);
 });
 
-it('fails when the review label is missing', function () {
-    fakeGitHub(['gh api repos/acme/cafe/labels/review --jq .name' => Process::result('', 'gh: Not Found (HTTP 404)', 1)]);
-
-    $this->artisan('shipkit:doctor')
-        ->expectsOutputToContain('`review` label is missing')
-        ->assertFailed();
-});
-
-it('reports a staging branch left from the pull request workflow, and never deletes it', function () {
-    fakeGitHub(['gh api repos/acme/cafe/branches/staging --jq .name' => Process::result("staging\n")]);
-
-    $this->artisan('shipkit:doctor --fix --force --no-interaction')
-        ->expectsOutputToContain('A `staging` branch remains')
-        ->assertFailed();
-
-    Process::assertNotRan(fn ($process) => str_contains($process->command, '-X DELETE'));
-});
-
-it('fails when gh is not installed, since the review and the trunk ruleset need it', function () {
+it('fails when gh is not installed, since the trunk ruleset needs it', function () {
     ghInstalled(false);
     fakeGitHub();
 
     $this->artisan('shipkit:doctor')
-        ->expectsOutputToContain('gh is not installed, so `shipkit:ship` cannot publish its review')
+        ->expectsOutputToContain('gh is not installed, so `shipkit:ship` cannot see whether CI is red')
         ->assertFailed();
 });
 
@@ -213,22 +188,28 @@ it('fails without an origin remote', function () {
         ->assertFailed();
 });
 
-it('fails when claude is not installed, since shipkit:ship reviews with it', function () {
-    ghInstalled(true, claude: false, codex: false);
+it('warns, without failing, when no reviewer is installed', function (bool $claude, bool $codex, bool $warns) {
+    ghInstalled(true, claude: $claude, codex: $codex);
+    fakeGitHub();
+
+    $command = $this->artisan('shipkit:doctor');
+    $warns
+        ? $command->expectsOutputToContain('None of the configured review runners (claude, codex) are installed')
+        : $command->doesntExpectOutputToContain('review runners');
+    $command->assertSuccessful()->run();
+})->with([
+    'neither' => [false, false, true],
+    'only the fallback' => [false, true, false],
+    'both' => [true, true, false],
+]);
+
+it('fails with guidance when an unsupported review runner like antigravity is configured', function () {
+    config(['shipkit.review.runner' => 'antigravity']);
     fakeGitHub();
 
     $this->artisan('shipkit:doctor')
-        ->expectsOutputToContain('None of the configured review runners (claude, codex) are installed')
+        ->expectsOutputToContain('not supported yet')
         ->assertFailed();
-});
-
-it('warns without failing when primary runner claude is missing but fallback codex is installed', function () {
-    ghInstalled(true, claude: false, codex: true);
-    fakeGitHub();
-
-    $this->artisan('shipkit:doctor')
-        ->expectsOutputToContain('claude is not installed; `shipkit:ship` will fall back to Codex')
-        ->assertSuccessful();
 });
 
 it('warns, without failing, when the deploy hook secret is missing', function () {
@@ -255,19 +236,18 @@ it('skips instead of failing when GitHub cannot be reached', function (string $c
         ->assertSuccessful();
 })->with([
     'the repository' => 'gh api repos/acme/cafe --jq .default_branch',
-    'the label' => 'gh api repos/acme/cafe/labels/review --jq .name',
     'the trunk\'s rules' => TRUNK_RULES_LOOKUP,
 ]);
 
 it('warns that the plan offers no rulesets for a private repository, and still checks the rest', function () {
     fakeGitHub([
         TRUNK_RULES_LOOKUP => rulesetsNeedAPaidPlan(),
-        'gh api repos/acme/cafe/labels/review --jq .name' => Process::result('', 'gh: Not Found (HTTP 404)', 1),
+        'gh api repos/acme/cafe --jq .default_branch' => Process::result("staging\n"),
     ]);
 
     $this->artisan('shipkit:doctor')
         ->expectsOutputToContain('GitHub does not offer rulesets for acme/cafe')
-        ->expectsOutputToContain('`review` label is missing')
+        ->expectsOutputToContain('default branch is `staging`')
         ->doesntExpectOutputToContain('could not reach GitHub')
         ->assertFailed();
 });
@@ -287,17 +267,7 @@ it('fixes the rest with --fix when the plan offers no rulesets', function () {
     $this->artisan('shipkit:doctor --fix --force --no-interaction')->assertSuccessful();
 
     Process::assertRan(FIX_COMMANDS[0]);
-    Process::assertRan(FIX_COMMANDS[1]);
     Process::assertNotRan(TRUNK_RULESET_CREATE);
-});
-
-it('fails when approval is required but the plan offers no rulesets to enforce it', function () {
-    config(['shipkit.workflow.require_approval' => true]);
-    fakeGitHub(['gh api repos/acme/cafe/rules/branches/main' => rulesetsNeedAPaidPlan()]);
-
-    $this->artisan('shipkit:doctor')
-        ->expectsOutputToContain('GitHub does not offer rulesets for acme/cafe')
-        ->assertFailed();
 });
 
 it('skips when GitHub refuses the rules for a reason other than the plan', function () {
@@ -342,7 +312,6 @@ it('sets up a repository from the pull request workflow with --fix, after confir
 
     $this->artisan('shipkit:doctor --fix')
         ->expectsOutputToContain('Make `main` the default branch')
-        ->expectsOutputToContain('Create the `review` label')
         ->expectsConfirmation('Make these changes to acme/cafe?', 'yes')
         ->expectsOutputToContain('turn off push to deploy')
         ->assertSuccessful();
@@ -383,7 +352,7 @@ it('needs --force to fix without a prompt', function () {
 });
 
 it('fixes only what is wrong', function () {
-    fakePullRequestRepository(['gh api repos/acme/cafe/labels/review --jq .name' => Process::result("review\n")]);
+    fakePullRequestRepository([TRUNK_RULES_LOOKUP => Process::result("deletion,non_fast_forward\n")]);
 
     $this->artisan('shipkit:doctor --fix')
         ->expectsConfirmation('Make these changes to acme/cafe?', 'yes')

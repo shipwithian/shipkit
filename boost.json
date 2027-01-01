@@ -30,14 +30,11 @@
         "domain-modeling",
         "grilling",
         "handoff",
-        "implement",
         "new-feature",
         "parallel-build",
         "recipes",
         "retro",
         "review-diff",
-        "to-spec",
-        "to-tickets",
         "verify-app",
         "writing-for-agents"
     ]

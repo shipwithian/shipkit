@@ -154,7 +154,7 @@ it('refuses unsupported review runners including antigravity with clear guidance
     'unknown' => ['mystery', 'Unsupported shipkit.review.runner'],
 ]);
 
-it('publishes nothing when a codex axis returns no result, and reports the ERROR line instead of the banner', function () {
+it('fails when a codex axis returns no result, and reports the ERROR line instead of the banner', function () {
     config(['shipkit.review.runner' => 'codex']);
     programsInstalled(['gh', 'codex']);
 
@@ -173,13 +173,12 @@ it('publishes nothing when a codex axis returns no result, and reports the ERROR
         'codex exec *spec-output.json*' => Process::result((string) json_encode(['findings' => [], 'report' => 'OK.'])),
     ]);
 
-    expect(Artisan::call('shipkit:review', ['--publish' => true]))->toBe(1)
+    expect(Artisan::call('shipkit:review'))->toBe(1)
         ->and(Artisan::output())
         ->toContain('The Standards reviewer gave no result')
         ->toContain("The 'gpt-6.2-sol' model is not supported when using Codex with a ChatGPT account.")
         ->not->toContain('OpenAI Codex v0.160.1');
 
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue create') || str_contains($process->command, '/statuses/'));
 });
 
 it('tries claude first and falls back to codex with an explicit warning when claude fails at runtime', function () {
@@ -197,7 +196,7 @@ it('tries claude first and falls back to codex with an explicit warning when cla
         ])),
     ]);
 
-    expect(Artisan::call('shipkit:review', ['--publish' => true]))->toBe(0)
+    expect(Artisan::call('shipkit:review'))->toBe(0)
         ->and(Artisan::output())
         ->toContain('Claude Code failed')
         ->toContain("You've hit your 5-hour limit")
@@ -206,7 +205,6 @@ it('tries claude first and falls back to codex with an explicit warning when cla
 
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
     Process::assertRanTimes(fn ($process) => str_starts_with($process->command, 'codex exec '), 2);
-    Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END.' -f state=success '));
 });
 
 it('goes straight to the fallback until the limit the primary hit should be over', function (string $failure, int $minutesLater, int $claudeRuns) {
@@ -259,7 +257,7 @@ it('warns and runs the fallback runner when the primary runner binary is not ins
     Process::assertRanTimes(fn ($process) => str_starts_with($process->command, 'codex exec '), 2);
 });
 
-it('publishes nothing when both primary and fallback runners fail', function () {
+it('fails when both primary and fallback runners fail', function () {
     programsInstalled(['gh', 'claude', 'codex']);
 
     fakeReview(overrides: [
@@ -267,13 +265,12 @@ it('publishes nothing when both primary and fallback runners fail', function () 
         'codex exec *' => Process::result('', 'ERROR: {"error":{"message":"Quota exceeded"}}', 1),
     ]);
 
-    expect(Artisan::call('shipkit:review', ['--publish' => true]))->toBe(1)
+    expect(Artisan::call('shipkit:review'))->toBe(1)
         ->and(Artisan::output())
         ->toContain('Every configured review runner failed.')
         ->toContain('Claude Code:')
         ->toContain('Codex:');
 
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue create') || str_contains($process->command, '/statuses/'));
 });
 
 it('does not fall back when shipkit.review.fallback is disabled', function (mixed $fallback) {

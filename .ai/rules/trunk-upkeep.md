@@ -8,16 +8,9 @@ paths:
 
 # Looking after the trunk
 
-What the flow in the `branches` rule relies on. Building and shipping a change needs only that rule.
+Building and shipping a change needs only the `branches` rule. This is the setup behind it.
 
-## Check the setup
-
-`php artisan shipkit:doctor` checks everything the flow relies on: `gh` signed in to a GitHub origin, the configured review runner (`shipkit.review.runner`, `claude` or `codex`), the trunk as GitHub's default branch, a ruleset that blocks deleting and force-pushing it, and the `review` label; `--fix` sets up what it can. Where a private repository's plan offers no rulesets, it only warns that the trunk is unprotected, unless `shipkit.workflow.require_approval` is on. `shipkit:ship` refuses to start when the review could not run; if it does, run `shipkit:doctor` and tell the user what it reports, rather than shipping with `--review=later`.
-
-## Outside contributors and opt-in approval
-
-Outside contributors without push access to the trunk—and teams that explicitly opt into pre-merge human approval (`shipkit.workflow.require_approval`)—integrate through pull requests instead of pushing straight to the trunk. CI still runs `composer ci:check` and `shipkit:checks` on those pull requests. When `shipkit.ship.review` is `ci`, `.github/workflows/review.yml` reviews same-repo pull requests automatically; otherwise (and always for fork pull requests, so repository API secrets are never exposed to forks), maintainers review them with `php artisan shipkit:review --pr=<number> --publish`, which comments on the pull request and sets `shipkit/review` on its head commit. See `docs/branch-protection.md`.
-
-## Releases
-
-In a project created from ShipKit, a release is a `vMAJOR.MINOR.PATCH` tag on the trunk, cut by the maintainer, and the tags are the version's source of truth. Nothing needs merging to release: the trunk is always what would ship. ShipKit itself has no releases: a new project is created from its trunk, as with Laravel's starter kits.
+- **Setup.** `php artisan shipkit:doctor` checks that `gh` is signed in to a GitHub origin, that the trunk is the default branch, that a ruleset stops deleting and force-pushing it, and that the agent definitions are current; `--fix` sets up what it can. It warns when no reviewer is installed or no deploy hook is set.
+- **CI** runs every check again on the pushed commit, with PostgreSQL and a clean install, and deploys it only when all pass and it is still the trunk's tip. It also checks changes offered by Dependabot and outside contributors; the user decides on those.
+- **Protection and deploys**: `docs/branch-protection.md`.
+- **Releases.** A release of a project is a `vMAJOR.MINOR.PATCH` tag on the trunk. ShipKit itself has none: a new project starts from its trunk.

@@ -1,6 +1,6 @@
 ---
 name: review-diff
-description: 'Review a range of commits along two axes: Standards (does the code follow this repo''s .ai rules?) and Spec (does it match the originating issue?), and report findings with a severity. Runs both reviews in parallel sub-agents. Use when the user wants to review recent commits, work in progress, or asks to "review since X"; shipkit:ship runs it after every push.'
+description: 'Review a range of commits along two axes: Standards (does the code follow this repo''s .ai rules?) and Spec (does it match the originating issue?), and report findings with a severity. Runs both reviews in parallel sub-agents. Use when the user wants to review recent commits, work in progress, or asks to "review since X"; shipkit:ship runs it after a push that touches sign-in, access, or stored data.'
 license: MIT
 metadata:
     source: https://github.com/mattpocock/skills/tree/main/skills/engineering/code-review
@@ -19,12 +19,10 @@ The review is feedback, not a gate. It runs after the commits reach the trunk, n
 
 - keeping the code consistent with the project's rules and vocabulary (Standards);
 - checking that the change does what its ticket or spec says (Spec);
-- catching a check, test, or guidance that was weakened or removed, which nothing else catches without pull requests;
+- catching a check, test, or guidance that was weakened or removed, which nothing else catches;
 - passing on what the next person to touch this code should know.
 
-Every finding is fixed forward, in the next small increment.
-
-The issue tracker is described in `.ai/issue-tracker.md`.
+`fix-first` findings are fixed at once; the user hears about the rest.
 
 ## Process
 
@@ -40,7 +38,7 @@ Before going further, confirm both ends resolve (`git rev-parse <from> <to>`) an
 
 Look for the originating spec, in this order:
 
-1. Issue references in the commit messages (`Refs #123`, `Closes #45`), fetched via the workflow in the tracker doc.
+1. Issue references in the commit messages (`Refs #123`, `Closes #45`), fetched with `gh issue view <number> --comments`.
 2. A path the user passed as an argument.
 3. A spec file under `docs/` matching the feature.
 4. If nothing is found, ask the user where the spec is. If they say there isn't one, or no user is present (as when `shipkit:ship` runs the review), the **Spec** sub-agent will skip and report "no spec available".
@@ -76,7 +74,7 @@ Each smell reads _what it is_ → _how to fix_; match it against the diff:
 
 ### 4. Spawn both sub-agents in parallel
 
-Issue both sub-agent calls together, in the foreground, and aggregate the reports they return. Spawn the `shipkit-standards-reviewer` and `shipkit-spec-reviewer` agents by name: their definitions pin each reviewer's model and effort and carry its brief. Run them on that model: read it in the definition, and never replace it with the one a general table gives for code review. For a large diff (over about 800 changed lines in `git diff --shortstat <from> <to>`), pass `effort: high`. Where a client has no agent definitions, pass the model and effort explicitly, per the sub-agents guideline, and paste the body of `.ai/agents/shipkit-standards-reviewer.md` or `shipkit-spec-reviewer.md` into the prompt as the brief. A user or project instruction about models wins.
+Issue both sub-agent calls together, in the foreground, and aggregate the reports they return. Spawn the `shipkit-standards-reviewer` and `shipkit-spec-reviewer` agents by name: their definitions pin each reviewer's model and effort and carry its brief. Run them on that model: read it in the definition, and never replace it with the one a general table gives for code review. For a large diff (over about 800 changed lines in `git diff --shortstat <from> <to>`), pass `effort: high`. Where a client has no agent definitions, pass the model and effort in the definition explicitly, and paste the body of `.ai/agents/shipkit-standards-reviewer.md` or `shipkit-spec-reviewer.md` into the prompt as the brief. A user or project instruction about models wins.
 
 **Standards sub-agent prompt** should include:
 
@@ -100,11 +98,11 @@ End with a one-line summary: total findings per axis, and the worst issue _withi
 
 Close the report with a `## Findings` section that lists every finding from both axes, each on one line naming its file, with a severity:
 
-- **fix-first:** a weakened, skipped, or removed check, test, or guidance; a broken invariant; or an invariant change or bug fix with no regression test shown failing without the production change. The next increment fixes or reverts it before anything else.
+- **fix-first:** a weakened, skipped, or removed check, test, or guidance; a broken invariant; or an invariant change or bug fix with no regression test shown failing without the production change. It is fixed or reverted before anything else.
 - **fix-next:** a defect you can show in the code: wrong behaviour, a broken documented rule, or a false statement in guidance.
 - **note:** everything else: a smell, a preference, a possible improvement, or something you could not confirm. Check a doubt by reading the code before reporting it.
 
-Every `fix-first` and `fix-next` costs someone an increment, a full check, and another review, so each one names the file and what goes wrong. When the commits fix an earlier review's findings, check that each fix works and broke nothing, and report only what is wrong with the fix. Work a commit message says comes later, or that "Refs" an issue leaves open, is not missing.
+Every finding costs time, so each one names the file and what goes wrong. When the commits fix an earlier review's findings, check that each fix works and broke nothing, and report only what is wrong with the fix. Work a commit message says comes later, or that "Refs" an issue leaves open, is not missing.
 
 Then say whether this session wrote any of the commits. If it did, the report is a self-review and cannot serve as the independent one.
 

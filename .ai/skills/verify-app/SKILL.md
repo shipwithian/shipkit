@@ -1,6 +1,6 @@
 ---
 name: verify-app
-description: Drive the running ShipKit app the way a user does and capture evidence that a feature works. Use when proving a web page, form, or API endpoint behaves correctly end to end, beyond what Pest feature tests show, or when the user asks to "verify", "check it in the app", or "prove it works".
+description: Drive the running ShipKit app the way a user does and capture evidence that a feature works. Use when proving a web page, form, or API endpoint behaves correctly end to end, beyond what Pest feature tests show, or when the user asks to "verify", "check it in the app", or "prove it works". Not for a small change to a screen that has tests.
 ---
 
 # Verify the app
@@ -40,7 +40,7 @@ VERIFY_TOKEN='<token>' $D api GET /api/v1/user
 
 To act as a user with specific permissions, create them in the scratch database with `php artisan tinker` using the same environment (`DB_DATABASE="$VERIFY_DIR/database.sqlite"`), then `login` as that user.
 
-[`features/README.md`](features/README.md) maps each user-facing feature to its journey. When proving a feature, drive every entry point its map file lists.
+[`features/README.md`](features/README.md) maps each user-facing feature to its journey. Drive the one that changed; drive them all only when asked to prove a whole feature.
 
 ## Evidence
 

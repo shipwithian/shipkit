@@ -52,9 +52,7 @@ beforeEach(function () {
     Process::preventStrayProcesses();
     config([
         'shipkit.workflow.trunk' => 'main',
-        'shipkit.workflow.require_approval' => false,
-        'shipkit.ship.batch_lines' => 400,
-        'shipkit.ship.review' => 'now',
+        'shipkit.ship.review_paths' => ['app/Actions/Auth', 'app/Policies'],
         'shipkit.review.runner' => 'claude',
         'shipkit.review.fallback' => 'codex',
     ]);
@@ -66,17 +64,123 @@ afterEach(function () {
     File::deleteDirectory(storage_path());
 });
 
-it('checks, pushes, then reviews what it pushed', function () {
+const CHANGED_SINCE_PUSH = 'git diff --name-only '.SHIP_BASE.' '.SHIP_END.' -- *';
+
+it('checks, then pushes exactly the commit it checked', function () {
     fakeShip();
 
     $this->artisan('shipkit:ship')
         ->expectsOutputToContain('Pushed 2 commits to main')
-        ->expectsOutputToContain('no findings')
         ->assertSuccessful();
 
-    Process::assertRan("git push --quiet origin 'HEAD:main'");
-    Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p ') && str_contains($process->command, SHIP_BASE.'..'.SHIP_END));
-    Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.SHIP_END.' -f state=success '));
+    Process::assertRan('composer ci:check');
+    Process::assertRan(SHIP_PUSH);
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
+});
+
+it('pushes nothing when the folder changed while the checks ran', function (Closure $overrides, string $message) {
+    fakeShip($overrides());
+
+    $this->artisan('shipkit:ship')
+        ->expectsOutputToContain($message)
+        ->assertFailed();
+
+    Process::assertRan('composer ci:check');
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
+})->with([
+    'another commit' => [fn (): array => ['git rev-parse HEAD' => Process::sequence([
+        Process::result(SHIP_END."\n"),
+        Process::result(SHIP_END."\n"),
+        Process::result(SHIP_BASE."\n"),
+    ])], 'Someone committed in this folder'],
+    'another edit' => [fn (): array => ['git status --porcelain --untracked-files=all' => Process::sequence([
+        Process::result(),
+        Process::result(" M app/Models/Invoice.php\n"),
+    ])], 'app/Models/Invoice.php'],
+]);
+
+it('reviews a push only when it touches what must not go wrong, or when asked', function (string $options, Closure $overrides, bool $reviews) {
+    fakeShip($overrides());
+
+    $this->artisan("shipkit:ship {$options}")->assertSuccessful();
+
+    Process::assertRan('git diff --name-only '.SHIP_BASE.' '.SHIP_END." -- 'app/Actions/Auth' 'app/Policies'");
+    $isReview = fn ($process): bool => str_starts_with($process->command, 'claude -p ') && str_contains($process->command, SHIP_BASE.'..'.SHIP_END);
+    $reviews ? Process::assertRan($isReview) : Process::assertNotRan($isReview);
+})->with([
+    'an ordinary change' => ['', fn (): array => [], false],
+    'a policy' => ['', fn (): array => [CHANGED_SINCE_PUSH => Process::result("app/Policies/OrderPolicy.php\n")], true],
+    'paths it cannot read' => ['', fn (): array => [CHANGED_SINCE_PUSH => Process::result('', 'fatal', 128)], true],
+]);
+
+it('reviews any push with --review', function () {
+    fakeShip();
+
+    $this->artisan('shipkit:ship --review')->assertSuccessful();
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
+});
+
+it('keeps the push, and succeeds, when the review finds problems or cannot run', function (Closure $overrides, string $expected) {
+    fakeShip($overrides());
+
+    expect(Artisan::call('shipkit:ship --review'))->toBe(0)
+        ->and(Artisan::output())->toContain($expected);
+
+    Process::assertRan(SHIP_PUSH);
+})->with([
+    'findings' => [fn (): array => ['claude -p *' => reviewerFinds([['severity' => 'fix-first', 'summary' => 'a check was weakened']])], 'Fix the fix-first findings now'],
+    'no result' => [fn (): array => [
+        'claude -p *' => Process::result('', 'Error: usage limit reached', 1),
+        'codex exec *' => Process::result('', 'ERROR: {"error":{"message":"Quota exceeded"}}', 1),
+    ], 'nobody reviewed it'],
+    'no reviewer installed' => [function (): array {
+        shipWithout('claude', 'codex');
+
+        return [];
+    }, 'nobody reviewed it'],
+]);
+
+it('ships an ordinary change without gh or a reviewer', function () {
+    shipWithout('claude', 'codex', 'gh');
+    fakeShip(['gh run list *' => Process::result('', 'command not found: gh', 127)]);
+
+    $this->artisan('shipkit:ship')
+        ->expectsOutputToContain('Pushed 2 commits to main')
+        ->assertSuccessful();
+});
+
+it('ends by sending the agent to the user, with CI watched in the background', function () {
+    config(['shipkit.workflow.production_url' => 'https://cafe.example.com']);
+    fakeShip();
+
+    expect(Artisan::call('shipkit:ship'))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('where to see it at https://cafe.example.com')
+        ->toContain('gh run list --workflow tests.yml --commit '.SHIP_END);
+});
+
+it('refuses a detached HEAD', function () {
+    fakeShip(['git rev-parse --abbrev-ref HEAD' => Process::result("HEAD\n")]);
+
+    $this->artisan('shipkit:ship')
+        ->expectsOutputToContain('HEAD is detached')
+        ->assertFailed();
+
+    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
+});
+
+it('refuses uncommitted and untracked files by name, and says whose files to leave alone', function () {
+    fakeShip(['git status --porcelain --untracked-files=all' => Process::result(" M app/Models/Order.php\n?? app/Models/Invoice.php\n")]);
+
+    expect(Artisan::call('shipkit:ship'))->toBe(1)
+        ->and(Artisan::output())
+        ->toContain('app/Models/Order.php, app/Models/Invoice.php')
+        ->toContain('Not yours?')
+        ->toContain('shipkit:worktree')
+        ->not->toContain('stash');
+
+    Process::assertNotRan('composer ci:check');
 });
 
 it('runs the checks without the variables the app loaded from .env, as a terminal would', function () {
@@ -101,28 +205,6 @@ it('keeps a variable the shell set even when .env defines it too', function () {
         && ! array_key_exists('SHIPKIT_FROM_SHELL', $process->environment));
 });
 
-it('refuses a detached HEAD or uncommitted changes', function (Closure $overrides, string $message) {
-    fakeShip($overrides());
-
-    $this->artisan('shipkit:ship')
-        ->expectsOutputToContain($message)
-        ->assertFailed();
-
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
-})->with([
-    'a detached HEAD' => [fn (): array => ['git rev-parse --abbrev-ref HEAD' => Process::result("HEAD\n")], 'HEAD is detached'],
-    'uncommitted changes' => [fn (): array => ['git status --porcelain --untracked-files=all' => Process::result(" M app/Models/Order.php\n")], 'uncommitted changes'],
-]);
-
-it('refuses untracked files, which the checks would see and the push would leave out', function () {
-    fakeShip(['git status --porcelain --untracked-files=all' => Process::result("?? app/Models/Invoice.php\n?? \"notes to self.txt\"\n")]);
-
-    expect(Artisan::call('shipkit:ship'))->toBe(1)
-        ->and(Artisan::output())->toContain('app/Models/Invoice.php')->toContain('notes to self.txt');
-
-    Process::assertNotRan('composer ci:check');
-});
-
 it('says how to finish or undo a rebase that is in progress', function () {
     File::ensureDirectoryExists(storage_path('rebase-merge'));
     fakeShip([
@@ -134,52 +216,11 @@ it('says how to finish or undo a rebase that is in progress', function () {
         ->and(Artisan::output())->toContain('git rebase --continue')->toContain('git rebase --abort')->not->toContain('HEAD is detached');
 });
 
-it('refuses to ship, before checking or pushing anything, when the review could not run', function (Closure $setUp, string $message) {
-    fakeShip($setUp());
-
-    $this->artisan('shipkit:ship')
-        ->expectsOutputToContain($message)
-        ->assertFailed();
-
-    Process::assertNotRan('composer ci:check');
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
-})->with([
-    'claude missing' => [function (): array {
-        shipWithout('claude', 'codex');
-
-        return [];
-    }, 'None of the configured review runners (claude, codex) are installed'],
-    'gh missing' => [function (): array {
-        shipWithout('gh');
-
-        return [];
-    }, 'gh is not installed'],
-    'gh signed out' => [fn (): array => ['gh auth status' => Process::result('', 'You are not logged into any GitHub hosts.', 1)], 'gh is not signed in'],
-    'origin not on GitHub' => [fn (): array => ['git remote get-url origin' => Process::result("git@gitlab.com:acme/cafe.git\n")], 'origin remote is not on GitHub'],
-]);
-
-it('names shipkit:doctor --fix and --review=later when the review could not run', function () {
-    shipWithout('claude', 'codex');
-    fakeShip();
-
-    expect(Artisan::call('shipkit:ship'))->toBe(1)
-        ->and(Artisan::output())->toContain('php artisan shipkit:doctor --fix')->toContain('--review=later');
-});
-
-it('ships without claude or gh when the review is left for later', function () {
-    shipWithout('claude', 'gh');
-    fakeShip(['gh auth status' => Process::result('', 'You are not logged into any GitHub hosts.', 1)]);
-
-    $this->artisan('shipkit:ship --review=later')
-        ->expectsOutputToContain('Pushed 2 commits to main')
-        ->assertSuccessful();
-});
-
 it('ships a short-lived branch to the trunk, and moves the local trunk up to it', function () {
     fakeShip([
         'git rev-parse --abbrev-ref HEAD' => Process::result("order-total\n"),
-        "git merge-base --is-ancestor 'main' HEAD" => Process::result(),
-        "git branch -f 'main' HEAD" => Process::result(),
+        "git merge-base --is-ancestor 'main' ".SHIP_END => Process::result(),
+        "git branch -f 'main' ".SHIP_END => Process::result(),
     ]);
 
     $this->artisan('shipkit:ship')
@@ -187,15 +228,15 @@ it('ships a short-lived branch to the trunk, and moves the local trunk up to it'
         ->expectsOutputToContain('`order-total` is fully shipped')
         ->assertSuccessful();
 
-    Process::assertRan("git push --quiet origin 'HEAD:main'");
+    Process::assertRan(SHIP_PUSH);
     Process::assertNotRan(fn ($process) => str_contains($process->command, "origin 'order-total'") || str_contains($process->command, 'HEAD:order-total'));
-    Process::assertRan("git branch -f 'main' HEAD");
+    Process::assertRan("git branch -f 'main' ".SHIP_END);
 });
 
 it('moves the checkout new sessions start from, when the trunk is checked out there', function () {
     fakeShip([
         'git rev-parse --abbrev-ref HEAD' => Process::result("order-total\n"),
-        "git merge-base --is-ancestor 'main' HEAD" => Process::result(),
+        "git merge-base --is-ancestor 'main' ".SHIP_END => Process::result(),
         'git worktree list --porcelain' => Process::result('worktree '.base_path()."\nHEAD ".SHIP_BASE."\nbranch refs/heads/main\n"),
         'git status --porcelain --untracked-files=no' => Process::result(),
         "git merge --ff-only --quiet '".SHIP_END."'" => Process::result(),
@@ -206,36 +247,21 @@ it('moves the checkout new sessions start from, when the trunk is checked out th
         ->expectsOutputToContain('Moved main, checked out in')
         ->assertSuccessful();
 
-    Process::assertNotRan("git branch -f 'main' HEAD");
+    Process::assertNotRan("git branch -f 'main' ".SHIP_END);
 });
 
 it('leaves a local trunk that has its own commits alone', function () {
     fakeShip([
         'git rev-parse --abbrev-ref HEAD' => Process::result("order-total\n"),
-        "git merge-base --is-ancestor 'main' HEAD" => Process::result('', '', 1),
+        "git merge-base --is-ancestor 'main' ".SHIP_END => Process::result('', '', 1),
     ]);
 
     $this->artisan('shipkit:ship')
         ->expectsOutputToContain('Left the local main as it is')
         ->assertSuccessful();
 
-    Process::assertNotRan("git branch -f 'main' HEAD");
+    Process::assertNotRan("git branch -f 'main' ".SHIP_END);
 });
-
-it('warns when the work was held back too long, but still ships it', function (int $hoursOld, bool $warns) {
-    fakeShip(["git log --reverse --format=%at 'origin/main..HEAD'" => Process::result((now()->getTimestamp() - $hoursOld * 3600)."\n")]);
-
-    $command = $this->artisan('shipkit:ship');
-    $warns
-        ? $command->expectsOutputToContain("{$hoursOld} hours old")
-        : $command->doesntExpectOutputToContain('hours old');
-    $command->assertSuccessful()->run();
-
-    Process::assertRan("git push --quiet origin 'HEAD:main'");
-})->with([
-    'a day and a half' => [36, true],
-    'a few hours' => [3, false],
-]);
 
 it('undoes a rebase that conflicts, and pushes nothing', function () {
     fakeShip(["git rebase --quiet 'origin/main'" => Process::result('', 'CONFLICT (content): Merge conflict in app/Models/Order.php', 1)]);
@@ -366,7 +392,7 @@ it('warns about a red trunk, but still ships', function (Closure $runs, bool $wa
         ? expect($output)->toContain('The last finished CI run on main failed')->toContain('actions/runs/7')
         : expect($output)->not->toContain('last finished CI run');
 
-    Process::assertRan("git push --quiet origin 'HEAD:main'");
+    Process::assertRan(SHIP_PUSH);
 })->with([
     'failed' => [fn () => Process::result('[{"conclusion":"failure","url":"https://github.com/acme/cafe/actions/runs/7"}]'), true],
     'passed' => [fn () => Process::result('[{"conclusion":"success","url":"https://github.com/acme/cafe/actions/runs/7"}]'), false],
@@ -383,8 +409,8 @@ it('exits with a code that says what went wrong', function (Closure $overrides, 
     'a conflict' => [fn (): array => ["git rebase --quiet 'origin/main'" => Process::result('', 'CONFLICT', 1)], 2],
     'a red check' => [fn (): array => ['composer ci:check' => Process::result('', 'FAILED', 1)], 3],
     'a weakened test' => [fn (): array => ["git show 'HEAD:tests/ArchitectureTest.php'" => Process::result('', 'fatal', 128), "git log --format=%B 'origin/main..HEAD'" => Process::result("Tidy\n")], 3],
-    'a refused push' => [fn (): array => ["git push --quiet origin 'HEAD:main'" => Process::result('', 'remote: Permission denied', 1)], 5],
-    'a trunk that keeps moving' => [fn (): array => ["git push --quiet origin 'HEAD:main'" => Process::result('', ' ! [rejected]        HEAD -> main (non-fast-forward)', 1)], 5],
+    'a refused push' => [fn (): array => [SHIP_PUSH => Process::result('', 'remote: Permission denied', 1)], 5],
+    'a trunk that keeps moving' => [fn (): array => [SHIP_PUSH => Process::result('', ' ! [rejected]        HEAD -> main (non-fast-forward)', 1)], 5],
     'anything else' => [fn (): array => ["git fetch --quiet origin 'main'" => Process::result('', 'offline', 128)], 1],
 ]);
 
@@ -402,17 +428,7 @@ it('pushes nothing when the commits weaken a protected test', function () {
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
 });
 
-it('warns about a big batch, but still ships it', function () {
-    fakeShip(["git diff --numstat 'origin/main..HEAD'" => Process::result("390\t20\tapp/Models/Order.php\n")]);
-
-    $this->artisan('shipkit:ship')
-        ->expectsOutputToContain('changes 410 lines')
-        ->assertSuccessful();
-
-    Process::assertRan("git push --quiet origin 'HEAD:main'");
-});
-
-it('warns about a migration that drops or renames, but still ships it', function (string $up, bool $warns) {
+it('warns about a migration that drops or renames, ships it, and has it reviewed', function (string $up, bool $warns) {
     $migration = 'database/migrations/2026_12_08_000000_change_orders_table.php';
     $source = "<?php\n\nreturn new class extends Migration\n{\n    public function up(): void\n    {\n        {$up}\n    }\n\n    public function down(): void\n    {\n        Schema::dropIfExists('orders');\n    }\n};\n";
 
@@ -431,7 +447,9 @@ it('warns about a migration that drops or renames, but still ships it', function
 
     $command->assertSuccessful()->run();
 
-    Process::assertRan("git push --quiet origin 'HEAD:main'");
+    Process::assertRan(SHIP_PUSH);
+    $isReview = fn ($process): bool => str_starts_with($process->command, 'claude -p ');
+    $warns ? Process::assertRan($isReview) : Process::assertNotRan($isReview);
 })->with([
     'dropping a column' => ["Schema::table('orders', fn (Blueprint \$table) => \$table->dropColumn('total'));", true],
     'renaming a column' => ["Schema::table('orders', fn (Blueprint \$table) => \$table->renameColumn('total', 'amount'));", true],
@@ -440,21 +458,17 @@ it('warns about a migration that drops or renames, but still ships it', function
     'adding a column, with a drop only in down()' => ["Schema::table('orders', fn (Blueprint \$table) => \$table->string('note')->nullable());", false],
 ]);
 
-it('leaves lock files and generated code out of the batch size', function () {
-    fakeShip(["git diff --numstat 'origin/main..HEAD'" => Process::result("900\t300\tcomposer.lock\n500\t0\tresources/js/routes/orders/index.ts\n10\t2\tapp/Models/Order.php\n")]);
-
-    $this->artisan('shipkit:ship')
-        ->doesntExpectOutputToContain('lines, more than')
-        ->assertSuccessful();
-});
-
 it('rebases, checks again, and pushes when someone pushed first', function () {
     fakeShip([
-        "git push --quiet origin 'HEAD:main'" => Process::sequence([
+        SHIP_PUSH => Process::sequence([
             Process::result('', " ! [rejected]        HEAD -> main (fetch first)\nerror: failed to push some refs", 1),
             Process::result(),
         ]),
-        'git rev-list --count '.SHIP_BASE.'..HEAD' => Process::result("3\n"),
+        "git rev-list --count 'origin/main..HEAD'" => Process::sequence([
+            Process::result("2\n"),
+            Process::result("2\n"),
+            Process::result("3\n"),
+        ]),
     ]);
 
     $this->artisan('shipkit:ship')
@@ -464,11 +478,11 @@ it('rebases, checks again, and pushes when someone pushed first', function () {
 
     Process::assertRanTimes("git rebase --quiet 'origin/main'", 2);
     Process::assertRanTimes('composer ci:check', 2);
-    Process::assertRanTimes("git push --quiet origin 'HEAD:main'", 2);
+    Process::assertRanTimes(SHIP_PUSH, 2);
 });
 
 it('fails, with nothing pushed, when the push fails for another reason', function () {
-    fakeShip(["git push --quiet origin 'HEAD:main'" => Process::result('', 'remote: Permission to acme/cafe.git denied', 1)]);
+    fakeShip([SHIP_PUSH => Process::result('', 'remote: Permission to acme/cafe.git denied', 1)]);
 
     $this->artisan('shipkit:ship')
         ->expectsOutputToContain('Permission to acme/cafe.git denied')
@@ -478,7 +492,7 @@ it('fails, with nothing pushed, when the push fails for another reason', functio
 });
 
 it('shows why a ruleset or hook refused the push, instead of rebasing again', function () {
-    fakeShip(["git push --quiet origin 'HEAD:main'" => Process::result('', "remote: GH013: Repository rule violations found\n ! [remote rejected] HEAD -> main (push declined due to repository rule violations)\nerror: failed to push some refs", 1)]);
+    fakeShip([SHIP_PUSH => Process::result('', "remote: GH013: Repository rule violations found\n ! [remote rejected] HEAD -> main (push declined due to repository rule violations)\nerror: failed to push some refs", 1)]);
 
     $this->artisan('shipkit:ship')
         ->expectsOutputToContain('GH013: Repository rule violations found')
@@ -507,7 +521,8 @@ it('waits while another worktree is shipping, then ships', function () {
         ->assertSuccessful();
 
     expect($waited)->toBeTrue();
-    Process::assertRanTimes('git status --porcelain --untracked-files=all', 2);
+    // Before the wait, after it, and after the checks.
+    Process::assertRanTimes('git status --porcelain --untracked-files=all', 3);
 });
 
 it('gives up, with nothing checked or pushed, when the other session never finishes', function () {
@@ -547,7 +562,7 @@ it('lets the next session ship once it has pushed, or failed', function (Closure
         },
     ]);
 
-    Artisan::call('shipkit:ship');
+    Artisan::call('shipkit:ship --review');
 
     if ($free === null) {
         $tryLock();
@@ -558,164 +573,3 @@ it('lets the next session ship once it has pushed, or failed', function (Closure
     'during the review' => [fn (): array => []],
     'after a failed check' => [fn (): array => ['composer ci:check' => Process::result('', 'FAILED', 1)]],
 ]);
-
-it('ends by asking for the output table, with links to production', function (string $options) {
-    config(['shipkit.workflow.production_url' => 'https://cafe.example.com']);
-    fakeShip();
-
-    expect(Artisan::call("shipkit:ship {$options}"))->toBe(0)
-        ->and(trim(Artisan::output()))->toEndWith('with links to https://cafe.example.com: the output table in .ai/rules/general.md.');
-})->with(['after the review' => '', 'when the review is left for later' => '--review=later']);
-
-it('leaves the review for later when asked', function () {
-    fakeShip();
-
-    $this->artisan('shipkit:ship --review=later')
-        ->expectsOutputToContain('php artisan shipkit:review '.SHIP_BASE.'..'.SHIP_END.' --publish')
-        ->assertSuccessful();
-
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
-});
-
-it('skips local runner preflight and local review when reviews run in CI, after verifying the team API key secret', function () {
-    config(['shipkit.ship.review' => 'ci']);
-    shipWithout('claude', 'codex');
-    fakeShip([
-        "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result("ANTHROPIC_API_KEY\n"),
-    ]);
-
-    $this->artisan('shipkit:ship')
-        ->expectsOutputToContain('GitHub Actions will review '.SHIP_BASE.'..'.SHIP_END)
-        ->assertSuccessful();
-
-    Process::assertRan("gh secret list --repo 'acme/cafe' --json name --jq '.[].name'");
-    Process::assertRan("git push --quiet origin 'HEAD:main'");
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p ') || str_starts_with($process->command, 'codex exec '));
-});
-
-it('refuses to ship in CI review mode when the runner API key secret is missing or unreadable', function (Closure $secretResult, string $expectedMessage) {
-    config(['shipkit.ship.review' => 'ci']);
-    shipWithout('claude');
-    fakeShip([
-        "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => $secretResult(),
-    ]);
-
-    $this->artisan('shipkit:ship')
-        ->expectsOutputToContain($expectedMessage)
-        ->assertFailed();
-
-    Process::assertNotRan('composer ci:check');
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
-})->with([
-    'missing secret' => [fn (): FakeProcessResult => Process::result("LARAVEL_CLOUD_DEPLOY_HOOK\n"), 'has no ANTHROPIC_API_KEY or OPENAI_API_KEY secret'],
-    'secret list fails' => [fn (): FakeProcessResult => Process::result('', 'HTTP 403', 1), 'Could not verify the ANTHROPIC_API_KEY repository secret'],
-]);
-
-it('keeps the push, and succeeds, when the review finds problems or does not finish', function (Closure $overrides) {
-    fakeShip($overrides());
-
-    $this->artisan('shipkit:ship')->assertSuccessful();
-
-    Process::assertRan("git push --quiet origin 'HEAD:main'");
-})->with([
-    'findings' => [fn (): array => [
-        'claude -p *' => Process::result((string) json_encode(['structured_output' => ['findings' => [['severity' => 'fix-first', 'summary' => 'a check was weakened']], 'report' => 'A check was weakened.']])),
-        'gh issue create *' => Process::result("https://github.com/acme/cafe/issues/90\n"),
-    ]],
-    'no result' => [fn (): array => ['claude -p *' => Process::result('', 'Error: usage limit reached', 1)]],
-]);
-
-it('refuses a review option it does not know', function () {
-    fakeShip();
-
-    $this->artisan('shipkit:ship --review=never')
-        ->expectsOutputToContain('--review takes now, ci, or later')
-        ->assertFailed();
-});
-
-it('checks codex instead of claude in preflight when codex is the configured review runner', function () {
-    config(['shipkit.review.runner' => 'codex']);
-    shipWithout('claude');
-    fakeShip([
-        'codex exec *' => Process::result((string) json_encode(['findings' => [], 'report' => 'Consistent with the rules.'])),
-    ]);
-
-    $this->artisan('shipkit:ship')
-        ->expectsOutputToContain('Pushed 2 commits to main')
-        ->assertSuccessful();
-
-    Process::assertRan(fn ($process) => str_starts_with($process->command, 'codex exec '));
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
-});
-
-it('refuses to ship before checking when codex is configured but missing, or the runner is unsupported', function (string $runner, Closure $setUp, string $message) {
-    config(['shipkit.review.runner' => $runner]);
-    $setUp();
-    fakeShip();
-
-    $this->artisan('shipkit:ship')
-        ->expectsOutputToContain($message)
-        ->assertFailed();
-
-    Process::assertNotRan('composer ci:check');
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
-})->with([
-    'codex missing' => ['codex', fn () => shipWithout('codex'), 'codex is not installed'],
-    'antigravity unsupported' => ['antigravity', fn () => null, 'not supported yet'],
-]);
-
-it('warns and ships using the codex fallback when claude is missing on PATH', function () {
-    shipWithout('claude');
-    fakeShip([
-        'codex exec *' => Process::result((string) json_encode(['findings' => [], 'report' => 'Consistent with the rules.'])),
-    ]);
-
-    expect(Artisan::call('shipkit:ship'))->toBe(0)
-        ->and(Artisan::output())
-        ->toContain('Claude Code (claude) is not installed; the post-push review will fall back to Codex.')
-        ->toContain('Pushed 2 commits to main')
-        ->toContain('(via Codex)');
-
-    Process::assertRan(fn ($process) => str_starts_with($process->command, 'codex exec '));
-    Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
-});
-
-it('falls back to codex after push when claude hits a usage limit, and reminds about review-audit if both fail', function (bool $codexSucceeds) {
-    fakeShip([
-        'claude -p *' => Process::result('', "You've hit your 5-hour limit", 1),
-        'codex exec *' => $codexSucceeds
-            ? Process::result((string) json_encode(['findings' => [], 'report' => 'Looks good.']))
-            : Process::result('', 'ERROR: {"error":{"message":"Quota exceeded"}}', 1),
-    ]);
-
-    expect(Artisan::call('shipkit:ship'))->toBe(0);
-
-    $output = Artisan::output();
-
-    if ($codexSucceeds) {
-        expect($output)
-            ->toContain('falling back to Codex')
-            ->toContain('(via Codex)');
-        Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.SHIP_END));
-    } else {
-        expect($output)
-            ->toContain('no independent review finished and no shipkit/review status was set')
-            ->toContain('shipkit:review-audit and shipkit:doctor will flag it');
-        Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'));
-    }
-})->with([
-    'codex fallback succeeds' => [true],
-    'all runners fail' => [false],
-]);
-
-it('warns and allows shipping in CI review mode when only the fallback API key secret is set', function () {
-    config(['shipkit.ship.review' => 'ci']);
-    shipWithout('claude', 'codex');
-    fakeShip([
-        "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result("OPENAI_API_KEY\n"),
-    ]);
-
-    expect(Artisan::call('shipkit:ship'))->toBe(0)
-        ->and(Artisan::output())
-        ->toContain('has no ANTHROPIC_API_KEY secret; CI reviews will fall back to Codex.');
-});

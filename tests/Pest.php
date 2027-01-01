@@ -389,6 +389,8 @@ const SHIP_BASE = '1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
 const SHIP_END = '4a3821c0d5e1f2a3b4c5d6e7f8091a2b3c4d5e6f';
 
+const SHIP_PUSH = "git push --quiet origin '".SHIP_END.":refs/heads/main'";
+
 const TRUNK_RULES_LOOKUP = "gh api repos/acme/cafe/rules/branches/main --jq '[.[].type] | join(\",\")'";
 
 const TRUNK_RULESET_ID_LOOKUP = "gh api --paginate repos/acme/cafe/rulesets --jq '.[] | select(.name == \"main (trunk)\") | .id'";
@@ -483,20 +485,6 @@ function fakeIssueSpec(string $title, string $body = '', array $comments = []): 
 }
 
 /**
- * Fake `gh issue create` or `gh pr comment` while capturing the markdown written to `--body-file`.
- */
-function captureIssueBody(?string &$body, string $url = "https://github.com/acme/cafe/issues/90\n"): Closure
-{
-    return function ($process) use (&$body, $url): FakeProcessResult {
-        if (preg_match("/--body-file '([^']+)'/", $process->command, $match)) {
-            $body = (string) file_get_contents($match[1]);
-        }
-
-        return Process::result($url);
-    };
-}
-
-/**
  * Fake two unpushed commits on the trunk `main`, whose messages refer to spec #41, reviewed by a
  * session that finds the given findings.
  *
@@ -522,9 +510,6 @@ function fakeReview(array $findings = [], array $overrides = []): void
         "gh issue view '41' --json title,body,comments" => fakeIssueSpec('the spec', 'Implement the order total.'),
         'claude -p *' => reviewerFinds($findings),
         'git remote get-url origin' => Process::result("git@github.com:acme/cafe.git\n"),
-        'gh api repos/acme/cafe/commits/'.REVIEW_END.' --jq .author.login' => Process::result("alice\n"),
-        'gh issue create *' => Process::result("https://github.com/acme/cafe/issues/90\n"),
-        'gh api repos/acme/cafe/statuses/*' => Process::result(),
         ...$overrides,
     ]);
 }
@@ -593,8 +578,7 @@ function fakeShip(array $overrides = []): void
         "git fetch --quiet origin 'main'" => Process::result(),
         "git rebase --quiet 'origin/main'" => Process::result(),
         "git rev-list --count 'origin/main..HEAD'" => Process::result("2\n"),
-        "git log --reverse --format=%at 'origin/main..HEAD'" => Process::result((now()->getTimestamp() - 2 * 3600)."\n".(now()->getTimestamp() - 600)."\n"),
-        "git diff --numstat 'origin/main..HEAD'" => Process::result("12\t3\tapp/Models/Order.php\n40\t0\ttests/Feature/Orders/OrderTotalTest.php\n"),
+        'git diff --name-only '.SHIP_BASE.' '.SHIP_END.' -- *' => Process::result(),
         "git diff --name-only --diff-filter=AM 'origin/main..HEAD' -- database/migrations" => Process::result(),
         'git diff --name-only '.SHIP_END.' HEAD -- composer.lock package-lock.json' => Process::result(),
         'composer ci:check' => Process::result('All checks passed.'),
@@ -605,7 +589,7 @@ function fakeShip(array $overrides = []): void
         "git show 'HEAD:tests/ArchitectureTest.php'" => Process::result("<?php\n\nit('keeps layers apart', fn () => true);\n"),
         "git diff --find-renames --name-status 'origin/main' 'HEAD'" => Process::result(''),
         "git rev-parse 'origin/main'" => Process::result(SHIP_BASE."\n"),
-        "git push --quiet origin 'HEAD:main'" => Process::result(),
+        SHIP_PUSH => Process::result(),
         'git rev-parse HEAD' => Process::result(SHIP_END."\n"),
         "git rev-parse --verify '".SHIP_BASE."^{commit}'" => Process::result(SHIP_BASE."\n"),
         "git rev-parse --verify '".SHIP_END."^{commit}'" => Process::result(SHIP_END."\n"),
@@ -619,8 +603,6 @@ function fakeShip(array $overrides = []): void
         'git remote get-url origin' => Process::result("git@github.com:acme/cafe.git\n"),
         'gh auth status' => Process::result(),
         'gh run list *' => Process::result('[{"conclusion":"success","url":"https://github.com/acme/cafe/actions/runs/7"}]'),
-        'gh api repos/acme/cafe/commits/'.SHIP_END.' --jq .author.login' => Process::result("alice\n"),
-        'gh api repos/acme/cafe/statuses/*' => Process::result(),
         'git rebase --abort' => Process::result(),
         'git worktree list --porcelain' => Process::result(),
         ...$overrides,
@@ -640,10 +622,6 @@ function fakeGitHub(array $overrides = []): void
         'gh api repos/acme/cafe --jq .default_branch' => Process::result("main\n"),
         'gh api repos/acme/cafe/branches/main --jq .name' => Process::result("main\n"),
         TRUNK_RULES_LOOKUP => Process::result("deletion,non_fast_forward\n"),
-        'gh api repos/acme/cafe/labels/review --jq .name' => Process::result("review\n"),
-        'gh api repos/acme/cafe/branches/staging --jq .name' => Process::result('', 'gh: Branch not found (HTTP 404)', 1),
-        'gh issue list *' => Process::result("[]\n"),
-        'git rev-parse --verify *' => Process::result('', '', 1),
         "gh secret list --repo 'acme/cafe' --json name --jq '.[].name'" => Process::result("LARAVEL_CLOUD_DEPLOY_HOOK\n"),
         ...$overrides,
     ]);

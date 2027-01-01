@@ -1,13 +1,13 @@
 # Project Rules Index
 
-Before planning or editing, find the row whose globs match the file's path and read that rule file.
+Before writing something new, such as a screen, table, business rule, or kind of file, read the rule files whose globs match it. A small change to what exists needs none: copy its neighbours, and let the checks name what you missed.
 
 | Applies to | Rule file |
 | --- | --- |
 | app/Models/**, app/Exceptions/**, app/Concerns/GuardsInvariants.php, app/Concerns/GuardsPivotInvariants.php, app/Support/Eloquent/** | .ai/rules/domain.md |
 | app/Actions/AccessControl/**, app/Queries/AccessControl/**, app/Mcp/Tools/AccessControl/**, app/Models/Role.php, app/Models/Permission.php, app/Models/RoleAssignment.php, app/Models/RolePermission.php, app/Models/InviteLink.php, app/Policies/RolePolicy.php, app/Policies/PermissionPolicy.php, app/Policies/InviteLinkPolicy.php | .ai/rules/features/access-control.md |
 | app/Actions/Settings/**, app/Queries/Settings/**, app/Mcp/Tools/Settings/**, app/Models/User.php, app/Models/Passkey.php, app/Policies/UserPolicy.php | .ai/rules/features/settings.md |
-| app/Actions/Auth/**, app/Queries/Auth/**, app/Actions/Fortify/** | .ai/rules/features/auth.md |
+| app/Actions/Auth/**, app/Queries/Auth/**, app/Actions/Fortify/**, app/Models/OAuthClient.php, app/Models/OAuthToken.php, app/Providers/PassportServiceProvider.php | .ai/rules/features/auth.md |
 | app/Actions/AppInfo/**, app/Queries/AppInfo/**, app/Mcp/Tools/AppInfo/**, app/Http/Controllers/AppInfo/** | .ai/rules/features/app-info.md |
 | app/Actions/** | .ai/rules/actions.md |
 | app/Queries/** | .ai/rules/queries.md |
@@ -25,9 +25,8 @@ Before planning or editing, find the row whose globs match the file's path and r
 | database/migrations/** | .ai/rules/migrations.md |
 | database/factories/** | .ai/rules/factories.md |
 | database/seeders/** | .ai/rules/seeders.md |
-| ** | .ai/rules/branches.md |
+| app/Support/Ship/**, app/Console/Commands/ShipCommand.php, app/Console/Commands/WorktreeCommand.php, and when a ship stops, CI is red, or another agent shares the folder | .ai/rules/branches.md |
 | .github/**, config/shipkit.php, app/Support/Ship/**, app/Support/Review/** | .ai/rules/trunk-upkeep.md |
 | routes/** | .ai/rules/routes.md |
 | tests/** | .ai/rules/tests.md |
 | tests/ShipKit/**, .ai/guidelines/** | .ai/rules/enforcement.md |
-| ** | .ai/rules/general.md |

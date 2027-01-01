@@ -261,20 +261,19 @@ For the story of how this architecture was chosen, and how it was evaluated by l
 
 ShipKit's skills live in `.ai/skills/`, its path rules in `.ai/rules/`, and its architecture guideline in `.ai/guidelines/shipkit/`, all the project's own to change. `php artisan boost:update` syncs them to Claude Code, Codex, and Antigravity alongside Laravel Boost's package skills. `composer setup` runs it, so a fresh clone gets the skills along with the committed `boost.json`, `.mcp.json`, `CLAUDE.md`, and `AGENTS.md`. After editing `.ai/guidelines`, run `php artisan boost:update` and commit the regenerated `CLAUDE.md` and `AGENTS.md`; `AgentToolingTest` fails until you do.
 
-| Skill                                | Use it to                                                                                      |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `new-feature`                        | Create a feature, starting from `php artisan make:feature-resource` when it keeps a list       |
-| `parallel-build`                     | Build several slices at once, one agent and one worktree each                                  |
-| `recipes`                            | Build photos, private links, large uploads, unsubscribing, and boards the proven way           |
-| `to-spec`, `to-tickets`, `implement` | Turn a conversation into a GitHub issue spec, split it into tickets, and build them test-first |
-| `review-diff`                        | Review a branch against the `.ai` rules and its originating issue                              |
-| `diagnosing-bugs`                    | Debug with a red-capable feedback loop before hypothesising                                    |
-| `verify-app`                         | Drive an isolated copy of the app over HTTP and capture evidence                               |
-| `domain-modeling`, `grilling`        | Sharpen a feature's language into `.ai/rules/features/`                                        |
-| `retro`, `correct`                   | Turn repeated agent mistakes into checks                                                       |
-| `writing-for-agents`, `handoff`      | Write agent documents; hand work to a fresh session                                            |
+| Skill                           | Use it to                                                                                |
+| ------------------------------- | ---------------------------------------------------------------------------------------- |
+| `new-feature`                   | Create a feature, starting from `php artisan make:feature-resource` when it keeps a list |
+| `parallel-build`                | Build several slices at once, one agent and one worktree each                            |
+| `recipes`                       | Build photos, private links, large uploads, unsubscribing, and boards the proven way     |
+| `review-diff`                   | Review a branch against the `.ai` rules and its originating issue                        |
+| `diagnosing-bugs`               | Debug with a red-capable feedback loop before hypothesising                              |
+| `verify-app`                    | Drive an isolated copy of the app over HTTP and capture evidence                         |
+| `domain-modeling`, `grilling`   | Sharpen a feature's language into `.ai/rules/features/`                                  |
+| `retro`, `correct`              | Turn repeated agent mistakes into checks                                                 |
+| `writing-for-agents`, `handoff` | Write agent documents; hand work to a fresh session                                      |
 
-Several skills are adapted from [mattpocock/skills](https://github.com/mattpocock/skills) and [pstack](https://github.com/cursor/plugins/tree/main/pstack), both MIT licensed. Each adapted skill keeps its upstream `LICENSE` and names its source in `metadata.source`. To update one, compare it with the upstream file, re-apply the ShipKit adaptations (`.ai/rules` paths, GitHub Issues, Pest, `composer ci:check`), and keep the license. `tests/Feature/AgentToolingTest.php` checks that every skill has valid frontmatter, its license, and only references paths, commands, and links that exist.
+Several skills are adapted from [mattpocock/skills](https://github.com/mattpocock/skills) and [pstack](https://github.com/cursor/plugins/tree/main/pstack), both MIT licensed. Each adapted skill keeps its upstream `LICENSE` and names its source in `metadata.source`. To update one, compare it with the upstream file, re-apply the ShipKit adaptations (`.ai/rules` paths, Pest, `composer ci:check`), and keep the license. `tests/Feature/AgentToolingTest.php` checks that every skill has valid frontmatter, its license, and only references paths, commands, and links that exist.
 
 ## Authorization conventions
 
@@ -430,45 +429,34 @@ Local mail goes to [Mailpit](https://mailpit.axllent.org) on `127.0.0.1:1025`. W
 
 ## Trunk and deploys
 
-A ShipKit project has one branch, `main`, and no pull requests. Every change reaches it as a small increment:
+ShipKit is made for one developer per project, with agents doing the building. There is one branch, `main`, and you and your agent work on it directly: no branches, no pull requests, no tickets.
 
 ```mermaid
 flowchart LR
-    A["1. Ask for a change"] --> B["2. The agent writes its plan into the feature's rule file"]
-    B --> D["3. Own worktree: build & test"]
-    D --> E["4. Ship when green"]
-    E --> F["5. Auto-review & deploy"]
-    F --> G["6. You review in production"]
-    G -- "Something to fix" --> A
+    A["1. You ask"] --> B["2. The agent builds and tests it on main"]
+    B --> C["3. shipkit:ship runs every check and pushes"]
+    C --> D["4. The agent tells you what changed"]
+    C --> E["CI checks again and deploys"]
+    E --> F["5. You look at it in production"]
+    F -- "Something to fix" --> A
 ```
 
-- **Your request is the go-ahead.** "Build an announcements feature" is planned, built, tested, shipped, and shown without stopping in between. The agent decides what it can undo and lists it as assumed; it stops only for what it cannot, such as losing data, messaging real people, or a new dependency. Say "plan first" when you want to talk it through. Small work skips planning.
-- **Several agents at once.** Ask for it, or ask for something large: with the `parallel-build` skill one agent leads, ships the shared base, gives each builder a slice and a worktree, and ships what comes back. Unrelated features can also run as separate sessions.
-- **One session, one change, one worktree.** The agent runs `php artisan shipkit:worktree {name}`, which cuts a branch from the latest `main` with its own dependencies and database, so several sessions build at once. Each ships as soon as its checks pass; when `main` moved, it rebases and checks again, and a change that disagrees with what is already there adapts to it.
-- **You review in production.** After the deploy, the agent shows a table of what changed and where to see it. Set `SHIPKIT_PRODUCTION_URL` so it can link there, and open a new session for anything you want fixed.
-- **Large, multi-session, or unattended features (optional):** use `to-spec` → `to-tickets` → `implement`, tracked in GitHub Issues.
+- **Your request is the go-ahead.** The agent decides what is easy to change later and tells you what it assumed. It stops only for what cannot be undone, such as losing data, messaging real people, or a new dependency. Say "plan first" when you want to talk it through.
+- **Small work stays small.** For a change to something that exists, the agent copies the code beside it and lets the checks catch mistakes. It reads the project's rules when it builds something new.
+- **You review in production.** Set `SHIPKIT_PRODUCTION_URL` so the agent can link to each change.
+- **Several agents at once, when you ask.** The `parallel-build` skill gives each its own worktree with its own database and port, and `shipkit:ship` makes them take turns.
 
-The idea is trunk-based development:
-
-- **Big batches are the danger, not the trunk.** Small increments, validated often, are what keep a system robust, and integrating them often surfaces bugs while they are still small.
-- **The trunk is always deployable** because every check runs before every push and CI decides every deploy. That is engineering, not process.
-- **The review is feedback, not a gate.** It runs after the push, in a fresh session that did not write the code. It checks the code against the project's rules and the ticket, and flags any check that was weakened. Its findings are fixed in the next increment.
-
-Agents follow the same flow: it is in the guidelines every session loads and in the `branches` rule.
+Every push is checked in full first, so `main` always works, and CI decides the deploy. That is what makes working without branches safe.
 
 ### Set it up once
 
-The flow needs three things on the machine that ships: `git` with the project pushed to a GitHub repository, the [GitHub CLI](https://cli.github.com) signed in (`gh auth login`), and the configured review runner (`shipkit.review.runner`, or `SHIPKIT_REVIEW_RUNNER`): [Codex](https://developers.openai.com/codex) by default (`codex`), falling back to [Claude Code](https://code.claude.com) (`claude`, configurable via `SHIPKIT_REVIEW_FALLBACK`). Antigravity CLI is not supported as a review runner yet (its print mode requires interactive sign-in, has an open subprocess hang issue, and has no JSON schema flag); Antigravity users can keep `codex` or `claude` as the reviewer. Then run:
+Push the project to a GitHub repository, sign in to the [GitHub CLI](https://cli.github.com) (`gh auth login`), and run this until it passes:
 
 ```bash
-php artisan shipkit:doctor --fix # one-time repo-owner setup
+php artisan shipkit:doctor --fix
 ```
 
-Collaborators do not need `--fix` or any local git hooks: after `composer setup` and `gh auth login`, run `php artisan shipkit:doctor` to verify your local setup (and `php artisan boost:install` if you use an editor outside `boost.json`).
-
-Repeat it until it passes. It checks everything the flow relies on and says how to fix what it cannot fix itself. What it can fix, it lists first and asks before changing anything: it makes `main` the default branch, adds a ruleset that blocks deleting and force-pushing `main`, creates the `review` label, and installs ShipKit's agent definitions. Creating a ruleset needs admin rights on the repository, and on a private repository a GitHub plan that offers rulesets.
-
-`shipkit:ship` checks the same tools before it does anything, so a push never goes out without the review that should follow it.
+It lists what it will change and asks first: it makes `main` the default branch, adds a ruleset that blocks deleting and force-pushing it, and installs ShipKit's agent definitions. The ruleset needs a GitHub plan that offers them for private repositories; without one, doctor only warns.
 
 Doctor also warns when CI has no deploy hook, because CI then deploys nothing. In Laravel Cloud, open the production environment's Settings → Deployments, turn off push to deploy, turn on the deploy hook, and store its URL as a repository secret:
 
@@ -476,56 +464,19 @@ Doctor also warns when CI has no deploy hook, because CI then deploys nothing. I
 gh secret set LARAVEL_CLOUD_DEPLOY_HOOK
 ```
 
-The `tests` workflow's `deploy` job calls it with the exact commit CI tested, once every check passes. If the app deploys another way, call that host from the same job instead.
+The `tests` workflow's `deploy` job calls it with the exact commit CI tested, once every check passes. If the app deploys another way, call that host from the same job instead. See [Protecting the trunk](docs/branch-protection.md).
 
 ### Every day
 
-```mermaid
-flowchart TD
-    subgraph phase1["1. Start & Plan"]
-        open["Open AI session"] --> reviewCheck{"Your push has a 'review' issue?"}
-        reviewCheck -- Yes --> fixReview["Fix review findings first"]
-        reviewCheck -- No --> scope{"Work size?"}
-        scope -- "Small tweak" --> ready["Skip planning"]
-        scope -- "New feature" --> plan["Plan in the rule file"]
-        scope -- "Large feature" --> spec["Slices for parallel agents"]
-    end
-
-    fixReview --> build
-    ready --> build
-    plan --> build
-    spec --> build
-
-    subgraph phase2["2. Build & Ship"]
-        build["Build & test increment"] --> ship["php artisan shipkit:ship"]
-        ship --> checks{"composer ci:check, browser tests"}
-        checks -- "Red: fix & retry" --> build
-        checks -- Green --> push["Push to main"]
-    end
-
-    subgraph phase3["3. After Push"]
-        push --> ci["GitHub Actions CI -> Deploy"]
-        push --> review["Fresh AI review (Codex / Claude)"]
-        review -- Clean --> done["Done"]
-        review -- Findings --> issue["Opens 'review' issue (fix next)"]
-    end
-```
-
-Agents do this themselves. By hand, commit one working step at a time on `main`, or in a worktree, each with its test, and reference the ticket in the message ("Refs #41"). Then ship it:
+Agents do this themselves. By hand, commit on `main` and ship:
 
 ```bash
 php artisan shipkit:ship
 ```
 
-It rebases onto `origin/main`, runs `composer ci:check`, and the browser tests when the frontend changed, and pushes only when every check is green. Worktrees of the same clone take turns, so several agents can ship without racing each other. Then it reviews what it pushed with the `review-diff` skill in a fresh read-only session on your machine using the configured runner (`claude` spawns the two reviewer sub-agents; `codex` runs the Standards and Spec axes as two read-only `codex exec` calls; nothing runs in CI). It sets the `shipkit/review` status on the commit, and files any findings as one issue labelled `review`. From a branch, it pushes to `main` and never pushes the branch itself. It also refuses commits that delete, thin, or skip a test `.ai/rules/enforcement.md` pairs with a rule, unless a commit names the test and says why with a `Weakens-check: <TestName> <reason>` trailer, and CI checks the same on every push. It warns when a batch grows past 400 changed lines, or when its oldest commit is more than a day old: ship smaller, and ship at least daily.
+It rebases onto `origin/main`, runs `composer ci:check`, and the browser tests when the frontend changed, and pushes only the commit it checked, only when every check is green. It refuses to ship beside uncommitted files, and commits that delete, thin, or skip a test `.ai/rules/enforcement.md` pairs with a rule, unless one says why with a `Weakens-check: <TestName> <reason>` trailer.
 
-Fix open `review` issues before new work:
-
-```bash
-gh issue list --label review --state open
-```
-
-To review commits yourself, without publishing anything:
+A push that touches sign-in, access, or the workflow, or whose migration could lose data, is then reviewed by a fresh [Codex](https://developers.openai.com/codex) or [Claude Code](https://code.claude.com) session that did not write it. The paths are `shipkit.ship.review_paths` in `config/shipkit.php`; `--review` asks for one on any push, and this on any commits:
 
 ```bash
 php artisan shipkit:review
@@ -533,7 +484,7 @@ php artisan shipkit:review
 
 ### When something breaks
 
-Revert first, then fix forward. A fix is just the next increment:
+Revert first, then fix forward:
 
 ```bash
 git revert <sha>

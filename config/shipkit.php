@@ -56,28 +56,18 @@ return [
     |
     | trunk: the one branch every change is pushed to, with `php artisan shipkit:ship`, read by the
     | `branches` rule, the skills, `shipkit:ship`, `shipkit:review` and `shipkit:doctor`. By default
-    | there are no pull requests: each small increment is checked before the push, reviewed after
-    | it, and deployed once CI passes on the trunk. `php artisan shipkit:doctor --fix` makes it
-    | GitHub's default branch.
+    | there are no branches or pull requests: each change is checked before the push, and deployed
+    | once CI passes on the trunk. `php artisan shipkit:doctor --fix` makes it GitHub's default
+    | branch.
     |
     | production_url: where the deployed app runs, such as https://example.com. The user reviews each
-    | change there after it ships, so agents link to it in their output table.
-    |
-    | require_approval: opt into pre-merge human approval (for compliance or onboarding juniors).
-    | When true, `shipkit:doctor --fix` requires pull request approvals and passing CI checks on the
-    | trunk, and `shipkit:ship` pushes a topic branch and opens or updates a pull request.
-    | approvals: required approving review count when `require_approval` is true.
-    | approval_bypass_actors: optional GitHub ruleset bypass_actors entries (e.g. maintainers who
-    | may still push directly to the trunk while others go through pull request approval).
+    | change there after it ships, so agents link to it when they report.
     |
     */
 
     'workflow' => [
         'trunk' => env('SHIPKIT_TRUNK', 'main'),
         'production_url' => env('SHIPKIT_PRODUCTION_URL'),
-        'require_approval' => (bool) env('SHIPKIT_REQUIRE_APPROVAL', false),
-        'approvals' => (int) env('SHIPKIT_APPROVALS', 1),
-        'approval_bypass_actors' => [],
     ],
 
     /*
@@ -109,9 +99,7 @@ return [
     | (`SHIPKIT_REVIEW_CODEX_MODEL` / `SHIPKIT_REVIEW_CODEX_EFFORT`; set to `null` or `""` to use
     | Codex's built-in defaults).
     | `antigravity` is not supported yet (interactive print-mode sign-in, subprocess hang, and no
-    | output-schema flag). An authoring session never stamps its own work with `shipkit/review`: if
-    | every independent runner fails, `shipkit:review-audit` and `shipkit:doctor` remind you to
-    | backfill once a runner is available.
+    | output-schema flag).
     |
     */
 
@@ -132,23 +120,28 @@ return [
     | Ship
     |--------------------------------------------------------------------------
     |
-    | `php artisan shipkit:ship` integrates the commits on the trunk, or on a short-lived local
-    | branch, into the trunk: it rebases, runs `composer ci:check`, and the browser tests when the
-    | frontend changed, pushes, and then reviews what it pushed. batch_lines: above this many changed lines (lock files and generated files aside) it
-    | warns that the batch is too big to integrate safely. max_age_hours: when the oldest commit
-    | being shipped is older than this, it warns that the work was held back too long. review: `now`
-    | reviews locally right after the push, `ci` leaves the review to `.github/workflows/review.yml`
-    | (funded by a team API key secret), and `later` leaves it to `php artisan shipkit:review`. The
-    | review never blocks the push. review_issue_days: `shipkit:doctor` warns about an open `review`
-    | issue older than this, because review findings are fixed in the next increment; 0 turns it off.
+    | `php artisan shipkit:ship` rebases, runs `composer ci:check`, and the browser tests when the
+    | frontend changed, and pushes. review_paths: a push that changes any of these git paths is then
+    | reviewed in a fresh session, because a mistake there is costly and tests may not show it. So is
+    | a push whose migration drops, renames, or changes a column or table, and any with --review. Add
+    | what the app cannot get wrong, such as app/Actions/Billing. An empty list turns it off.
     |
     */
 
     'ship' => [
-        'batch_lines' => 400,
-        'max_age_hours' => 24,
-        'review' => env('SHIPKIT_SHIP_REVIEW', 'now'),
-        'review_issue_days' => 2,
+        'review_paths' => [
+            '.github/workflows',
+            'app/Actions/AccessControl',
+            'app/Actions/Auth',
+            'app/Actions/Fortify',
+            'app/Http/Middleware',
+            'app/Policies',
+            'app/Providers',
+            'config/auth.php',
+            'config/fortify.php',
+            'config/passport.php',
+            'config/permission.php',
+        ],
     ],
 
     /*

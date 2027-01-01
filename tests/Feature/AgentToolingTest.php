@@ -77,21 +77,11 @@ it('describes the trunk workflow, not pull requests', function () {
     $leftovers = [];
 
     foreach (agentDocuments() as $document) {
-        $relative = Str::after($document, base_path().'/');
-        $inOptInSection = false;
-
         foreach (file($document) ?: [] as $number => $line) {
-            if ($relative === '.ai/rules/trunk-upkeep.md' && preg_match('/^## /', $line) === 1) {
-                $inOptInSection = str_starts_with(trim($line), '## Outside contributors and opt-in approval');
-            }
+            $checked = preg_replace('/\b(?:no|without) (?:branches(?:,| or) )?(?:no )?pull requests\b/i', '', $line) ?? $line;
 
-            $checked = preg_replace('/\b(?:no|without) pull requests\b/i', '', $line) ?? $line;
-            $pattern = $inOptInSection
-                ? '/merge requests?|CODEOWNERS|GitLab/i'
-                : '/\bPRs?\b|pull requests?|merge requests?|CODEOWNERS|GitLab/i';
-
-            if (preg_match($pattern, $checked) === 1) {
-                $leftovers[] = "{$relative}:".($number + 1).': '.trim($line);
+            if (preg_match('/\bPRs?\b|pull requests?|merge requests?|CODEOWNERS|GitLab/i', $checked) === 1) {
+                $leftovers[] = Str::after($document, base_path().'/').':'.($number + 1).': '.trim($line);
             }
         }
     }
@@ -234,7 +224,7 @@ function skillFrontmatter(string $skillFile): ?array
 }
 
 /**
- * Every agent document: the guidelines, rules, agent definitions, issue tracker reference, and skills.
+ * Every agent document: the guidelines, rules, agent definitions, and skills.
  *
  * @return list<string>
  */

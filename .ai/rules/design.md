@@ -6,39 +6,19 @@ paths:
 
 # Design
 
-How a screen looks and behaves. The `js` rule covers which components to build it from.
+An internal page follows the pages beside it. This is for the choices those do not settle.
 
-## Pick a direction before building a public page
+## A new public page
 
-Generated interfaces look alike because a model without a direction falls back to the average of what it has seen. Banning one cliché only moves it to the next, so start from something specific:
+Start from something specific, never the average: name who uses it and the one thing they came to do, follow one reference closely (a page in this app, the brand, or a product the user names), and put the brand into the tokens of `resources/css/app.css`, light and dark. Build with real content, then do one pass that only removes.
 
-1. Name the product, who uses the page, and the one thing they came to do.
-2. Take one reference: a page already in this app, the project's brand, or a product the user names. Follow it closely instead of averaging several. With none, follow the landing page already in this app, and say so when you report.
-3. Put the brand into the tokens of `resources/css/app.css` (colours, `--radius`, `--font-sans`), each with a light and a dark value, so every page follows it.
-4. Build with the real content, then do a separate pass that only removes: anything the page works without goes.
+Leave out what has no reason on this page: cards around everything or inside cards, a centred hero with a pill and three equal cards, made-up numbers, logos, or testimonials, badges and dots that never change, gradients and glows, small uppercase labels over every heading, emoji or sparkles as icons, and elements that fade in on scroll.
 
-An internal page, such as a list or a settings form, needs no direction of its own. It follows the pages beside it.
+## Colour
 
-## Take out what a page does not need
-
-Each of these is a default someone reaches for without a reason. Keep one only when you can say what it does for this page:
-
-- **A card around everything.** Take away its border, background, and shadow: if nothing is lost, it was not a card. Never put a card in a card; group with space, a heading, or one line.
-- **The template landing page:** a centred hero with a pill above the headline and two buttons, then three equal cards of icon, title, and sentence. Let the content decide the layout, and show the product.
-- **Decoration that pretends to be information:** status dots that never change, badges on everything, made-up numbers, charts, testimonials, or logos. Show real data or leave the space out. `welcome` uses a labelled placeholder until there is a real screenshot.
-- **Purple or indigo gradients, glows, glass blur, gradient text,** one recoloured word in a headline, small uppercase labels above every heading, a coloured stripe down the side of a box.
-- **Emoji as icons, and sparkles for anything automatic.** Use a `lucide-react` icon that names the thing.
-- **Motion for its own sake:** elements that fade in on scroll, bounce, or follow the pointer. Motion shows a change of state or where something went.
-
-## Colour comes from the theme
-
-Use the tokens: `text-muted-foreground`, `bg-muted`, `text-success`, `text-destructive`, `border-destructive/20`. `text-destructive` is for errors on the page, and `text-destructive-foreground` only for text on `bg-destructive`. A named Tailwind colour (`text-green-600`) or one written in place (`bg-[#6366f1]`) misses dark mode and a rebrand. A new meaning gets a new token in `:root` and `.dark`, and in `@theme`. Colour never carries a meaning alone: pair it with words or an icon.
-
-`FrontendDesignTest` fails on a colour outside the theme, on gradient text, and on `transition-all`. It also reads the theme itself: text needs 4.5:1 against what it sits on and a focus ring 3:1, in both themes. A token may name a brand colour, as in `--primary: var(--color-brand)`. When it fails, change the token's lightness, not the test. A file that needs a fixed colour, such as a QR code, goes in `shipkit.architecture.design_token_exceptions` with the reason.
+Use the tokens: `text-muted-foreground`, `bg-muted`, `text-success`, `text-destructive`, and `text-destructive-foreground` only on `bg-destructive`. A new meaning gets a token in `:root`, `.dark`, and `@theme`. When the contrast check fails, change the token's lightness. Colour never carries a meaning alone.
 
 ## Fields and errors
-
-Wrap each labelled text control in `FormField` (`@/components/form-field`), which ties the label, hint, and error to it:
 
 ```tsx
 <FormField name="email" label="Email address" error={errors.email}>
@@ -46,40 +26,30 @@ Wrap each labelled text control in `FormField` (`@/components/form-field`), whic
 </FormField>
 ```
 
-- A failed submit moves focus to the first invalid field (`focusFirstErrorAfterSubmit`), so a form never does it itself. A control that is not in a `FormField`, such as a code input, sets `aria-invalid` and `aria-describedby`; `FrontendDesignTest` fails on a named text control without them.
-- An error says what to do, in the label's words: "Enter your email address", not "Invalid input". Keep what the user typed.
-- A placeholder is an example, never the label or a rule the user must remember; that is a `hint`.
-- Set `type`, `autoComplete`, and `inputMode`, and `spellCheck={false}` on emails and codes. Never block paste.
-- Leave the tab order to the page: no `tabIndex` above 0.
+- `FormField` ties label, hint, and error to the control, and a failed submit moves focus by itself. A control outside one sets `aria-invalid` and `aria-describedby`.
+- An error says what to do: "Enter your email address". A placeholder is an example; a rule is a `hint`.
+- Set `type`, `autoComplete`, and `inputMode`, and `spellCheck={false}` on emails and codes.
 
-## Every state of a screen
+## Every state
 
-Design the empty, loading, error, and very long version of a screen along with the full one:
-
-- **Empty:** say what would be here and offer the way to add the first one, when the user may. A filter that hides everything says so.
-- **Loading:** the button keeps its place and says what is happening ("Saving…"). A deferred prop shows a skeleton with the shape of what replaces it.
+- **Empty:** say what would be here and offer to add the first one. A filter that hides everything says so.
+- **Loading:** the button keeps its place ("Saving…"); a deferred prop shows a skeleton of its shape.
 - **Long:** names wrap or truncate without breaking the row; a flex child that truncates needs `min-w-0`.
-- **Destructive:** confirm what cannot be undone, name the thing, and label the button with the verb ("Delete role"), not "OK". What can be undone gets an Undo instead (see Interactions).
-- **Addressable:** search, filters, tabs, and pages live in the URL, so refresh, Back, and a shared link keep them.
-
-A control that does nothing yet is not shown.
+- **Destructive:** confirm what cannot be undone, naming the thing, with the verb on the button.
+- **Addressable:** search, filters, tabs, and pages live in the URL.
 
 ## Interactions
 
-- **Dragging is a shortcut.** Whatever can be dragged can also be done with a button: a list people order by hand has a visible handle, plus "Move up" and "Move down" on each item. Show where the item will land, and announce its new position in a live region. Use pointer events, because the HTML `draggable` attribute does not work by touch. A drag library is a new dependency, so ask first. Uploads use `FileDropzone` (see the `js` rule).
-- **Undo beats "Are you sure?".** An action that can be reversed, such as archiving, happens at once and shows a toast with Undo: in the visit's `onSuccess`, `toast.success('Supplier archived', { action: { label: 'Undo', onClick: restore } })` from `sonner`, with no flash toast from the server as well.
-- **A switch that saves by itself changes at once,** with an Inertia optimistic update; if the server refuses, it goes back and says why. A switch inside a form waits for Save, like the other fields.
-- **The control fits the choice.** On or off is a switch or checkbox. Up to about five options are radio buttons, so all are visible; more are a `Select`; a list too long to scan can be searched.
-- **Fill in what the app knows,** such as the user's name or the last choice, and let them change it.
-- **Repeated work is done in bulk.** Where people act on many rows at a time, the table has checkboxes, and the button names the count: "Archive 12 orders".
+- **Undo beats "Are you sure?".** What can be reversed happens at once, with `toast.success('Supplier archived', { action: { label: 'Undo', onClick: restore } })` from `sonner` in `onSuccess`, and no flash toast as well.
+- **A switch that saves by itself changes at once,** with an Inertia optimistic update. Inside a form it waits for Save.
+- **The control fits the choice:** a switch for on or off, radio buttons up to about five options, a `Select` above that, search when it is too long to scan.
+- **Dragging is a shortcut.** Give each item "Move up" and "Move down" too, announce its new place, and use pointer events, because `draggable` does not work by touch.
+- **Repeated work is done in bulk,** with checkboxes and a button that counts: "Archive 12 orders".
 
 ## Reach and motion
 
-- Everything works by keyboard with a visible focus ring, and nothing sticky covers the focused element. An icon-only button has an `aria-label`. A layout with navigation starts with `SkipLink` and gives its content `id="main-content"`.
-- A pointer target is at least 24 by 24 pixels, and 44 where a page is mostly used by touch.
-- Interactions finish within 200ms or so and animate `transform` and `opacity`. `app.css` cuts CSS motion for people who ask for less; an animation started from JavaScript checks `prefers-reduced-motion` itself.
-- Use `min-h-svh` for a full-height screen, because `100vh` hides content behind a phone's browser bar, and `tabular-nums` for numbers compared down a column.
+Everything works by keyboard. An icon-only button has an `aria-label`. A layout with navigation starts with `SkipLink` and has `id="main-content"`. Targets are at least 24 pixels, 44 on a page mostly used by touch. Motion takes 200ms or so, on `transform` and `opacity`, and one started from JavaScript checks `prefers-reduced-motion`. Use `min-h-svh`, not `100vh`, and `tabular-nums` for numbers in a column.
 
 ## Words
 
-Write to one person, in the fewest words, with the same name for the same thing on every screen. A button says what it does ("Create role"). Leave out "seamless", "effortless", "elevate", "unlock", and "it's not X, it's Y": a sentence that would fit any product says nothing about this one.
+Write to one person in the fewest words, with one name for one thing everywhere. A button says what it does ("Create role").
