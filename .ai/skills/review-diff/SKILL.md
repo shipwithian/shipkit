@@ -104,7 +104,7 @@ Close the report with a `## Findings` section that lists every finding from both
 - **fix-next:** a defect you can show in the code: wrong behaviour, a broken documented rule, or a false statement in guidance.
 - **note:** everything else: a smell, a preference, a possible improvement, or something you could not confirm. Check a doubt by reading the code before reporting it.
 
-Every `fix-first` and `fix-next` costs someone an increment, a full check, and another review, so each one names the file and what goes wrong. When the commits fix an earlier review's findings, check that each fix works and broke nothing, and report only what is wrong with the fix.
+Every `fix-first` and `fix-next` costs someone an increment, a full check, and another review, so each one names the file and what goes wrong. When the commits fix an earlier review's findings, check that each fix works and broke nothing, and report only what is wrong with the fix. Work a commit message says comes later, or that "Refs" an issue leaves open, is not missing.
 
 Then say whether this session wrote any of the commits. If it did, the report is a self-review and cannot serve as the independent one.
 
