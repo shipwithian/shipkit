@@ -57,7 +57,7 @@ A tool is **consequential** when its effect costs money, cannot be undone, or af
 
 - The first call returns a `summary` and a `confirmation_token` and changes nothing.
 - The call with the token acts. The token lasts ten minutes, is bound to the tool, the exact arguments, and the user, and is single-use.
-- Repeating the confirmed call returns the first result without acting again, so a retry never orders twice. The token is the idempotency key. A repeat that arrives while the first is still running answers "still being processed"; the lock lasts at most two minutes, so a crashed worker cannot block its token for longer.
+- Repeating the confirmed call returns the first result without acting again, so a retry never orders twice. The token is the idempotency key. `App\Mcp\Methods\CallToolWhenVerified` answers a repeat before the tool runs, so it still works when acting changed what the tool checks (the record is deleted, the email is now taken) and no tool writes anything for it. The repeat must send the same arguments as the confirmed call, from the same user to the same tool, before the token expires; it runs nothing, so it does not authorize again. A repeat that arrives while the first is still running answers "still being processed"; the lock lasts at most two minutes, so a crashed worker cannot block its token for longer.
 
 The token proves the model saw this exact summary; the human gate is the AI client's own approval prompt for destructive tools. Single use needs a cache every worker shares and that does not evict early (database or Redis), because the lock and the first result live there.
 

@@ -20,7 +20,8 @@ use Laravel\Mcp\ResponseFactory;
  * The first call returns a summary and a `confirmation_token` and changes nothing. The call with
  * the token acts. The token is encrypted, lasts ten minutes, is bound to this tool, the exact
  * arguments, and the user, and is single-use: repeating the confirmed call returns the first
- * result without acting again, so the token is also the idempotency key.
+ * result without acting again, so the token is also the idempotency key. `replay()` answers such a
+ * repeat before the tool runs.
  *
  * This confirms what the model saw. The human gate is the AI client's own approval prompt for
  * destructive tools.
@@ -35,6 +36,39 @@ final class ConsequentialActionConfirmation
 
     /** How long one confirmed call may hold the lock, so a crashed worker blocks its token for at most this. */
     public const int LOCK_SECONDS = 120;
+
+    /**
+     * @param  Request  $call  the call as the client sent it: a tool's own request may have had arguments merged into it
+     */
+    public function __construct(private readonly Request $call) {}
+
+    /**
+     * The first result of a confirmed call sent again exactly as before, or null when this call has
+     * not acted. The server asks before the tool runs, so a repeat gets its answer although acting
+     * changed what the tool would check now, such as the record it deleted. It never acts.
+     *
+     * @param  class-string  $tool
+     */
+    public function replay(string $tool): Response|ResponseFactory|null
+    {
+        $token = $this->call->get('confirmation_token');
+        $nonce = is_string($token) ? ($this->claims($this->call, $tool, $token)['nonce'] ?? null) : null;
+
+        if ($nonce === null) {
+            return null;
+        }
+
+        return $this->whileLocked($nonce, function () use ($nonce): ?ResponseFactory {
+            if (Cache::get("mcp-confirmation:{$nonce}:call") !== $this->fingerprint($this->call->all())) {
+                return null;
+            }
+
+            /** @var array<string, mixed>|null $result */
+            $result = Cache::get("mcp-confirmation:{$nonce}:result");
+
+            return $result === null ? null : Response::structured($result);
+        });
+    }
 
     /**
      * @param  class-string  $tool  the tool asking, so a token for one tool never confirms another
@@ -57,22 +91,37 @@ final class ConsequentialActionConfirmation
 
         $nonce = $this->redeemConfirmationToken($request, $tool, $arguments, $token);
 
-        $lock = Cache::lock("mcp-confirmation:{$nonce}:lock", self::LOCK_SECONDS);
+        return $this->whileLocked($nonce, function () use ($nonce, $act): ResponseFactory {
+            $resultKey = "mcp-confirmation:{$nonce}:result";
 
+            /** @var array<string, mixed>|null $result */
+            $result = Cache::get($resultKey);
+
+            if ($result === null) {
+                $result = ['confirmed' => true, ...$act()];
+                $expiresAt = now()->addMinutes(self::TOKEN_MINUTES);
+                Cache::put($resultKey, $result, $expiresAt);
+                Cache::put("mcp-confirmation:{$nonce}:call", $this->fingerprint($this->call->all()), $expiresAt);
+            }
+
+            return Response::structured($result);
+        });
+    }
+
+    /**
+     * Run the work while holding this confirmation's lock, so a repeat never overtakes the call
+     * that is still acting.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $work
+     * @return TResult|Response
+     */
+    private function whileLocked(string $nonce, Closure $work): mixed
+    {
         try {
-            return $lock->block((int) config('mcp.confirmation_lock_wait_seconds'), function () use ($nonce, $act): ResponseFactory {
-                $resultKey = "mcp-confirmation:{$nonce}:result";
-
-                /** @var array<string, mixed>|null $result */
-                $result = Cache::get($resultKey);
-
-                if ($result === null) {
-                    $result = ['confirmed' => true, ...$act()];
-                    Cache::put($resultKey, $result, now()->addMinutes(self::TOKEN_MINUTES));
-                }
-
-                return Response::structured($result);
-            });
+            return Cache::lock("mcp-confirmation:{$nonce}:lock", self::LOCK_SECONDS)
+                ->block((int) config('mcp.confirmation_lock_wait_seconds'), $work);
         } catch (LockTimeoutException) {
             return Response::error('This action is still being processed. Call again in a moment with the same confirmation_token.');
         }
@@ -99,26 +148,37 @@ final class ConsequentialActionConfirmation
      */
     private function redeemConfirmationToken(Request $request, string $tool, array $arguments, string $token): string
     {
-        try {
-            /** @var array{nonce?: string, tool?: string, user?: int|string|null, arguments?: string, expires_at?: int} $claims */
-            $claims = (array) json_decode(Crypt::decryptString($token), true);
-        } catch (DecryptException) {
-            $claims = [];
-        }
+        $claims = $this->claims($request, $tool, $token);
 
-        $valid = ($claims['tool'] ?? null) === $tool
-            && ($claims['user'] ?? null) === $request->user()?->getAuthIdentifier()
-            && ($claims['arguments'] ?? null) === $this->fingerprint($arguments)
-            && ($claims['expires_at'] ?? 0) >= now()->getTimestamp()
-            && is_string($claims['nonce'] ?? null);
-
-        if (! $valid) {
+        if ($claims === null || $claims['arguments'] !== $this->fingerprint($arguments)) {
             throw ValidationException::withMessages([
                 'confirmation_token' => 'This confirmation_token is invalid, expired, or was issued for different details. Call the tool again without a token to get a new summary, show it to the user, and confirm with the new token.',
             ]);
         }
 
-        return (string) $claims['nonce'];
+        return $claims['nonce'];
+    }
+
+    /**
+     * What the token says, or null when it is forged, expired, or issued to another tool or user.
+     *
+     * @return array{nonce: string, arguments: string|null}|null
+     */
+    private function claims(Request $request, string $tool, string $token): ?array
+    {
+        try {
+            /** @var array{nonce?: string, tool?: string, user?: int|string|null, arguments?: string, expires_at?: int} $claims */
+            $claims = (array) json_decode(Crypt::decryptString($token), true);
+        } catch (DecryptException) {
+            return null;
+        }
+
+        $valid = ($claims['tool'] ?? null) === $tool
+            && ($claims['user'] ?? null) === $request->user()?->getAuthIdentifier()
+            && ($claims['expires_at'] ?? 0) >= now()->getTimestamp()
+            && is_string($claims['nonce'] ?? null);
+
+        return $valid ? ['nonce' => (string) $claims['nonce'], 'arguments' => $claims['arguments'] ?? null] : null;
     }
 
     /**
