@@ -495,7 +495,8 @@ function fakeShip(array $overrides = []): void
     Process::fake([
         'git rev-parse --path-format=absolute --git-common-dir' => Process::result(shipGitDirectory()."\n"),
         'git rev-parse --abbrev-ref HEAD' => Process::result("main\n"),
-        'git status --porcelain --untracked-files=no' => Process::result(),
+        'git rev-parse --path-format=absolute --git-path rebase-merge --git-path rebase-apply' => Process::result(),
+        'git status --porcelain --untracked-files=all' => Process::result(),
         "git fetch --quiet origin 'main'" => Process::result(),
         "git rebase --quiet 'origin/main'" => Process::result(),
         "git rev-list --count 'origin/main..HEAD'" => Process::result("2\n"),

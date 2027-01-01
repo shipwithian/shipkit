@@ -7,22 +7,30 @@ use App\Console\Commands\Concerns\ReadsGitHubRepository;
 use App\Console\Commands\Concerns\ReadsStringOptions;
 use App\Console\Commands\Concerns\RunsGit;
 use App\Support\Review\ReviewRunners;
+use App\Support\Ship\CheckOutput;
+use App\Support\Ship\ShipFailed;
 use App\Support\Ship\ShipLock;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Illuminate\Contracts\Process\ProcessResult;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Process\ExecutableFinder;
 
 /**
  * Integrates the commits on the trunk, or on a short-lived local branch, the one way a change
  * reaches the trunk: wait for any other session of this clone that is shipping, rebase onto the
- * trunk, run every check with `composer ci:check`, push to the trunk, then review what was pushed. A branch is never pushed as a branch. The checks are the
- * gate, so a red check pushes nothing. The review is feedback, not a gate: it runs after the push,
- * and its findings are fixed in the next increment. CI on the trunk then decides the deploy.
+ * trunk, run every check with `composer ci:check`,
+ * push to the trunk, then review what was pushed. A branch is never pushed as a branch. The checks
+ * are the gate, so a red check pushes nothing. The review is feedback, not a gate: it runs after the
+ * push, and its findings are fixed in the next increment. CI on the trunk then decides the deploy.
+ *
+ * Exit codes: 0 shipped, or nothing to ship; 1 any other failure, such as uncommitted changes or a
+ * missing tool; 2 the commits conflict with the trunk; 3 a check is red; 4 another session held the
+ * ship lock too long; 5 the push was refused. Nothing reached the trunk unless it is 0.
  */
 #[Signature('shipkit:ship
     {--review= : now reviews locally right after the push, ci leaves it to GitHub Actions, later leaves it to shipkit:review; shipkit.ship.review by default}
@@ -46,7 +54,7 @@ class ShipCommand extends Command
     ];
 
     /**
-     * How long `composer ci:check` may run, in seconds.
+     * How long each check command may run, in seconds.
      */
     public const int CHECK_TIMEOUT = 3600;
 
@@ -54,6 +62,11 @@ class ShipCommand extends Command
      * How long to wait for other sessions to finish shipping, in seconds.
      */
     public const int LOCK_TIMEOUT = 3600;
+
+    /**
+     * How many untracked files to name before only counting the rest.
+     */
+    private const int LISTED_FILES = 20;
 
     private const string DESTRUCTIVE_SCHEMA_CHANGE = '/->(?:dropColumn|renameColumn|dropSoftDeletes\\w*|dropTimestamps\\w*|dropMorphs|change)\\(|Schema::(?:drop|dropIfExists|rename)\\(/';
 
@@ -115,7 +128,7 @@ class ShipCommand extends Command
                 $base = trim($this->git('rev-parse '.escapeshellarg("origin/{$trunk}"), "reading origin/{$trunk}"));
 
                 if (! $this->push($trunk)) {
-                    throw new RuntimeException("{$trunk} moved again while checking. Run shipkit:ship again.");
+                    throw new ShipFailed("{$trunk} moved again while checking. Run shipkit:ship again.", ShipFailed::PUSH_REFUSED);
                 }
 
                 $count = (int) trim($this->git("rev-list --count {$base}..HEAD", 'counting the pushed commits'));
@@ -125,7 +138,7 @@ class ShipCommand extends Command
         } catch (RuntimeException $exception) {
             $this->components->error($exception->getMessage());
 
-            return self::FAILURE;
+            return $exception instanceof ShipFailed ? $exception->exitCode : self::FAILURE;
         } finally {
             $lock->release();
         }
@@ -204,7 +217,7 @@ class ShipCommand extends Command
         $push = Process::run('git push --quiet --force-with-lease -u origin '.escapeshellarg($branch));
 
         if ($push->failed()) {
-            throw new RuntimeException("The push of branch `{$branch}` failed: ".trim($push->errorOutput()));
+            throw new ShipFailed("The push of branch `{$branch}` failed: ".trim($push->errorOutput()), ShipFailed::PUSH_REFUSED);
         }
 
         [$prNumber, $prUrl, $created] = $this->openOrFindPullRequest($repository, $trunk, $branch);
@@ -276,21 +289,43 @@ class ShipCommand extends Command
     /**
      * The branch being shipped: the trunk, or a short-lived local branch whose commits go to it.
      *
-     * @throws RuntimeException when HEAD is detached or the working tree has uncommitted changes
+     * @throws RuntimeException when HEAD is detached, or the working tree has uncommitted or untracked files
      */
     private function ensureReady(): string
     {
         $branch = trim($this->git('rev-parse --abbrev-ref HEAD', 'reading the current branch'));
 
         if ($branch === 'HEAD') {
-            throw new RuntimeException('HEAD is detached. Check out the trunk, or a branch, and commit there.');
+            throw new RuntimeException($this->isRebasing()
+                ? 'A rebase is in progress. Resolve its conflicts and run `git rebase --continue`, or undo it with `git rebase --abort`, then ship again.'
+                : 'HEAD is detached. Check out the trunk, or a branch, and commit there.');
         }
 
-        if (trim($this->git('status --porcelain --untracked-files=no', 'reading the working tree')) !== '') {
+        $changes = array_filter(explode("\n", $this->git('status --porcelain --untracked-files=all', 'reading the working tree')));
+        $untracked = array_filter($changes, fn (string $change): bool => str_starts_with($change, '?? '));
+
+        if (count($changes) > count($untracked)) {
             throw new RuntimeException('The working tree has uncommitted changes. Commit them, or stash them, first: only commits are shipped.');
         }
 
+        if ($untracked !== []) {
+            $files = implode(', ', array_map(fn (string $change): string => substr($change, 3), array_slice($untracked, 0, self::LISTED_FILES)));
+            $more = count($untracked) > self::LISTED_FILES ? ', and '.(count($untracked) - self::LISTED_FILES).' more' : '';
+
+            throw new RuntimeException("These files are not in git: {$files}{$more}. The checks would pass with them here and fail without them on the trunk. Commit, ignore, or delete them, then ship again.");
+        }
+
         return $branch;
+    }
+
+    /**
+     * Whether a rebase stopped halfway, which also leaves HEAD detached.
+     */
+    private function isRebasing(): bool
+    {
+        $directories = $this->gitOrNull('rev-parse --path-format=absolute --git-path rebase-merge --git-path rebase-apply') ?? '';
+
+        return array_any(explode("\n", trim($directories)), fn (string $directory): bool => is_dir($directory));
     }
 
     /**
@@ -383,7 +418,7 @@ class ShipCommand extends Command
         if ($rebase->failed()) {
             Process::run('git rebase --abort');
 
-            throw new RuntimeException("Your commits conflict with origin/{$trunk}, so nothing was shipped and the rebase was undone. Run `git pull --rebase origin {$trunk}`, resolve the conflicts, and ship again.");
+            throw new ShipFailed("Your commits conflict with origin/{$trunk}, so nothing was shipped and the rebase was undone. Run `git pull --rebase origin {$trunk}`, resolve the conflicts, and ship again.", ShipFailed::CONFLICT);
         }
     }
 
@@ -457,18 +492,43 @@ class ShipCommand extends Command
     private function check(string $trunk): void
     {
         $this->components->info('Running every check (composer ci:check).');
-
-        $result = Process::timeout(self::CHECK_TIMEOUT)->env($this->withoutLoadedEnvironment())->run('composer ci:check');
-
-        if ($result->failed()) {
-            $this->line($this->tail($result));
-
-            throw new RuntimeException('A check failed, so nothing was pushed. Fix it, commit, and ship again.');
-        }
+        $this->runCheck('composer ci:check', 'ship-ci-check.log');
 
         if ($this->call('shipkit:checks', ['range' => "origin/{$trunk}..HEAD"]) !== self::SUCCESS) {
-            throw new RuntimeException('These commits weaken a protected test, so nothing was pushed.');
+            throw new ShipFailed('These commits weaken a protected test, so nothing was pushed.', ShipFailed::CHECK_FAILED);
         }
+    }
+
+    /**
+     * Run one check command, silent when it passes.
+     *
+     * @throws RuntimeException when it fails
+     */
+    private function runCheck(string $command, string $log): void
+    {
+        $result = Process::timeout(self::CHECK_TIMEOUT)->env($this->withoutLoadedEnvironment())->run($command);
+
+        if ($result->successful()) {
+            return;
+        }
+
+        $this->showFailure($result->output(), $result->errorOutput(), $log);
+
+        throw new ShipFailed("A check failed (`{$command}`), so nothing was pushed. Fix it, commit, and ship again.", ShipFailed::CHECK_FAILED);
+    }
+
+    /**
+     * Print the part of a command's output that says what failed, and where the rest is.
+     */
+    private function showFailure(string $output, string $errorOutput, string $log): void
+    {
+        $path = storage_path("logs/{$log}");
+        File::ensureDirectoryExists(dirname($path));
+        File::put($path, $output."\n".$errorOutput);
+
+        $this->line(OutputFormatter::escape(CheckOutput::failure($output, $errorOutput)));
+        $this->newLine();
+        $this->line("Full output: {$path}");
     }
 
     /**
@@ -484,17 +544,11 @@ class ShipCommand extends Command
             return true;
         }
 
-        if (preg_match('/\b(rejected|fetch first|non-fast-forward)\b/', $push->errorOutput()) === 1) {
+        // A ruleset or hook refuses with "[remote rejected]", which rebasing again would not fix.
+        if (preg_match('/^\s*! \[rejected\].*\((?:fetch first|non-fast-forward)\)/m', $push->errorOutput()) === 1) {
             return false;
         }
 
-        throw new RuntimeException("The push to {$trunk} failed: ".trim($push->errorOutput()));
-    }
-
-    private function tail(ProcessResult $result): string
-    {
-        $lines = explode("\n", trim($result->output()."\n".$result->errorOutput()));
-
-        return implode("\n", array_slice($lines, -30));
+        throw new ShipFailed("The push to {$trunk} failed: ".trim($push->errorOutput()), ShipFailed::PUSH_REFUSED);
     }
 }

@@ -5,8 +5,10 @@ use App\Support\Ship\ShipLock;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Process\FakeProcessResult;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Sleep;
+use Illuminate\Support\Str;
 
 uses(TestCase::class);
 
@@ -54,6 +56,11 @@ beforeEach(function () {
         'shipkit.review.fallback' => 'codex',
     ]);
     shipWithout();
+    app()->useStoragePath(storage_path('framework/testing/ship-'.Str::uuid()));
+});
+
+afterEach(function () {
+    File::deleteDirectory(storage_path());
 });
 
 it('checks, pushes, then reviews what it pushed', function () {
@@ -101,8 +108,28 @@ it('refuses a detached HEAD or uncommitted changes', function (Closure $override
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
 })->with([
     'a detached HEAD' => [fn (): array => ['git rev-parse --abbrev-ref HEAD' => Process::result("HEAD\n")], 'HEAD is detached'],
-    'uncommitted changes' => [fn (): array => ['git status --porcelain --untracked-files=no' => Process::result(" M app/Models/Order.php\n")], 'uncommitted changes'],
+    'uncommitted changes' => [fn (): array => ['git status --porcelain --untracked-files=all' => Process::result(" M app/Models/Order.php\n")], 'uncommitted changes'],
 ]);
+
+it('refuses untracked files, which the checks would see and the push would leave out', function () {
+    fakeShip(['git status --porcelain --untracked-files=all' => Process::result("?? app/Models/Invoice.php\n?? \"notes to self.txt\"\n")]);
+
+    expect(Artisan::call('shipkit:ship'))->toBe(1)
+        ->and(Artisan::output())->toContain('app/Models/Invoice.php')->toContain('notes to self.txt');
+
+    Process::assertNotRan('composer ci:check');
+});
+
+it('says how to finish or undo a rebase that is in progress', function () {
+    File::ensureDirectoryExists(storage_path('rebase-merge'));
+    fakeShip([
+        'git rev-parse --abbrev-ref HEAD' => Process::result("HEAD\n"),
+        'git rev-parse --path-format=absolute --git-path rebase-merge --git-path rebase-apply' => Process::result(storage_path('rebase-merge')."\n".storage_path('rebase-apply')."\n"),
+    ]);
+
+    expect(Artisan::call('shipkit:ship'))->toBe(1)
+        ->and(Artisan::output())->toContain('git rebase --continue')->toContain('git rebase --abort')->not->toContain('HEAD is detached');
+});
 
 it('refuses to ship, before checking or pushing anything, when the review could not run', function (Closure $setUp, string $message) {
     fakeShip($setUp());
@@ -222,6 +249,42 @@ it('pushes nothing when a check fails', function () {
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'git push'));
 });
 
+it('shows only what failed, and keeps the full output in a file', function () {
+    $passed = '{"tool":"phpstan","result":"passed","errors":0}';
+    $failed = '{"tool":"pest","result":"failed","tests":2,"passed":1,"failed":1,"failures":[{"test":"OrderTotalTest::it_adds_up","file":"'.base_path('tests/OrderTotalTest.php').'","line":12,"message":"Expected <info>3</info>."}]}';
+    fakeShip(['composer ci:check' => Process::result("pass: All 205 files are correctly formatted\n{$passed}{$failed}\n", 'Script @test was called via ci:check', 1)]);
+
+    Artisan::call('shipkit:ship');
+
+    $log = storage_path('logs/ship-ci-check.log');
+    expect(Artisan::output())
+        ->toContain("FAILED OrderTotalTest::it_adds_up\n  at tests/OrderTotalTest.php:12\n  Expected <info>3</info>.")
+        ->toContain("Full output: {$log}")
+        ->not->toContain('correctly formatted')
+        ->not->toContain('phpstan')
+        ->and(File::get($log))->toContain('correctly formatted')->toContain('phpstan')->toContain('was called via ci:check');
+});
+
+it('prints nothing of the checks when they pass', function () {
+    fakeShip(['composer ci:check' => Process::result('All checks passed.')]);
+
+    expect(Artisan::call('shipkit:ship'))->toBe(0)
+        ->and(Artisan::output())->not->toContain('All checks passed.');
+});
+
+it('exits with a code that says what went wrong', function (Closure $overrides, int $exitCode) {
+    fakeShip($overrides());
+
+    expect(Artisan::call('shipkit:ship'))->toBe($exitCode);
+})->with([
+    'a conflict' => [fn (): array => ["git rebase --quiet 'origin/main'" => Process::result('', 'CONFLICT', 1)], 2],
+    'a red check' => [fn (): array => ['composer ci:check' => Process::result('', 'FAILED', 1)], 3],
+    'a weakened test' => [fn (): array => ["git show 'HEAD:tests/ArchitectureTest.php'" => Process::result('', 'fatal', 128), "git log --format=%B 'origin/main..HEAD'" => Process::result("Tidy\n")], 3],
+    'a refused push' => [fn (): array => ["git push --quiet origin 'HEAD:main'" => Process::result('', 'remote: Permission denied', 1)], 5],
+    'a trunk that keeps moving' => [fn (): array => ["git push --quiet origin 'HEAD:main'" => Process::result('', ' ! [rejected]        HEAD -> main (non-fast-forward)', 1)], 5],
+    'anything else' => [fn (): array => ["git fetch --quiet origin 'main'" => Process::result('', 'offline', 128)], 1],
+]);
+
 it('pushes nothing when the commits weaken a protected test', function () {
     fakeShip([
         "git show 'HEAD:tests/ArchitectureTest.php'" => Process::result('', 'fatal: does not exist', 128),
@@ -311,6 +374,16 @@ it('fails, with nothing pushed, when the push fails for another reason', functio
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'claude -p '));
 });
 
+it('shows why a ruleset or hook refused the push, instead of rebasing again', function () {
+    fakeShip(["git push --quiet origin 'HEAD:main'" => Process::result('', "remote: GH013: Repository rule violations found\n ! [remote rejected] HEAD -> main (push declined due to repository rule violations)\nerror: failed to push some refs", 1)]);
+
+    $this->artisan('shipkit:ship')
+        ->expectsOutputToContain('GH013: Repository rule violations found')
+        ->assertFailed();
+
+    Process::assertRanTimes("git rebase --quiet 'origin/main'", 1);
+});
+
 it('waits while another worktree is shipping, then ships', function () {
     fakeShip();
     $other = new ShipLock;
@@ -331,7 +404,7 @@ it('waits while another worktree is shipping, then ships', function () {
         ->assertSuccessful();
 
     expect($waited)->toBeTrue();
-    Process::assertRanTimes('git status --porcelain --untracked-files=no', 2);
+    Process::assertRanTimes('git status --porcelain --untracked-files=all', 2);
 });
 
 it('gives up, with nothing checked or pushed, when the other session never finishes', function () {
@@ -343,7 +416,7 @@ it('gives up, with nothing checked or pushed, when the other session never finis
     try {
         $this->artisan('shipkit:ship')
             ->expectsOutputToContain('Another session is still shipping')
-            ->assertFailed()
+            ->assertExitCode(4)
             ->run();
     } finally {
         $other->release();

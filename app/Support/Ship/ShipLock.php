@@ -49,7 +49,7 @@ class ShipLock
             if ($waited >= $timeout) {
                 fclose($handle);
 
-                throw new RuntimeException('Another session is still shipping, so nothing was checked or pushed. Run shipkit:ship again when it is done.');
+                throw new ShipFailed('Another session is still shipping, so nothing was checked or pushed. Run shipkit:ship again when it is done.', ShipFailed::LOCK_TIMED_OUT);
             }
 
             Sleep::for(1)->second();
