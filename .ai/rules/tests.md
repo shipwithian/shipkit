@@ -29,6 +29,10 @@ Within each action, order cases as guest, forbidden, validation, success, then i
 
 For every bug fix and every change to an invariant (an `ensure...()` method, a guard, a pivot rule, or a multi-model rule in an Action): revert only the production change, run the test, and see it fail for the expected reason; restore the change and see it pass. Name the test and that failure in the commit message. The review treats a missing record as `fix-first`.
 
+## Create records with factories
+
+Use the model's factory and its states (`User::factory()->unverified()`) before setting attributes by hand.
+
 ## Keep shared helpers in Pest.php
 
 Helpers used by more than one file belong in `tests/Pest.php`. Do not leave placeholder helpers or expectations.

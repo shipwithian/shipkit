@@ -57,7 +57,7 @@ Wrap each labelled text control in `FormField` (`@/components/form-field`), whic
 Design the empty, loading, error, and very long version of a screen along with the full one:
 
 - **Empty:** say what would be here and offer the way to add the first one, when the user may. A filter that hides everything says so.
-- **Loading:** the button keeps its place and says what is happening ("Saving…"). A skeleton has the shape of what replaces it.
+- **Loading:** the button keeps its place and says what is happening ("Saving…"). A deferred prop shows a skeleton with the shape of what replaces it.
 - **Long:** names wrap or truncate without breaking the row; a flex child that truncates needs `min-w-0`.
 - **Destructive:** confirm what cannot be undone, name the thing, and label the button with the verb ("Delete role"), not "OK". What can be undone gets an Undo instead (see Interactions).
 - **Addressable:** search, filters, tabs, and pages live in the URL, so refresh, Back, and a shared link keep them.

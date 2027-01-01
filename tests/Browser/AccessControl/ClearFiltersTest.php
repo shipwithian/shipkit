@@ -30,7 +30,7 @@ it('clears the search and the role of the users list together', function () {
 
     visit(route('users.index', ['search' => 'matches-nothing', 'role' => $role->id]))
         ->click('role=button[name="Clear filters"]')
-        ->assertPresent("role=cell[name=/{$admin->email}/]")
+        ->assertPresent('role=cell[name=/'.preg_quote($admin->email, '/').'/]')
         ->assertSeeIn('role=combobox[name="All roles"]', 'All roles')
         ->assertScript('window.location.search', '');
 });

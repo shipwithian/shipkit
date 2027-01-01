@@ -5,6 +5,10 @@ paths:
 
 # Routes
 
+## Link by route name
+
+Build links to other pages with `route()` in PHP and the Wayfinder functions from `@/routes` or `@/actions` in the frontend, never a written-out path.
+
 ## Keep permission checks out of route middleware
 
 Retain authentication and verification middleware on protected routes, but do not add permission middleware. Controllers invoke policies for authorization.

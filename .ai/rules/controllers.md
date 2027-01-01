@@ -35,4 +35,4 @@ return Inertia::render('products/show', new ProductShowProps(...))
     ));
 ```
 
-`app.blade.php` writes the tags on the server, because those apps do not run the page's scripts; a tag in the page's `<Head>` never reaches them. A page behind sign-in, an invite, or a private link gets no preview: its title and picture would show to everyone in the chat. `tests/Feature/LinkPreviewTest.php` covers the landing page and that other pages have none.
+`app.blade.php` writes the tags on the server, because those apps do not run the page's scripts; a tag in the page's `<Head>` never reaches them. A page behind sign-in, an invite, or a private link gets no preview: its title and picture would show to everyone in the chat. `tests/Feature/LinkPreviewTest.php` covers the landing page, and that an invite and a signed-in page have none; which pages may have one is for review.
