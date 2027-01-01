@@ -192,6 +192,23 @@ it('ships a short-lived branch to the trunk, and moves the local trunk up to it'
     Process::assertRan("git branch -f 'main' HEAD");
 });
 
+it('moves the checkout new sessions start from, when the trunk is checked out there', function () {
+    fakeShip([
+        'git rev-parse --abbrev-ref HEAD' => Process::result("order-total\n"),
+        "git merge-base --is-ancestor 'main' HEAD" => Process::result(),
+        'git worktree list --porcelain' => Process::result('worktree '.base_path()."\nHEAD ".SHIP_BASE."\nbranch refs/heads/main\n"),
+        'git status --porcelain --untracked-files=no' => Process::result(),
+        "git merge --ff-only --quiet '".SHIP_END."'" => Process::result(),
+        "git diff --name-only '".SHIP_END."' '".SHIP_END."'" => Process::result("app/Models/Order.php\n"),
+    ]);
+
+    $this->artisan('shipkit:ship')
+        ->expectsOutputToContain('Moved main, checked out in')
+        ->assertSuccessful();
+
+    Process::assertNotRan("git branch -f 'main' HEAD");
+});
+
 it('leaves a local trunk that has its own commits alone', function () {
     fakeShip([
         'git rev-parse --abbrev-ref HEAD' => Process::result("order-total\n"),

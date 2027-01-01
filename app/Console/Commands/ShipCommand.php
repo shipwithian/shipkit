@@ -10,6 +10,7 @@ use App\Support\Review\ReviewRunners;
 use App\Support\Ship\CheckOutput;
 use App\Support\Ship\ShipFailed;
 use App\Support\Ship\ShipLock;
+use App\Support\Ship\TrunkCheckout;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -416,16 +417,30 @@ class ShipCommand extends Command
 
     /**
      * After shipping from a branch, move the local trunk up to what was pushed, but only when that
-     * is a fast-forward and the trunk is not checked out in another worktree.
+     * is a fast-forward. Where it is checked out, that checkout moves with it, unless it has changes.
      */
     private function catchUpTrunk(string $trunk, string $branch): void
     {
-        $trunkMoved = Process::run('git merge-base --is-ancestor '.escapeshellarg($trunk).' HEAD')->successful()
-            && Process::run('git branch -f '.escapeshellarg($trunk).' HEAD')->successful();
+        $shipped = "`{$branch}` is fully shipped: delete it, or keep committing on it and ship again today.";
 
-        $this->components->info($trunkMoved
-            ? "Moved {$trunk} up to it. `{$branch}` is fully shipped: delete it, or keep committing on it and ship again today."
-            : "Left the local {$trunk} as it is (it has its own commits, or is checked out elsewhere): run `git pull --rebase origin {$trunk}` there. `{$branch}` is fully shipped.");
+        if (Process::run('git merge-base --is-ancestor '.escapeshellarg($trunk).' HEAD')->successful()) {
+            $checkout = (new TrunkCheckout($trunk, $this->withoutLoadedEnvironment()))->moveTo(trim($this->git('rev-parse HEAD', 'reading the pushed commit')));
+
+            if ($checkout !== null) {
+                $this->components->info("Moved {$trunk}, checked out in {$checkout['path']}, up to it. {$shipped}");
+                array_map($this->components->warn(...), $checkout['notes']);
+
+                return;
+            }
+
+            if (Process::run('git branch -f '.escapeshellarg($trunk).' HEAD')->successful()) {
+                $this->components->info("Moved {$trunk} up to it. {$shipped}");
+
+                return;
+            }
+        }
+
+        $this->components->warn("Left the local {$trunk} as it is, because it has commits or changes of its own. New sessions start from that older copy until you run `git pull --rebase origin {$trunk}` there. {$shipped}");
     }
 
     /**
