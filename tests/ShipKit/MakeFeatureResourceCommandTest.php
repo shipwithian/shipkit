@@ -56,7 +56,8 @@ it('writes the whole feature, with nothing left to fill in', function () {
         ->and(file_get_contents($this->scratchPath.'/.ai/rules/features/rentals.md'))
         ->toContain("- 'app/Models/EquipmentItem.php'")
         ->toContain("- 'resources/js/pages/equipment-items/**'")
-        ->toContain('- Actions: `CreateEquipmentItemAction`');
+        ->toContain('- Actions: `CreateEquipmentItemAction`')
+        ->toContain('`delete_equipment_item` is consequential');
 });
 
 it('overwrites nothing when part of the feature exists', function () {

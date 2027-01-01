@@ -265,7 +265,7 @@ class MakeFeatureResourceCommand extends Command
             '/^- Actions: none yet\.$/m' => '- Actions: `Create{{ Model }}Action`, `Update{{ Model }}Action`, `Delete{{ Model }}Action`.',
             '/^- Queries: none yet\.$/m' => '- Queries: `{{ Model }}ListQuery` (search, 10 to a page), `{{ Model }}FindQuery`.',
             '/^_None decided yet\..*$/m' => '- `viewAny`, `create`, `update`, and `delete` on `{{ Model }}Policy`: `{{ Enum }}::{{ Case }}`.',
-            '/^_None listed yet\..*$/m' => '- `list_{{ snakes }}`, `create_{{ snake }}`, `update_{{ snake }}`, and `delete_{{ snake }}` (consequential).',
+            '/^_None listed yet\..*$/m' => '- `list_{{ snakes }}`, `create_{{ snake }}`, and `update_{{ snake }}` act at once; `delete_{{ snake }}` is consequential, so it asks for confirmation.',
         ];
 
         foreach ($sections as $from => $to) {
