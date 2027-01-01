@@ -135,8 +135,8 @@ class ReviewCommand extends Command
 
     /**
      * Try each installed runner in priority order, printing an explicit warning with the failure
-     * reason before falling back to the next independent runner. One that hit its usage limit in the
-     * last hour goes last.
+     * reason before falling back to the next independent runner. One still at its usage limit
+     * goes last.
      *
      * @param  non-empty-list<ReviewRunner>  $available
      * @param  array<string, string>  $material
@@ -151,7 +151,7 @@ class ReviewCommand extends Command
         $available = $limits->limitedLast($gitDirectory, $available);
 
         if ($available[0] !== $preferred) {
-            $this->components->info("{$preferred->label()} hit its usage limit in the last hour, so starting with {$available[0]->label()}.");
+            $this->components->info("{$preferred->label()} is at its usage limit, so starting with {$available[0]->label()}.");
         }
 
         foreach ($available as $index => $runner) {

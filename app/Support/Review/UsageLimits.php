@@ -2,11 +2,13 @@
 
 namespace App\Support\Review;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\File;
+use Throwable;
 
 /**
- * Remembers for an hour that a runner hit its usage limit, so the next reviews start with one that
- * can answer. Each marker is a file in the git directory every worktree of a clone shares.
+ * Remembers that a runner hit its usage limit, until the time its message gives or else for an hour,
+ * so the next reviews start with one that can answer. Each marker is a file in the git directory every worktree of a clone shares.
  */
 class UsageLimits
 {
@@ -22,7 +24,7 @@ class UsageLimits
     public function record(string $gitDirectory, ReviewRunner $runner, string $failure): void
     {
         if (preg_match(self::LIMIT, $failure) === 1 && is_dir($gitDirectory)) {
-            File::put($this->path($gitDirectory, $runner), '');
+            File::put($this->path($gitDirectory, $runner), (string) $this->resetsAt($failure)->getTimestamp());
         }
     }
 
@@ -44,7 +46,29 @@ class UsageLimits
     {
         $path = $this->path($gitDirectory, $runner);
 
-        return is_file($path) && File::lastModified($path) > now()->subMinutes(self::REMEMBERED_MINUTES)->getTimestamp();
+        return is_file($path) && (int) File::get($path) > now()->getTimestamp();
+    }
+
+    /**
+     * When the message says the limit ends, such as "try again at Jan 9th, 2027 7:47 PM", but at most
+     * a month from now, so a misread date cannot retire a runner.
+     */
+    private function resetsAt(string $failure): CarbonImmutable
+    {
+        $now = CarbonImmutable::now();
+        $fallback = $now->addMinutes(self::REMEMBERED_MINUTES);
+
+        if (preg_match('/try again at ([A-Z][a-z]{2,8} \d{1,2}(?:st|nd|rd|th)?, \d{4} \d{1,2}:\d{2} [AP]M)/', $failure, $match) !== 1) {
+            return $fallback;
+        }
+
+        try {
+            $resetsAt = CarbonImmutable::parse((string) preg_replace('/(?<=\d)(?:st|nd|rd|th)/', '', $match[1]), date_default_timezone_get());
+        } catch (Throwable) {
+            return $fallback;
+        }
+
+        return $resetsAt->isAfter($now) ? $resetsAt->min($now->addMonth()) : $fallback;
     }
 
     private function path(string $gitDirectory, ReviewRunner $runner): string

@@ -209,7 +209,7 @@ it('tries claude first and falls back to codex with an explicit warning when cla
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END.' -f state=success '));
 });
 
-it('goes straight to the fallback for an hour after the primary hit its usage limit', function (string $failure, int $minutesLater, int $claudeRuns) {
+it('goes straight to the fallback until the limit the primary hit should be over', function (string $failure, int $minutesLater, int $claudeRuns) {
     programsInstalled(['gh', 'claude', 'codex']);
     fakeReview(overrides: [
         'claude -p *' => Process::result('', $failure, 1),
@@ -227,6 +227,8 @@ it('goes straight to the fallback for an hour after the primary hit its usage li
     'soon after the limit' => ["You've hit your 5-hour limit", 30, 1],
     'over an hour later' => ["You've hit your usage limit.", 61, 2],
     'after another failure' => ['Connection refused', 30, 2],
+    'before the time the message gives' => ['You\'ve hit your usage limit. Try again or try again at '.now()->addDays(8)->format('M jS, Y g:i A').'.', 7 * 24 * 60, 1],
+    'after the time the message gives' => ['You\'ve hit your usage limit, try again at '.now()->addDays(8)->format('M jS, Y g:i A').'.', 9 * 24 * 60, 2],
 ]);
 
 it('still tries a runner that hit its limit when the others fail', function () {
