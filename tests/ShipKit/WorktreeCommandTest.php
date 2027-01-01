@@ -90,6 +90,70 @@ it('carries over how the project ships, and none of its other settings', functio
         ->and(substr_count(File::get(worktreePath('orders-export').'/.env'), 'SHIPKIT_TRUNK='))->toBe(1);
 });
 
+it('gives each worktree its own dev server port and session cookie, numbered as verify-app numbers it', function () {
+    File::put('.env.example', "APP_URL=http://localhost:8000\nDB_CONNECTION=sqlite\n");
+    projectGit('commit -qam url');
+    projectGit('push -q origin main');
+
+    $settings = [];
+
+    foreach (['first', 'second'] as $name) {
+        $this->artisan("shipkit:worktree {$name}")->assertSuccessful()->run();
+
+        $id = (int) Process::run('printf %s '.escapeshellarg(worktreePath($name)).' | cksum')->output();
+        $port = WorktreeCommand::FIRST_PORT + $id % 1000;
+        $settings[] = $environment = File::get(worktreePath($name).'/.env');
+
+        expect($environment)
+            ->toContain("APP_URL=http://localhost:{$port}\n")
+            ->toContain("SERVER_PORT={$port}\n")
+            ->toContain("SESSION_COOKIE={$name}-{$id}-session\n")
+            ->and(substr_count($environment, 'APP_URL='))->toBe(1);
+    }
+
+    expect($settings[0])->not->toBe($settings[1]);
+});
+
+it('warns when the worktree would share a cache or queue server with others', function (string $setting, bool $warns) {
+    File::put('.env.example', "DB_CONNECTION=sqlite\n{$setting}\n");
+    projectGit('commit -qam cache');
+    projectGit('push -q origin main');
+
+    $command = $this->artisan('shipkit:worktree orders-export');
+
+    $warns
+        ? $command->expectsOutputToContain('REDIS_PREFIX')
+        : $command->doesntExpectOutputToContain('REDIS_PREFIX');
+
+    $command->assertSuccessful();
+})->with([
+    'redis cache' => ['CACHE_STORE=redis', true],
+    'redis queue' => ['QUEUE_CONNECTION="redis"', true],
+    'memcached sessions' => ['SESSION_DRIVER=memcached', true],
+    'a redis host nothing uses' => ["REDIS_HOST=127.0.0.1\nCACHE_STORE=database", false],
+]);
+
+it('lists the worktrees left idle with work in them, and keeps them', function () {
+    $this->artisan('shipkit:worktree draft')->assertSuccessful()->run();
+    $this->artisan('shipkit:worktree unshipped')->assertSuccessful()->run();
+    $this->artisan('shipkit:worktree busy')->assertSuccessful()->run();
+    File::put(worktreePath('draft').'/draft.txt', 'draft');
+    File::put(worktreePath('busy').'/draft.txt', 'draft');
+    commitIn('unshipped', 'export.txt');
+    leaveIdle('draft');
+    leaveIdle('unshipped');
+
+    $this->artisan('shipkit:worktree next')
+        ->expectsOutputToContain('draft has uncommitted changes')
+        ->expectsOutputToContain('unshipped has commits that are not on main')
+        ->doesntExpectOutputToContain('busy has')
+        ->assertSuccessful()
+        ->run();
+
+    expect(is_dir(worktreePath('draft')))->toBeTrue()
+        ->and(is_dir(worktreePath('unshipped')))->toBeTrue();
+});
+
 it('finishes the setup of a worktree that exists, and keeps its .env', function () {
     projectGit('worktree add -q -b photo .claude/worktrees/photo');
     File::put(worktreePath('photo').'/.env', "APP_KEY=mine\n");

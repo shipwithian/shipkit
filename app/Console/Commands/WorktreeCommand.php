@@ -10,12 +10,14 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
  * Gives a session its own worktree, so every feature is built apart from the others and from the
- * main checkout: a branch cut from the latest trunk, with its own dependencies, .env, and database.
- * Creating one also removes the worktrees this command made whose work is all on the trunk.
+ * main checkout: a branch cut from the latest trunk, with its own dependencies, .env, database,
+ * dev server port, and session cookie. Creating one also removes the worktrees this command made
+ * whose work is all on the trunk, and lists those it had to keep.
  */
 #[Signature('shipkit:worktree
     {name : Names the worktree and its branch after the change, such as orders-export}
@@ -40,6 +42,12 @@ class WorktreeCommand extends Command
      * How long a worktree with nothing left to ship stays before it is removed, in hours.
      */
     public const int KEEP_HOURS = 24;
+
+    /**
+     * The first of the 1000 ports a worktree's dev server may get, above the ones the verify-app
+     * skill takes, so a worktree can be served and verified at once.
+     */
+    public const int FIRST_PORT = 9200;
 
     public const int SETUP_TIMEOUT = 1800;
 
@@ -91,7 +99,9 @@ class WorktreeCommand extends Command
 
     /**
      * Start from .env.example, so the worktree gets its own key and database, and carry over the
-     * project's SHIPKIT_ settings, which decide how it ships. An existing .env is kept.
+     * project's SHIPKIT_ settings, which decide how it ships. Its dev server port and session cookie
+     * come from its path, as the verify-app skill picks its port: browsers share cookies across the
+     * ports of localhost. An existing .env is kept.
      */
     private function writeEnvironment(string $root, string $path): void
     {
@@ -107,11 +117,34 @@ class WorktreeCommand extends Command
             $example = rtrim((string) preg_replace("/^{$key}=.*\\R?/m", '', $example))."\n{$setting}\n";
         }
 
+        // The POSIX checksum `.ai/skills/verify-app/scripts/drive.sh` takes of the same path.
+        $id = (int) Process::input($path)->run('cksum')->throw()->output();
+        $port = self::FIRST_PORT + $id % 1000;
+
+        $example = $this->withSetting($example, 'APP_URL', "http://localhost:{$port}");
+        $example = $this->withSetting($example, 'SERVER_PORT', (string) $port);
+        $example = $this->withSetting($example, 'SESSION_COOKIE', Str::slug(basename($path))."-{$id}-session");
+
         File::put("{$path}/.env", $example);
+        $this->components->info("Its dev server (`composer dev`) is at http://localhost:{$port}.");
 
         if (preg_match('/^DB_CONNECTION=(?!sqlite\s*$)(\S+)/m', $example, $match) === 1) {
             $this->components->warn("The worktree's .env uses {$match[1]}, so it may share a database with other worktrees. Give it its own DB_DATABASE before running migrations that others do not have.");
         }
+
+        if (preg_match_all('/^(CACHE_STORE|SESSION_DRIVER|QUEUE_CONNECTION|BROADCAST_CONNECTION)=["\']?(?:redis|memcached|dynamodb)\b/m', $example, $matches) > 0) {
+            $this->components->warn("The worktree's .env points ".implode(', ', $matches[1]).' at a server other worktrees share, so one may read the other\'s cache or run its queued jobs. Give it its own REDIS_PREFIX and CACHE_PREFIX.');
+        }
+    }
+
+    /**
+     * The .env with the key set, in place of its line when it has one.
+     */
+    private function withSetting(string $environment, string $key, string $value): string
+    {
+        $replaced = (string) preg_replace("/^{$key}=[^\r\n]*/m", "{$key}={$value}", $environment, count: $count);
+
+        return $count > 0 ? $replaced : rtrim($environment)."\n{$key}={$value}\n";
     }
 
     private function setUp(string $name, string $path): void
@@ -130,10 +163,13 @@ class WorktreeCommand extends Command
 
     /**
      * Remove the worktrees this command created that have nothing left to ship and have not moved
-     * for a day. Advice more than duty: one that cannot be removed is left for later.
+     * for a day. Advice more than duty: one that cannot be removed is left for later, and one that
+     * still holds work is listed, so it is not forgotten.
      */
     private function removeFinished(string $root, string $keep, string $trunk): void
     {
+        $kept = [];
+
         foreach (File::glob("{$root}/".self::DIRECTORY.'/*/.git') as $file) {
             $path = dirname($file);
 
@@ -145,11 +181,22 @@ class WorktreeCommand extends Command
                     continue;
                 }
 
+                if (($work = $this->unshippedWork($path, $trunk)) !== null) {
+                    $kept[] = $work;
+
+                    continue;
+                }
+
                 $this->remove($path, $trunk);
                 $this->components->info('Removed the finished worktree '.basename($path).'.');
             } catch (RuntimeException) {
                 continue;
             }
+        }
+
+        if ($kept !== []) {
+            $this->components->warn('Worktrees left idle for over a day that still hold work. Ship it, or ask the user before discarding it:');
+            $this->components->bulletList($kept);
         }
     }
 
@@ -168,22 +215,36 @@ class WorktreeCommand extends Command
             throw new RuntimeException("This session is inside {$name}. Remove it from the main checkout.");
         }
 
+        if (($work = $this->unshippedWork($path, $trunk)) !== null) {
+            throw new RuntimeException($work);
+        }
+
         $in = '-C '.escapeshellarg($path);
-
-        if (trim($this->git("{$in} status --porcelain", "reading {$name}")) !== '') {
-            throw new RuntimeException("{$name} has uncommitted changes, so it was kept.");
-        }
-
-        if ((int) trim($this->git("{$in} rev-list --count ".escapeshellarg("origin/{$trunk}..HEAD"), "comparing {$name} with {$trunk}")) > 0) {
-            throw new RuntimeException("{$name} has commits that are not on {$trunk}, so it was kept. Ship them first.");
-        }
-
         $branch = trim($this->git("{$in} rev-parse --abbrev-ref HEAD", "reading the branch of {$name}"));
         $this->git('worktree remove '.escapeshellarg($path), "removing {$name}");
 
         if ($branch !== 'HEAD' && $branch !== $trunk) {
             $this->git('branch -D '.escapeshellarg($branch), "deleting the branch {$branch}");
         }
+    }
+
+    /**
+     * What the worktree holds that is not on the trunk, in a sentence, or null when it holds nothing.
+     */
+    private function unshippedWork(string $path, string $trunk): ?string
+    {
+        $name = basename($path);
+        $in = '-C '.escapeshellarg($path);
+
+        if (trim($this->git("{$in} status --porcelain", "reading {$name}")) !== '') {
+            return "{$name} has uncommitted changes, so it was kept.";
+        }
+
+        if ((int) trim($this->git("{$in} rev-list --count ".escapeshellarg("origin/{$trunk}..HEAD"), "comparing {$name} with {$trunk}")) > 0) {
+            return "{$name} has commits that are not on {$trunk}, so it was kept. Ship them first.";
+        }
+
+        return null;
     }
 
     private function gitDirectory(string $path): string

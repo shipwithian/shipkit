@@ -11,11 +11,11 @@ Every change goes to one branch, the trunk: `php artisan config:show shipkit.wor
 
 Before its first edit, a session that will change the project moves into a worktree of its own, so sessions never touch each other's files. Reading, planning, and answering questions need none, and neither does a session that already runs in one.
 
-1. From the main checkout, run `php artisan shipkit:worktree {name}`, named after the change (`orders-export`). It cuts a branch from the latest trunk and gives it its own dependencies, `.env`, and database. In a worktree a client made without dependencies, run the main checkout's copy to finish it: `php "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/artisan" shipkit:worktree "$(basename "$PWD")"`.
+1. From the main checkout, run `php artisan shipkit:worktree {name}`, named after the change (`orders-export`). It cuts a branch from the latest trunk and gives it its own dependencies, `.env`, database, dev server port, and session cookie. In a worktree a client made without dependencies, run the main checkout's copy to finish it: `php "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/artisan" shipkit:worktree "$(basename "$PWD")"`.
 2. Move the session into it: in Claude Code, call `EnterWorktree` with its `path`; elsewhere, change directory and use only paths inside it.
 3. Build, commit, and ship there. Later increments of the same change stay in the same worktree; an unrelated change gets a new session.
 
-Finished worktrees are cleared when a later one is created: those the command made, a day after they last moved, with nothing uncommitted or unshipped. `php artisan shipkit:worktree {name} --remove` does it at once, and refuses while work would be lost.
+Finished worktrees are cleared when a later one is created: those the command made, a day after they last moved, with nothing uncommitted or unshipped. Those left idle that still hold work are listed instead. `php artisan shipkit:worktree {name} --remove` clears one at once, and refuses while work would be lost.
 
 ## Ship each increment
 
