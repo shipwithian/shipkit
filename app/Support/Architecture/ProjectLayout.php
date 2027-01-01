@@ -176,7 +176,7 @@ class ProjectLayout
      * class in `app/Mcp/Tools` that extends `Tool`. It must be named `{Name}Tool`, declare a
      * snake_case `#[Name]`, a `#[Title]`, and `#[IsReadOnly]` or `#[IsDestructive]` explicitly (MCP
      * clients treat an unannotated tool as destructive), be registered in a server under
-     * `app/Mcp/Servers`, authorize before anything else, reach no `DB` and query no model, declare an
+     * `app/Mcp/Servers` (listed in it, or discovered by one from `app/Mcp/Tools/{Feature}`), authorize before anything else, reach no `DB` and query no model, declare an
      * output schema, and, when destructive, confirm before acting. A tool registered in a server
      * marked `#[ForGuests]` must be `#[IsReadOnly]`.
      *
@@ -192,6 +192,7 @@ class ProjectLayout
         $serverSources = array_map(fn (string $path): string => $this->withoutComments((string) file_get_contents($path)), $this->phpFiles('app/Mcp/Servers'));
         $servers = implode("\n", $serverSources);
         $guestTools = [];
+        $discovers = str_contains($servers, '->discoveredTools()');
 
         foreach ($serverSources as $server) {
             if (preg_match('/#\[ForGuests\b/', $server) && preg_match('/\$tools\s*=\s*\[(.*?)\]/s', $server, $list)) {
@@ -230,7 +231,10 @@ class ProjectLayout
                 $violations[] = "{$relative}: {$class} is registered in a server marked #[ForGuests]; a tool for signed-out visitors must be #[IsReadOnly]";
             }
 
-            if (! str_contains($servers, "{$class}::class")) {
+            // A server that discovers tools offers each one at this path without naming it.
+            $discovered = $discovers && preg_match('#^app/Mcp/Tools/[^/]+/[^/]+Tool\.php$#', $relative);
+
+            if (! $discovered && ! str_contains($servers, "{$class}::class")) {
                 $violations[] = "{$relative}: register {$class} in a server under app/Mcp/Servers, or no AI client can call it";
             }
 

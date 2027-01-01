@@ -3,14 +3,34 @@
 use App\Enums\ChannelKind;
 use App\Enums\SystemPermission;
 use App\Http\Middleware\ShareChannel;
-use App\Mcp\Servers\AppServer;
+use App\Mcp\Servers\PublicServer;
 use App\Mcp\Tools\Settings\ShowMyProfileTool;
 use App\Mcp\Tools\Settings\UpdateMyProfileTool;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Mcp\AllowsUnverifiedEmail;
 use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\Finder\SplFileInfo;
+
+/**
+ * Every tool class in app/Mcp/Tools but the guest server's, read from the files rather than from
+ * the server, so a tool the server fails to offer shows up.
+ *
+ * @return list<class-string>
+ */
+function signedInToolClasses(): array
+{
+    $guestTools = (new ReflectionProperty(PublicServer::class, 'tools'))->getDefaultValue();
+
+    return collect(File::allFiles(app_path('Mcp/Tools')))
+        ->map(fn (SplFileInfo $file): string => 'App\\Mcp\\Tools\\'.str_replace(['/', '.php'], ['\\', ''], $file->getRelativePathname()))
+        ->reject(fn (string $tool): bool => in_array($tool, $guestTools, true))
+        ->sort()
+        ->values()
+        ->all();
+}
 
 it('asks an unauthenticated client to sign in and says where', function () {
     mcpRequest(null, 'tools/list')
@@ -27,22 +47,20 @@ it('rejects a token without the mcp:use scope', function () {
 it('lists the tools with their read-only, destructive, and idempotent annotations', function () {
     $token = User::factory()->create()->createToken('Laptop', ['api', 'mcp:use'])->accessToken;
 
-    $tools = collect(mcpRequest($token, 'tools/list')->assertOk()->json('result.tools'))->keyBy('name');
+    $listed = [];
+    $cursor = null;
 
-    expect($tools->keys()->all())->toEqualCanonicalizing([
-        'show_my_profile',
-        'update_my_profile',
-        'list_roles',
-        'list_users',
-        'list_permissions',
-        'create_role',
-        'delete_role',
-        'sync_user_roles',
-        'sync_role_permissions',
-        'list_invite_links',
-        'create_invite_link',
-        'revoke_invite_link',
-    ])
+    do {
+        $response = mcpRequest($token, 'tools/list', $cursor === null ? [] : ['cursor' => $cursor])->assertOk();
+        $listed = [...$listed, ...$response->json('result.tools')];
+        $cursor = $response->json('result.nextCursor');
+    } while ($cursor !== null);
+
+    $tools = collect($listed)->keyBy('name');
+
+    expect($tools->keys()->all())->toEqualCanonicalizing(
+        array_map(fn (string $tool): string => app($tool)->name(), signedInToolClasses()),
+    )
         ->and($tools['show_my_profile']['annotations'])->toMatchArray(['readOnlyHint' => true, 'idempotentHint' => true])
         ->and($tools['list_roles']['annotations'])->toMatchArray(['readOnlyHint' => true])
         ->and($tools['update_my_profile']['annotations'])->toMatchArray(['destructiveHint' => true, 'idempotentHint' => true])
@@ -177,7 +195,7 @@ it('lets a user correct a mistyped email address before verifying it', function 
 });
 
 it('opens only the profile tools to a user who has not verified their email', function () {
-    $open = collect((new ReflectionProperty(AppServer::class, 'tools'))->getDefaultValue())
+    $open = collect(signedInToolClasses())
         ->filter(fn (string $tool): bool => (new ReflectionClass($tool))->getAttributes(AllowsUnverifiedEmail::class) !== [])
         ->values()
         ->all();

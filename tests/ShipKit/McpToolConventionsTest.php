@@ -112,6 +112,15 @@ it('fails on a tool no server registers', function () {
     expect(violationsAfter('#[Name', '#[Name', "<?php\n\nclass AppServer { protected array \$tools = []; }\n"))->toBe(['app/Mcp/Tools/Billing/ListInvoicesTool.php: register ListInvoicesTool in a server under app/Mcp/Servers, or no AI client can call it']);
 });
 
+it('counts a tool as registered when a server discovers the folder it is in', function (string $path, int $violations) {
+    $discovering = "<?php\n\nclass AppServer { protected function boot(): void { \$this->tools = \$this->discoveredTools(); } }\n";
+
+    expect(layoutOf([$path => VALID_TOOL], $discovering)->toolConventionViolations())->toHaveCount($violations);
+})->with([
+    'in its feature folder' => ['app/Mcp/Tools/Billing/ListInvoicesTool.php', 0],
+    'nested too deep to be discovered' => ['app/Mcp/Tools/Billing/Invoices/ListInvoicesTool.php', 1],
+]);
+
 it('fails on a tool that does not authorize first', function (string $search, string $replace, string $violation) {
     expect(violationsAfter($search, $replace))->toBe(["app/Mcp/Tools/Billing/ListInvoicesTool.php: {$violation}"]);
 })->with([

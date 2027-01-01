@@ -14,7 +14,7 @@ An MCP tool lets an AI client (Claude, ChatGPT, Codex) act as the signed-in user
 
 - sits outside `app/Mcp/Tools/{Feature}`, or is not named `{Name}Tool`;
 - lacks a snake_case `#[Name]`, a `#[Title]`, or an explicit `#[IsReadOnly]` or `#[IsDestructive(true|false)]`;
-- is not registered in a server under `app/Mcp/Servers`;
+- is not registered in a server under `app/Mcp/Servers`: listed in it, or discovered by it from `app/Mcp/Tools/{Feature}`;
 - does not call `Gate::forUser($user)->authorize()` before anything but `$user = $request->user();`;
 - uses `DB`, or queries a model by import or by its full name;
 - declares no `outputSchema()`;
@@ -25,11 +25,13 @@ It does not see these, so review them: validating with the shared rules and writ
 
 ## Put each tool in its feature's folder
 
-A tool is `app/Mcp/Tools/{Feature}/{Name}Tool.php`, named after what it does (`ShowMyProfileTool`), with a snake_case `#[Name]` such as `show_my_profile` and a short `#[Title]`. Register it in the server under `app/Mcp/Servers`. Shared tool behaviour lives in `app/Mcp/Concerns` (traits) and `app/Mcp/Support` (classes a tool type-hints, such as `ConsequentialActionConfirmation`). `php artisan make:feature {Name}` creates a feature's tool folder (`--without-mcp` leaves it out); `--mcp` adds it to a feature that already exists. `php artisan make:mcp-tool {Feature}/{Name}Tool` starts a tool from `stubs/mcp-tool.stub`, which refuses every call until it names a policy ability.
+A tool is `app/Mcp/Tools/{Feature}/{Name}Tool.php`, named after what it does (`ShowMyProfileTool`), with a snake_case `#[Name]` such as `show_my_profile` and a short `#[Title]`. Creating the file registers it: `App\Mcp\Servers\AppServer` offers every tool in `app/Mcp/Tools/{Feature}`, in path order, through `App\Mcp\Concerns\DiscoversTools`. A guest server still lists its tools in `$tools`, and `AppServer` leaves those out. Shared tool behaviour lives in `app/Mcp/Concerns` (traits) and `app/Mcp/Support` (classes a tool type-hints, such as `ConsequentialActionConfirmation`). `php artisan make:feature {Name}` creates a feature's tool folder (`--without-mcp` leaves it out); `--mcp` adds it to a feature that already exists. `php artisan make:mcp-tool {Feature}/{Name}Tool` starts a tool from `stubs/mcp-tool.stub`, which refuses every call until it names a policy ability.
 
 ## Authorize first, then read or write through the domain
 
 In `handle()`, the first thing a tool does is `Gate::forUser($user)->authorize(...)` against the same policy the web app uses, with `$user = $request->user()` as the only statement before it. Naming the user explicitly keeps the check from depending on which guard is the default. `Gate::inspect()` never throws, so it does not count. Then validate the arguments with the same rules the matching Form Request uses (share them through a trait such as `App\Concerns\ProfileValidationRules`), with messages an AI client can act on: say what to send, with an example. Then call one Query object to read or one Action to write or cause a side effect. A tool never uses `DB`, queries a model, or saves, deletes, or notifies itself, and never takes the acting user from its arguments.
+
+A tool that looks a record up first authorizes an ability that proves the caller may know the record exists, because a "not found" answer and a refusal tell them apart. The class-level `viewAny` does that only when everyone who passes it may see every record the lookup can find. Where some are hidden, such as drafts from readers, following `delete_role` with `viewAny` would reveal them: authorize the ability that sees or changes them, or answer the same "not found" for a record the caller may not see.
 
 ## Only verified users act
 
