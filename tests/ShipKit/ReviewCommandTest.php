@@ -428,6 +428,8 @@ it('leaves the material of a review running at the same time alone, and clears w
     }
 
     touch($killed, now()->subDays(2)->getTimestamp());
+    // File times come from the real clock, so moving the app's must not age a running review.
+    $this->travel(2)->days();
     fakeReview();
 
     try {

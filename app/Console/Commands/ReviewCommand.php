@@ -325,12 +325,13 @@ class ReviewCommand extends Command
 
     /**
      * Delete the folders of reviews that were killed before they could clean up: any older than a
-     * day, so a review running now keeps its own.
+     * day, so a review running now keeps its own. It reads the real clock, as file times do: a test
+     * that moves the app's clock ahead would otherwise delete the folder of a test running beside it.
      */
     private function clearAbandonedMaterial(): void
     {
         foreach (glob(storage_path(ReviewContract::MATERIAL_DIRECTORY.'/*'), GLOB_ONLYDIR) ?: [] as $directory) {
-            if ((int) @filemtime($directory) < now()->subDay()->getTimestamp()) {
+            if ((int) @filemtime($directory) < time() - 86400) {
                 File::deleteDirectory($directory);
             }
         }
