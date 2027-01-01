@@ -1,0 +1,11 @@
+<?php
+
+namespace App\Enums;
+
+/**
+ * The ordinary permissions for {{ feature }}, created by `{{ seeder }}`.
+ */
+enum {{ enum }}: string
+{
+{{ cases }}
+}

@@ -69,8 +69,8 @@ class MakeFeatureCommand extends Command
 
         $files->ensureDirectoryExists(base_path('.ai/rules/features'));
         $files->put(base_path(".ai/rules/features/{$slug}.md"), str_replace(
-            ['{{ paths }}', '{{ title }}'],
-            [implode("\n", array_map(fn (string $path): string => "    - '{$path}'", $paths)), Str::headline($feature)],
+            ['{{ paths }}', '{{ feature }}', '{{ title }}'],
+            [implode("\n", array_map(fn (string $path): string => "    - '{$path}'", $paths)), $feature, Str::headline($feature)],
             $files->get(__DIR__.'/../../../stubs/feature-rules.stub'),
         ));
 
@@ -82,6 +82,7 @@ class MakeFeatureCommand extends Command
             "Add writes as Actions in app/Actions/{$feature} and reads as Queries in app/Queries/{$feature}; list each one in the rule file.",
             'Put models in app/Models and guard their invariants with ensure...() methods called from guardCreate()/guardUpdate()/guardDelete(), using GuardsInvariants.',
             "Put web controllers and requests in app/Http/Controllers/{$feature} and app/Http/Requests/{$feature}.",
+            "Create its permissions with `php artisan make:feature-permissions {$feature} 'manage ... resource'`, which also gets them into production.",
             $withMcp
                 ? "Put MCP tools in app/Mcp/Tools/{$feature}, register them in the server, and follow the mcp rule."
                 : "If users would act on this feature through an AI client, run `php artisan make:feature {$feature} --mcp` to add its tool folder.",

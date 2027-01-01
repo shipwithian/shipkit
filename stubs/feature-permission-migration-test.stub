@@ -1,0 +1,27 @@
+<?php
+
+use App\Enums\SystemRole;
+use App\Models\Permission;
+use App\Models\Role;
+use Database\Seeders\AccessControlSeeder;
+use Illuminate\Database\Migrations\Migration;
+
+function {{ function }}(): Migration
+{
+    return require collect(glob(database_path('migrations/*_{{ migration }}.php')))->sole();
+}
+
+it('creates the permissions for {{ feature }} and grants them to the super admin in a database that is set up', function () {
+    $this->seed(AccessControlSeeder::class);
+
+    {{ function }}()->up();
+
+    expect(Role::findByName(SystemRole::SuperAdmin->value)->permissions()->pluck('name')->all())
+        ->toContain({{ names }});
+});
+
+it('leaves a database that is not set up yet alone', function () {
+    {{ function }}()->up();
+
+    expect(Permission::query()->where('name', {{ name }})->exists())->toBeFalse();
+});

@@ -23,7 +23,7 @@ _No invariants yet. List each rule that must always hold, the `ensure...()` meth
 
 ## Abilities and permissions
 
-_None decided yet. For each action, name the policy ability and the permission behind it, or who may do it without one._
+_None decided yet. For each action, name the policy ability and the permission behind it, or who may do it without one. `php artisan make:feature-permissions {{ feature }} 'manage ... resource'` writes a first set of permissions and the migration that gets them into production._
 
 ## AI-client tools
 
