@@ -13,6 +13,8 @@ Always create migrations using `php artisan make:migration ...` so Laravel assig
 
 A model's table starts with `$table->uuid('id')->primary()`, never `$table->id()`, and a column that points at one is `foreignUuid()`. An auto-incrementing id in a URL lets anyone count records and guess their neighbours. Framework tables without a model in `app/Models`, such as `jobs`, keep their own keys. A UUID hides a record; it does not protect it, so its policy still decides who may open it.
 
+`stubs/migration.create.stub` and `stubs/model.stub` make `make:model` and `make:migration` write UUID keys; a pivot table drops the `id` line and keys on its two `foreignUuid()` columns.
+
 ## Every push deploys: expand, then contract
 
 The code already running in production meets the new schema the moment the migration runs, so a migration must work with it. Add before you use, and stop using before you drop:

@@ -1,0 +1,50 @@
+<?php
+
+namespace {{ namespace }};
+
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Facades\Gate;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\ResponseFactory;
+use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
+use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+
+#[Name('{{ toolName }}')]
+#[Title('{{ toolTitle }}')]
+#[Description('Say what the tool does, what it returns, and which permission it needs.')]
+#[IsReadOnly]
+class {{ class }} extends Tool
+{
+    public function handle(Request $request): Response|ResponseFactory
+    {
+        $user = $request->user();
+        // Name the policy's ability, as in authorize('viewAny', Order::class). Nobody passes until then.
+        Gate::forUser($user)->authorize('replace-with-a-policy-ability');
+
+        // Validate the arguments, call one Query or Action, and list each result field by name. A
+        // tool that writes replaces #[IsReadOnly] with #[IsDestructive] or #[IsDestructive(false)].
+        return Response::structured(['items' => []]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function schema(JsonSchema $schema): array
+    {
+        return [];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return [
+            'items' => $schema->array()->required(),
+        ];
+    }
+}

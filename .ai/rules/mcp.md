@@ -25,7 +25,7 @@ It does not see these, so review them: validating with the shared rules and writ
 
 ## Put each tool in its feature's folder
 
-A tool is `app/Mcp/Tools/{Feature}/{Name}Tool.php`, named after what it does (`ShowMyProfileTool`), with a snake_case `#[Name]` such as `show_my_profile` and a short `#[Title]`. Register it in the server under `app/Mcp/Servers`. Shared tool behaviour lives in `app/Mcp/Concerns` (traits) and `app/Mcp/Support` (classes a tool type-hints, such as `ConsequentialActionConfirmation`). `php artisan make:feature {Name}` creates a feature's tool folder (`--without-mcp` leaves it out); `--mcp` adds it to a feature that already exists.
+A tool is `app/Mcp/Tools/{Feature}/{Name}Tool.php`, named after what it does (`ShowMyProfileTool`), with a snake_case `#[Name]` such as `show_my_profile` and a short `#[Title]`. Register it in the server under `app/Mcp/Servers`. Shared tool behaviour lives in `app/Mcp/Concerns` (traits) and `app/Mcp/Support` (classes a tool type-hints, such as `ConsequentialActionConfirmation`). `php artisan make:feature {Name}` creates a feature's tool folder (`--without-mcp` leaves it out); `--mcp` adds it to a feature that already exists. `php artisan make:mcp-tool {Feature}/{Name}Tool` starts a tool from `stubs/mcp-tool.stub`, which refuses every call until it names a policy ability.
 
 ## Authorize first, then read or write through the domain
 
