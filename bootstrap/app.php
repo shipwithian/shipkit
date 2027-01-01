@@ -6,6 +6,7 @@ use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\KeepLinkPrivate;
+use App\Http\Middleware\NormalizeLineBreaks;
 use App\Http\Middleware\ShareChannel;
 use App\Http\Props\ErrorProps;
 use Illuminate\Foundation\Application;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->append(AddSecurityHeaders::class);
+        $middleware->append(NormalizeLineBreaks::class);
 
         $middleware->web(append: [
             HandleAppearance::class,
