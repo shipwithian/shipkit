@@ -1,7 +1,6 @@
 ---
 paths:
-    - 'app/Actions/{{ feature }}/**'
-    - 'app/Queries/{{ feature }}/**'
+{{ paths }}
 ---
 
 # {{ title }}
@@ -21,3 +20,15 @@ _No invariants yet. List each rule that must always hold, the `ensure...()` meth
 
 - Actions: none yet.
 - Queries: none yet.
+
+## Abilities and permissions
+
+_None decided yet. For each action, name the policy ability and the permission behind it, or who may do it without one._
+
+## AI-client tools
+
+_None listed yet. List the tool for each page action, marking which are consequential, or say why the action has none._
+
+## Assumed
+
+_Nothing assumed yet. List each decision the request left open and the choice made, so the user can change it._

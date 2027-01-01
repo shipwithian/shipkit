@@ -10,8 +10,8 @@ use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Str;
 
-#[Signature('make:feature {name : The feature name in StudlyCase, such as Billing} {--mcp : Also create the feature\'s MCP tool folder, app/Mcp/Tools/{Name}, for a new feature or an existing one}')]
-#[Description('Scaffold a feature: its Actions, Queries, and feature test folders, its agent rule file, and its rules index row')]
+#[Signature('make:feature {name : The feature name in StudlyCase, such as Billing} {--mcp : Add the MCP tool folder, app/Mcp/Tools/{Name}, to a feature that already exists; a new feature gets one anyway} {--without-mcp : Leave the MCP tool folder out of a new feature}')]
+#[Description('Scaffold a feature: its Actions, Queries, feature test, and MCP tool folders, its agent rule file, and its rules index row')]
 class MakeFeatureCommand extends Command
 {
     use ReadsStringOptions;
@@ -39,13 +39,18 @@ class MakeFeatureCommand extends Command
             return self::FAILURE;
         }
 
+        if ($this->option('mcp') && $this->option('without-mcp')) {
+            $this->components->error('Pass --mcp or --without-mcp, not both.');
+
+            return self::FAILURE;
+        }
+
         $slug = Str::kebab($feature);
-        $withMcp = (bool) $this->option('mcp');
         $exists = $files->isDirectory(base_path("app/Actions/{$feature}")) || $files->isDirectory(base_path("app/Queries/{$feature}")) || $files->exists(base_path(".ai/rules/features/{$slug}.md"));
         $hasTools = $files->isDirectory(base_path("app/Mcp/Tools/{$feature}"));
 
         if ($exists) {
-            return $withMcp && ! $hasTools
+            return $this->option('mcp') && ! $hasTools
                 ? $this->addToolsToExistingFeature($files, $feature, $slug)
                 : $this->featureExists($feature, $hasTools);
         }
@@ -54,18 +59,22 @@ class MakeFeatureCommand extends Command
             $this->ensureKeptDirectory($files, base_path("{$folder}/{$feature}"));
         }
 
+        $withMcp = ! $this->option('without-mcp');
+
+        if ($withMcp) {
+            $this->ensureKeptDirectory($files, base_path("app/Mcp/Tools/{$feature}"));
+        }
+
+        $paths = $this->ruleGlobs($feature, $slug, $withMcp);
+
         $files->ensureDirectoryExists(base_path('.ai/rules/features'));
         $files->put(base_path(".ai/rules/features/{$slug}.md"), str_replace(
-            ['{{ feature }}', '{{ title }}'],
-            [$feature, Str::headline($feature)],
+            ['{{ paths }}', '{{ title }}'],
+            [implode("\n", array_map(fn (string $path): string => "    - '{$path}'", $paths)), Str::headline($feature)],
             $files->get(__DIR__.'/../../../stubs/feature-rules.stub'),
         ));
 
-        $this->addIndexRow($files, $feature, $slug);
-
-        if ($withMcp) {
-            $this->addToolFolder($files, $feature, $slug);
-        }
+        $this->addIndexRow($files, $paths, $slug);
 
         $this->components->info("Created the {$feature} feature.");
         $this->components->bulletList([
@@ -80,6 +89,29 @@ class MakeFeatureCommand extends Command
         ]);
 
         return self::SUCCESS;
+    }
+
+    /**
+     * What loads a new feature's rule: its own folders, and the model and policy it most likely
+     * has, named after the feature in the singular.
+     *
+     * @return list<string>
+     */
+    private function ruleGlobs(string $feature, string $slug, bool $withMcp): array
+    {
+        $model = Str::singular($feature);
+
+        return [
+            "app/Actions/{$feature}/**",
+            "app/Queries/{$feature}/**",
+            ...($withMcp ? ["app/Mcp/Tools/{$feature}/**"] : []),
+            "app/Http/Controllers/{$feature}/**",
+            "app/Http/Requests/{$feature}/**",
+            "app/Http/Props/{$feature}/**",
+            "resources/js/pages/{$slug}/**",
+            "app/Models/{$model}.php",
+            "app/Policies/{$model}Policy.php",
+        ];
     }
 
     private function featureExists(string $feature, bool $hasTools): int
@@ -172,13 +204,15 @@ class MakeFeatureCommand extends Command
 
     /**
      * Insert the feature's row after the last feature row in the rules index.
+     *
+     * @param  list<string>  $globs
      */
-    private function addIndexRow(Filesystem $files, string $feature, string $slug): void
+    private function addIndexRow(Filesystem $files, array $globs, string $slug): void
     {
         $indexPath = base_path('.ai/rules/index.md');
         $lines = explode("\n", $files->get($indexPath));
 
-        $row = "| app/Actions/{$feature}/**, app/Queries/{$feature}/** | .ai/rules/features/{$slug}.md |";
+        $row = '| '.implode(', ', $globs)." | .ai/rules/features/{$slug}.md |";
 
         $insertAfter = collect($lines)
             ->keys()

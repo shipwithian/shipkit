@@ -1,6 +1,6 @@
 # Feature rule file format
 
-Each feature's model lives in `.ai/rules/features/{feature}.md`, scaffolded by `php artisan make:feature`. Keep its three sections in this order.
+Each feature's model lives in `.ai/rules/features/{feature}.md`, scaffolded by `php artisan make:feature`. Keep its sections in the order `make:feature` wrote them: the three below hold the model, and **Abilities and permissions**, **AI-client tools**, and **Assumed** after them hold the plan.
 
 ## Vocabulary
 
