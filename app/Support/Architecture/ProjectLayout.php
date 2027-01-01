@@ -281,6 +281,53 @@ class ProjectLayout
     }
 
     /**
+     * Actions and Queries that no MCP tool uses and `shipkit.architecture.without_mcp_tool` does
+     * not list, so whatever a signed-in user can do in the web app, an AI client acting as them can
+     * do too, or the project records why not. An entry needs a reason and names an Action or Query
+     * that still has no tool.
+     *
+     * A tool uses a class when its source names it in full, as an import does. The check does not
+     * see a page action with no Action or Query behind it, such as one Fortify handles, nor whether
+     * the tool offers all that the page does.
+     *
+     * @return list<string>
+     */
+    public function mcpParityViolations(): array
+    {
+        $tools = implode("\n", array_map(fn (string $path): string => $this->withoutComments((string) file_get_contents($path)), $this->phpFiles('app/Mcp/Tools')));
+        $reasons = (array) $this->config('architecture.without_mcp_tool', []);
+        $useCases = [];
+        $violations = [];
+
+        foreach ($this->features() as $feature) {
+            foreach (['Actions', 'Queries'] as $folder) {
+                foreach ($this->phpFiles("app/{$folder}/{$feature}") as $path) {
+                    $relative = $this->relativePath($path);
+                    $useCases[] = $relative;
+                    $used = preg_match('/'.preg_quote($this->classForAppFile($path), '/').'(?![\w\\\\])/', $tools) === 1;
+                    $listed = array_key_exists($relative, $reasons);
+
+                    if (! $used && ! $listed) {
+                        $violations[] = "{$relative}: no MCP tool uses it; add one in app/Mcp/Tools/{$feature}, or record why not in shipkit.architecture.without_mcp_tool";
+                    } elseif ($used && $listed) {
+                        $violations[] = "{$relative}: an MCP tool uses it now; remove it from shipkit.architecture.without_mcp_tool";
+                    }
+                }
+            }
+        }
+
+        foreach ($reasons as $relative => $reason) {
+            if (! in_array($relative, $useCases, true)) {
+                $violations[] = "{$relative}: listed in shipkit.architecture.without_mcp_tool, but there is no such Action or Query; remove the entry";
+            } elseif (! is_string($reason) || trim($reason) === '') {
+                $violations[] = "{$relative}: say in shipkit.architecture.without_mcp_tool why no MCP tool uses it";
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
      * PHP source without its comments, so a comment cannot satisfy or trip a convention check.
      */
     private function withoutComments(string $php): string

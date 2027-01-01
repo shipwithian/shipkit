@@ -99,6 +99,12 @@ it('follows the MCP tool conventions', function () {
     expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
 });
 
+it('gives every Action and Query an MCP tool, or records why not', function () {
+    $violations = ProjectLayout::current()->mcpParityViolations();
+
+    expect($violations)->toBeEmpty(implode(PHP_EOL, $violations));
+});
+
 it('authorizes policies through permissions, never role names', function () {
     $violations = [];
 

@@ -23,6 +23,12 @@ An MCP tool lets an AI client (Claude, ChatGPT, Codex) act as the signed-in user
 
 It does not see these, so review them: validating with the shared rules and writing messages a client can act on, listing every result field one by one, using `ReportsDomainExceptions`, never taking the acting user from arguments, and an honest `#[IsIdempotent]`.
 
+## Give a signed-in user's actions a tool
+
+Whatever a signed-in user can do in the web app, an AI client acting as them can do too, unless the project records why not. A tool is the default for every Action and Query; `tests/ShipKit/ArchitectureTest.php` ("gives every Action and Query an MCP tool, or records why not") fails on one no class in `app/Mcp/Tools` uses, until it is listed in `config/shipkit.php` under `architecture.without_mcp_tool` as path => reason. Give the reason that is true of that one class, such as that a password would pass through the conversation; "not needed" is not a reason. The check also fails on an empty reason, and on an entry whose file is gone or now has a tool. Whether to leave a tool out is the user's decision.
+
+The tool uses the policy ability, validation rules, and Action or Query the web controller uses. The check does not see a page action with no Action or Query behind it, such as one Fortify handles, nor a tool that offers less than its page, such as a list without the page's search, so review those.
+
 ## Put each tool in its feature's folder
 
 A tool is `app/Mcp/Tools/{Feature}/{Name}Tool.php`, named after what it does (`ShowMyProfileTool`), with a snake_case `#[Name]` such as `show_my_profile` and a short `#[Title]`. Creating the file registers it: `App\Mcp\Servers\AppServer` offers every tool in `app/Mcp/Tools/{Feature}`, in path order, through `App\Mcp\Concerns\DiscoversTools`. A guest server still lists its tools in `$tools`, and `AppServer` leaves those out. Shared tool behaviour lives in `app/Mcp/Concerns` (traits) and `app/Mcp/Support` (classes a tool type-hints, such as `ConsequentialActionConfirmation`). `php artisan make:feature {Name}` creates a feature's tool folder (`--without-mcp` leaves it out); `--mcp` adds it to a feature that already exists. `php artisan make:mcp-tool {Feature}/{Name}Tool` starts a tool from `stubs/mcp-tool.stub`, which refuses every call until it names a policy ability.

@@ -137,3 +137,31 @@ it('refuses a prop that formats a date on the server', function (string $value, 
     'an ISO string' => ['$order->placed_at?->toIso8601String()', 0],
     'a relative date' => ['$order->placed_at?->diffForHumans()', 1],
 ]);
+
+it('wants an MCP tool for every Action and Query, or a reason there is none', function (string $import, array $reasons, array $violations) {
+    $layout = conventionsLayout([
+        'app/Actions/Orders/CancelOrderAction.php' => classWithBody('App\\Actions\\Orders', 'CancelOrderAction', ''),
+        'app/Queries/Orders/OrderListQuery.php' => classWithBody('App\\Queries\\Orders', 'OrderListQuery', ''),
+        'app/Actions/Fortify/CreateNewUser.php' => classWithBody('App\\Actions\\Fortify', 'CreateNewUser', ''),
+        'app/Mcp/Tools/Orders/ListOrdersTool.php' => "<?php\n\nnamespace App\\Mcp\\Tools\\Orders;\n\nuse App\\Queries\\Orders\\OrderListQuery;\n{$import}\nclass ListOrdersTool {}\n",
+    ], ['without_mcp_tool' => $reasons]);
+
+    expect($layout->mcpParityViolations())->toBe($violations);
+})->with(function (): array {
+    $cancel = 'app/Actions/Orders/CancelOrderAction.php';
+    $list = 'app/Queries/Orders/OrderListQuery.php';
+    $gone = 'app/Actions/Orders/ShipOrderAction.php';
+    $import = "use App\\Actions\\Orders\\CancelOrderAction;\n";
+    $missing = "{$cancel}: no MCP tool uses it; add one in app/Mcp/Tools/Orders, or record why not in shipkit.architecture.without_mcp_tool";
+
+    return [
+        'a tool for each' => [$import, [], []],
+        'no tool and no reason' => ['', [], [$missing]],
+        'only a comment that names it' => ["// {$import}", [], [$missing]],
+        'a class whose name only starts the same' => ["use App\\Actions\\Orders\\CancelOrderActionLog;\n", [], [$missing]],
+        'no tool, with a reason' => ['', [$cancel => 'cancelling needs a signature at the counter'], []],
+        'an empty reason' => ['', [$cancel => ' '], ["{$cancel}: say in shipkit.architecture.without_mcp_tool why no MCP tool uses it"]],
+        'an entry a tool made stale' => [$import, [$list => 'read on the page only'], ["{$list}: an MCP tool uses it now; remove it from shipkit.architecture.without_mcp_tool"]],
+        'an entry whose class is gone' => [$import, [$gone => 'shipping happens at the warehouse'], ["{$gone}: listed in shipkit.architecture.without_mcp_tool, but there is no such Action or Query; remove the entry"]],
+    ];
+});
