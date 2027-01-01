@@ -215,6 +215,37 @@ it('tries claude first and falls back to codex with an explicit warning when cla
     Process::assertRan(fn ($process) => str_starts_with($process->command, 'gh api repos/acme/cafe/statuses/'.REVIEW_END.' -f state=success '));
 });
 
+it('goes straight to the fallback for an hour after the primary hit its usage limit', function (string $failure, int $minutesLater, int $claudeRuns) {
+    programsInstalled(['gh', 'claude', 'codex']);
+    fakeReview(overrides: [
+        'claude -p *' => Process::result('', $failure, 1),
+        'codex exec *' => Process::result((string) json_encode(['findings' => [], 'report' => 'Clean.'])),
+    ]);
+
+    Artisan::call('shipkit:review');
+    $this->travel($minutesLater)->minutes();
+
+    expect(Artisan::call('shipkit:review'))->toBe(0)
+        ->and(Artisan::output())->toContain('(via Codex)');
+
+    Process::assertRanTimes(fn ($process) => str_starts_with($process->command, 'claude -p '), $claudeRuns);
+})->with([
+    'soon after the limit' => ["You've hit your 5-hour limit", 30, 1],
+    'over an hour later' => ["You've hit your usage limit.", 61, 2],
+    'after another failure' => ['Connection refused', 30, 2],
+]);
+
+it('still tries a runner that hit its limit when the others fail', function () {
+    programsInstalled(['gh', 'claude', 'codex']);
+    fakeReview(overrides: [
+        'claude -p *' => Process::sequence([Process::result('', "You've hit your limit", 1), reviewerFinds([])]),
+        'codex exec *' => Process::result('', 'ERROR: offline', 1),
+    ]);
+
+    expect(Artisan::call('shipkit:review'))->toBe(1)
+        ->and(Artisan::call('shipkit:review'))->toBe(0);
+});
+
 it('warns and runs the fallback runner when the primary runner binary is not installed', function () {
     programsInstalled(['gh', 'codex']);
 

@@ -10,6 +10,7 @@ use App\Support\Review\ReviewContract;
 use App\Support\Review\ReviewMaterial;
 use App\Support\Review\ReviewRunner;
 use App\Support\Review\ReviewRunners;
+use App\Support\Review\UsageLimits;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -47,7 +48,7 @@ class ReviewCommand extends Command
      */
     public const string ISSUE_LABEL = 'review';
 
-    public function handle(ExecutableFinder $executables, ReviewRunners $runners, IssueSpec $issues): int
+    public function handle(ExecutableFinder $executables, ReviewRunners $runners, IssueSpec $issues, UsageLimits $limits): int
     {
         try {
             $pullRequest = $this->pullRequestOption();
@@ -83,7 +84,7 @@ class ReviewCommand extends Command
             }
 
             try {
-                [$review, $usedRunner] = $this->runWithFallback($available, $base, $end, $issue, $material->paths, (int) config('shipkit.review.timeout', 1800));
+                [$review, $usedRunner] = $this->runWithFallback($limits, $available, $base, $end, $issue, $material->paths, (int) config('shipkit.review.timeout', 600));
             } finally {
                 File::deleteDirectory($material->directory);
             }
@@ -134,16 +135,24 @@ class ReviewCommand extends Command
 
     /**
      * Try each installed runner in priority order, printing an explicit warning with the failure
-     * reason before falling back to the next independent runner.
+     * reason before falling back to the next independent runner. One that hit its usage limit in the
+     * last hour goes last.
      *
      * @param  non-empty-list<ReviewRunner>  $available
      * @param  array<string, string>  $material
      * @return array{0: array{findings: list<array{severity: string, summary: string}>, report: string}, 1: ReviewRunner}
      */
-    private function runWithFallback(array $available, string $base, string $end, ?string $issue, array $material, int $timeout): array
+    private function runWithFallback(UsageLimits $limits, array $available, string $base, string $end, ?string $issue, array $material, int $timeout): array
     {
         $failures = [];
         $count = count($available);
+        $gitDirectory = trim($this->gitOrNull('rev-parse --path-format=absolute --git-common-dir') ?? '');
+        $preferred = $available[0];
+        $available = $limits->limitedLast($gitDirectory, $available);
+
+        if ($available[0] !== $preferred) {
+            $this->components->info("{$preferred->label()} hit its usage limit in the last hour, so starting with {$available[0]->label()}.");
+        }
 
         foreach ($available as $index => $runner) {
             $this->components->info("Reviewing in a fresh read-only {$runner->label()} session. This takes a few minutes.");
@@ -151,6 +160,7 @@ class ReviewCommand extends Command
             try {
                 return [$runner->review($base, $end, $issue, $material, $timeout), $runner];
             } catch (RuntimeException $exception) {
+                $limits->record($gitDirectory, $runner, $exception->getMessage());
                 $failures[] = "{$runner->label()}: {$exception->getMessage()}";
 
                 if ($index + 1 < $count) {

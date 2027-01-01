@@ -120,7 +120,7 @@ return [
         'fallback' => env('SHIPKIT_REVIEW_FALLBACK', 'claude'),
         'model' => 'sonnet',
         'effort' => 'low',
-        'timeout' => 1800,
+        'timeout' => 600,
         'codex' => [
             'model' => env('SHIPKIT_REVIEW_CODEX_MODEL', 'gpt-6-luna'),
             'effort' => env('SHIPKIT_REVIEW_CODEX_EFFORT', 'medium'),

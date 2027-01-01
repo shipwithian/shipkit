@@ -8,6 +8,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Flags\Flags;
+use App\Support\Review\UsageLimits;
 use Database\Seeders\AccessControlSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -437,9 +438,11 @@ function captureIssueBody(?string &$body, string $url = "https://github.com/acme
  */
 function fakeReview(array $findings = [], array $overrides = []): void
 {
+    forgetUsageLimits();
     $range = REVIEW_BASE.'..'.REVIEW_END;
 
     Process::fake([
+        'git rev-parse --path-format=absolute --git-common-dir' => Process::result(shipGitDirectory()."\n"),
         "git fetch --quiet origin 'main'" => Process::result(),
         "git rev-parse --verify 'origin/main^{commit}'" => Process::result(REVIEW_BASE."\n"),
         "git rev-parse --verify 'HEAD^{commit}'" => Process::result(REVIEW_END."\n"),
@@ -457,6 +460,14 @@ function fakeReview(array $findings = [], array $overrides = []): void
         'gh api repos/acme/cafe/statuses/*' => Process::result(),
         ...$overrides,
     ]);
+}
+
+/**
+ * Forget the usage limits an earlier test of this process recorded.
+ */
+function forgetUsageLimits(): void
+{
+    File::delete(File::glob(shipGitDirectory().'/'.UsageLimits::FILE.'*'));
 }
 
 /**
@@ -478,6 +489,7 @@ function shipGitDirectory(): string
  */
 function fakeShip(array $overrides = []): void
 {
+    forgetUsageLimits();
     $range = SHIP_BASE.'..'.SHIP_END;
 
     Process::fake([

@@ -40,6 +40,14 @@ it('reviews the unpushed commits against their spec and prints the result withou
     Process::assertNotRan(fn ($process) => str_starts_with($process->command, 'gh issue create') || str_contains($process->command, '/statuses/'));
 });
 
+it('gives the reviewer ten minutes', function () {
+    fakeReview();
+
+    $this->artisan('shipkit:review')->assertSuccessful();
+
+    Process::assertRan(fn ($process) => str_starts_with($process->command, 'claude -p ') && $process->timeout === 600);
+});
+
 it('files the findings as one review issue and fails the status when a check was weakened', function () {
     $issueBody = null;
 
