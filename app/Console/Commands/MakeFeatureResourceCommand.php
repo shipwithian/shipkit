@@ -121,7 +121,6 @@ class MakeFeatureResourceCommand extends Command
             "Now make it yours: the vocabulary and invariants in .ai/rules/features/{$slug}.md, who may see and do what in the policy, the page's wording, the icon in resources/js/navigation/{$slug}.ts, and each column's width.",
             'Anyone with the permission "'.$permission.'" may see and change everything; the super admin has it once seeded.',
             ...($archive ? [] : ['Deleting is permanent. When people would rather archive, start again with --archive.']),
-            'Add its journey to .ai/skills/verify-app/features/.',
         ]);
 
         return self::SUCCESS;
