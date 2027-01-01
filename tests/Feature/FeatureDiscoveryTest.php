@@ -5,7 +5,6 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\UserPermissionSeeder;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('tells the sidebar which lists a visitor may open', function () {
@@ -18,19 +17,14 @@ it('tells the sidebar which lists a visitor may open', function () {
 });
 
 it('loads a feature\'s own route file inside the app\'s domain', function () {
-    $files = new Filesystem;
-    $routes = sys_get_temp_dir().'/shipkit-routes-'.Str::uuid();
-    $files->copyDirectory(base_path('routes'), $routes);
-    $files->put($routes.'/features/discovery.php', "<?php\n\nIlluminate\\Support\\Facades\\Route::get('/discovered', App\\Http\\Controllers\\AppInfo\\HomeController::class)->name('discovered');\n");
+    $routes = scratchDirectory('routes');
+    (new Filesystem)->copyDirectory(base_path('routes'), $routes);
+    file_put_contents($routes.'/features/discovery.php', "<?php\n\nIlluminate\\Support\\Facades\\Route::get('/discovered', App\\Http\\Controllers\\AppInfo\\HomeController::class)->name('discovered');\n");
 
-    try {
-        require $routes.'/web.php';
-        Route::getRoutes()->refreshNameLookups();
+    require $routes.'/web.php';
+    Route::getRoutes()->refreshNameLookups();
 
-        expect(Route::has('discovered'))->toBeTrue();
-    } finally {
-        $files->deleteDirectory($routes);
-    }
+    expect(Route::has('discovered'))->toBeTrue();
 });
 
 it('names a policy that exists in every sidebar item that is hidden from some', function () {

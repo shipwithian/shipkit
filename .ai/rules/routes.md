@@ -7,7 +7,7 @@ paths:
 
 ## Give each feature its own file
 
-A feature's web routes go in `routes/features/{feature}.php`, which `make:feature` creates and `routes/web.php` loads inside the app's domain. Only settings, access control, and pages of no feature are elsewhere, so features built at the same time never edit the same file.
+A feature's web routes go in `routes/features/{feature}.php`, which `make:feature` creates and `routes/web.php` loads inside the app's domain. Features built at the same time then never edit the same file. A route a signed-out visitor may open goes in the same file, outside its `auth` group. Only a page that belongs on the public website's own domain (`PUBLIC_DOMAIN`) goes in the public group of `routes/web.php`, with the landing page.
 
 ## Link by route name
 

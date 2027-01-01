@@ -5,7 +5,7 @@ paths:
 
 # The trunk
 
-Every change goes to one branch, the trunk: `php artisan config:show shipkit.workflow.trunk`, `main` unless the project set `SHIPKIT_TRUNK`. By default there are no pull requests. Small increments reach the trunk often, each one checked before the push, reviewed after it, and deployed once CI is green on the trunk. Big batches are where integration goes wrong; small increments, validated often, are what keep the trunk deployable. When `shipkit:ship` says the review cannot run, run `php artisan shipkit:doctor` and tell the user what it reports, rather than shipping with `--review=later`.
+Every change goes to one branch, the trunk: `php artisan config:show shipkit.workflow.trunk`, `main` unless the project set `SHIPKIT_TRUNK`. By default there are no pull requests. Small increments reach the trunk often, each one checked before the push, reviewed after it, and deployed once CI is green on the trunk. Big batches are where integration goes wrong; small increments, validated often, are what keep the trunk deployable. When `shipkit:ship` says the review cannot run, run `php artisan shipkit:doctor` and tell the user what it reports, rather than shipping with `--review=later`. The setup itself, outside contributors, and releases are in `.ai/rules/trunk-upkeep.md`.
 
 ## One session, one change, one worktree
 

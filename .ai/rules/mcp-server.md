@@ -10,7 +10,7 @@ paths:
 
 # MCP server
 
-How the servers themselves work: who may act, guests, clients, and scopes. Writing a tool needs only the `mcp` rule.
+How the servers themselves work: who may act, guests, clients, and scopes. Writing a tool for signed-in users needs only the `mcp` rule.
 
 ## Only verified users act
 

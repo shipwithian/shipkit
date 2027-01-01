@@ -5,7 +5,7 @@ paths:
 
 # MCP tools
 
-An MCP tool lets an AI client (Claude, ChatGPT, Codex) act as the signed-in user. A tool is delivery code, like a controller: it authorizes, validates, calls one Query or Action, and returns structured content.
+An MCP tool lets an AI client (Claude, ChatGPT, Codex) act as the signed-in user. A tool is delivery code, like a controller: it authorizes, validates, calls one Query or Action, and returns structured content. Read `.ai/rules/mcp-server.md` as well for a tool signed-out visitors may call, one an unverified user may call, or a new scope.
 
 ## What the architecture check covers
 
