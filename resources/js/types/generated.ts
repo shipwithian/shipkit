@@ -194,6 +194,7 @@ export type SecurityEditProps = {
 export type SharedProps = {
     readonly name: string;
     readonly auth: AuthProps;
+    readonly viewable: string[];
     readonly sidebarOpen: boolean;
     readonly flags: Record<string, boolean>;
 };

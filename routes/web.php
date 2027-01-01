@@ -19,4 +19,9 @@ AppDomains::group(AppDomains::appDomain(), function (): void {
 
     require __DIR__.'/settings.php';
     require __DIR__.'/access-control.php';
+
+    // Each feature's own file, so features built at the same time never edit the same one.
+    foreach (glob(__DIR__.'/features/*.php') ?: [] as $routes) {
+        require $routes;
+    }
 });

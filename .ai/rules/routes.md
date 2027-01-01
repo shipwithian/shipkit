@@ -5,6 +5,10 @@ paths:
 
 # Routes
 
+## Give each feature its own file
+
+A feature's web routes go in `routes/features/{feature}.php`, which `make:feature` creates and `routes/web.php` loads inside the app's domain. Only settings, access control, and pages of no feature are elsewhere, so features built at the same time never edit the same file.
+
 ## Link by route name
 
 Build links to other pages with `route()` in PHP and the Wayfinder functions from `@/routes` or `@/actions` in the frontend, never a written-out path.

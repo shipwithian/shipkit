@@ -12,6 +12,9 @@
 /.ai/rules/index.md merge=union
 /.ai/skills/verify-app/features/README.md merge=union
 
+# Generated: both sides' types are kept, and composer ci:check rewrites it when they are out of order.
+/resources/js/types/generated.ts merge=union
+
 /README.md export-ignore
 /.github/workflows/fresh-project.yml export-ignore
 /.github/scripts/fresh-project.sh export-ignore

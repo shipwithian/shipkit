@@ -1,7 +1,6 @@
 ---
 paths:
     - 'tests/ShipKit/**'
-    - '.ai/rules/*.md'
     - '.ai/guidelines/**'
 ---
 
@@ -106,6 +105,7 @@ Each architecture rule and what makes it fail when broken. A rule whose enforcer
 | A weakened, skipped, or removed check is caught | Partial: `php artisan shipkit:checks` (`ChecksCommandTest`) refuses deleting, thinning, or skipping a test this table lists, before the push and again in CI, unless a `Weakens-check` trailer names it. An emptied test body and a weakened check that is not a listed test are caught only by `review-diff`, as a `fix-first` finding after the push |
 | Tests create records with factories, and links use route names or Wayfinder functions | Review only |
 | Every page is listed for the browser suite, in one file of `tests/Browser/pages` | `tests/ShipKit/BrowserPagesTest.php`, in `composer ci:check` |
+| A feature's routes, sidebar item, and permission seeder are found without editing a shared file, and an item's `viewable` names a policy that exists | `tests/Feature/FeatureDiscoveryTest.php` |
 | Every page renders on the server, without `window` or `document` | `tests/Browser/ServerRenderingTest.php`, in `composer test:browser` |
 | A list table shows every column on a desktop, with a long value in every row | `tests/Browser/PagesTest.php`, in `composer test:browser` |
 | A line break in submitted text counts as one character, as the browser counts it | `NormalizeLineBreaks` middleware, `tests/Feature/NormalizeLineBreaksTest.php` |

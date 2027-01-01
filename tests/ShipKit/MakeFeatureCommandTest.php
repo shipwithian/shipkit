@@ -64,6 +64,12 @@ it('scaffolds the Actions, Queries, feature test, and MCP tool folders and the r
         ->not->toContain('{{');
 });
 
+it('gives the feature a route file of its own', function () {
+    $this->artisan('make:feature', ['name' => 'BillingAccounts'])->assertSuccessful()->run();
+
+    expect(file_get_contents($this->scratchPath.'/routes/features/billing-accounts.php'))->toContain("Route::middleware(['auth', 'verified'])");
+});
+
 it('loads the rule for the feature\'s delivery code, likely model, and policy', function (string $path) {
     $this->artisan('make:feature', ['name' => 'BillingAccounts'])->assertSuccessful();
 

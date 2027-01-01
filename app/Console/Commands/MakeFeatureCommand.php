@@ -76,12 +76,16 @@ class MakeFeatureCommand extends Command
 
         $this->addIndexRow($files, $paths, $slug);
 
+        $files->ensureDirectoryExists(base_path('routes/features'));
+        $files->put(base_path("routes/features/{$slug}.php"), $files->get(__DIR__.'/../../../stubs/feature-routes.stub'));
+
         $this->components->info("Created the {$feature} feature.");
         $this->components->bulletList([
             "Fill in .ai/rules/features/{$slug}.md with the feature's vocabulary and invariants as they emerge.",
             "Add writes as Actions in app/Actions/{$feature} and reads as Queries in app/Queries/{$feature}; list each one in the rule file.",
             'Put models in app/Models and guard their invariants with ensure...() methods called from guardCreate()/guardUpdate()/guardDelete(), using GuardsInvariants.',
             "Put web controllers and requests in app/Http/Controllers/{$feature} and app/Http/Requests/{$feature}.",
+            "Add its routes to routes/features/{$slug}.php, which routes/web.php loads, and its sidebar item in resources/js/navigation/{$slug}.ts (the js rule).",
             "Create its permissions with `php artisan make:feature-permissions {$feature} 'manage ... resource'`, which also gets them into production.",
             $withMcp
                 ? "Put MCP tools in app/Mcp/Tools/{$feature}, where the server finds them, with `php artisan make:mcp-tool {$feature}/{Name}Tool`, and follow the mcp rule."

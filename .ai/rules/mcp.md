@@ -1,7 +1,6 @@
 ---
 paths:
     - 'app/Mcp/**'
-    - 'routes/ai.php'
 ---
 
 # MCP tools
@@ -39,16 +38,6 @@ In `handle()`, the first thing a tool does is `Gate::forUser($user)->authorize(.
 
 A tool that looks a record up first authorizes an ability that proves the caller may know the record exists, because a "not found" answer and a refusal tell them apart. The class-level `viewAny` does that only when everyone who passes it may see every record the lookup can find. Where some are hidden, such as drafts from readers, following `delete_role` with `viewAny` would reveal them: authorize the ability that sees or changes them, or answer the same "not found" for a record the caller may not see.
 
-## Only verified users act
-
-The app's server runs every tool through `App\Mcp\Methods\CallToolWhenVerified`, which refuses a user whose email address is not verified, as the `verified` middleware does on the web. Only the profile tools carry `#[App\Support\Mcp\AllowsUnverifiedEmail]`, so a mistyped address can be corrected; `McpEndpointTest` pins that list.
-
-## Override a protocol method in `app/Mcp/Methods`
-
-A class that changes how the server answers an MCP protocol method, such as `tools/call`, lives in `app/Mcp/Methods`, extends Laravel MCP's method class, and is registered with `addMethod()` in the server's `boot()`. Use one only for behaviour every tool must share; anything one tool does stays in the tool.
-
-It is delivery code, like a tool, and runs before one. Laravel MCP hands it the JSON-RPC message and the server context, neither of which carries the user, so `CallToolWhenVerified` reads the user from the MCP request, `Laravel\Mcp\Request::user()`, exactly as a tool's `$request->user()` does. Nothing below delivery may do the same: `ArchitectureTest` refuses ambient request state in Actions, Queries, models, and `app/Mcp/Support`.
-
 ## Describe the tool and its result
 
 Declare `schema()` for the input and `outputSchema()` for the result, and return `Response::structured()` listing every exposed field one by one, never a whole model, a secret, or another user's data. Annotate explicitly, because MCP clients treat a tool that is not read-only and does not say otherwise as destructive: `#[IsReadOnly]` for a tool that changes nothing, `#[IsDestructive]` for a consequential one, `#[IsDestructive(false)]` for a harmless write, and `#[IsIdempotent]` when repeating the call has no further effect.
@@ -59,11 +48,11 @@ Laravel MCP turns any exception other than validation and authorization into "An
 
 ## Confirm consequential actions
 
-A tool is **consequential** when its effect costs money, cannot be undone, or affects someone other than the actor: placing an order, charging a card, cancelling a booking, deleting a record. Mark it `#[IsDestructive]`, so AI clients ask the user before calling it, type-hint `App\Mcp\Support\ConsequentialActionConfirmation` in `handle()`, and run its action through `confirmBeforeActing()`:
+A tool is **consequential** when its effect costs money, cannot be undone, or affects another person directly, such as their account, access, or booking: placing an order, charging a card, cancelling a booking, deleting a record. An edit to a shared record that can be edited back is not. Mark it `#[IsDestructive]`, so AI clients ask the user before calling it, type-hint `App\Mcp\Support\ConsequentialActionConfirmation` in `handle()`, and run its action through `confirmBeforeActing()`:
 
 - The first call returns a `summary` and a `confirmation_token` and changes nothing. The summary names what changes, not ids. When the act would certainly be refused, the first call says so instead: the summary closure calls the model's `ensure...()` method that the Action relies on, never a copy of the rule.
 - The call with the token acts. The token lasts ten minutes, is bound to the tool, the exact arguments, and the user, and is single-use.
-- Repeating the confirmed call returns the first result without acting again, so a retry never orders twice. The token is the idempotency key. `App\Mcp\Methods\CallToolWhenVerified` answers a repeat before the tool runs, so it still works when acting changed what the tool checks (the record is deleted, the email is now taken) and no tool writes anything for it. The repeat must send the same arguments as the confirmed call, from the same user to the same tool, before the token expires; it runs nothing, so it does not authorize again. A repeat that arrives while the first is still running answers "still being processed"; the lock lasts at most two minutes, so a crashed worker cannot block its token for longer.
+- Repeating the confirmed call returns the first result without acting again, so a retry never orders twice. The server does this before the tool runs, so no tool writes anything for it.
 
 The token proves the model saw this exact summary; the human gate is the AI client's own approval prompt for destructive tools. Single use needs a cache every worker shares and that does not evict early (database or Redis), because the lock and the first result live there.
 
@@ -74,15 +63,3 @@ A tool need not confirm every call. When only some calls are consequential, such
 ## Record which client acted
 
 `App\Http\Middleware\ShareChannel` puts the request's `App\Support\Channel` into Laravel's `Context` (kind and OAuth client id), so every log line records where a change came from. A controller or tool type-hints `Channel` to receive it, with the client's name filled in, and passes it to the Action as an explicit parameter after the subject, as `UpdateProfileAction` does. The Action records it once its write succeeds, with `$channel->logInfo('Role created', [...])` or on its own record; every write Action takes it, and Actions never read the request or the context to find it. Trust the `client_id`, never the `client_name`: the name is whatever the client called itself when it registered.
-
-## Tools for signed-out visitors
-
-A server marked `#[App\Support\Mcp\ForGuests]` is for visitors who have not signed in, such as `App\Mcp\Servers\PublicServer` at `/mcp/public`. Its route has no authentication middleware and a per-address rate limit (`throttle:mcp-public`). Every tool it registers is `#[IsReadOnly]`. A guest tool still authorizes first, with `Gate::forUser($user)` where `$user` is null, against an ability whose closure or policy method takes `?User`. It returns only what anyone may read: public facts such as a menu or opening hours. Never return a user's data, other users' data, or anything an anonymous caller could use to enumerate accounts. Never register one tool in both a guest server and the signed-in server; give the guest version its own tool.
-
-## Redirects and client identity
-
-An AI client registers itself, so anything it declares is unverified. `config/mcp.php` limits where a client may send the user after approval to `https://claude.ai`, `https://chatgpt.com`, and localhost, plus `MCP_REDIRECT_DOMAINS` (comma-separated, with scheme); the consent screen shows that destination. A `*` in `MCP_REDIRECT_DOMAINS` is ignored, because it would let any site register as a trusted client and collect consent.
-
-## Scopes
-
-`/mcp` requires the `mcp:use` scope. A self-registered AI client is limited to `mcp:use`, so it never reaches `/api/v1`; a personal access token carries both `api` and `mcp:use`. Add a scope to `App\Enums\ApiScope` with a description the consent screen shows.

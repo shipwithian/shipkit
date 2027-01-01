@@ -17,7 +17,6 @@ beforeEach(function () {
     $files = new Filesystem;
     $files->ensureDirectoryExists($this->scratchPath.'/app/Actions/Vendors');
     $files->ensureDirectoryExists($this->scratchPath.'/database/seeders');
-    $files->put($this->scratchPath.'/database/seeders/DatabaseSeeder.php', "<?php\n\n\$this->call([AccessControlSeeder::class, UserPermissionSeeder::class]);\n");
 
     app()->setBasePath($this->scratchPath);
 });
@@ -61,22 +60,6 @@ it('writes a seeder and migration that give the super admin the permissions', fu
         ->toContain('manage vendors resource', 'approve vendors');
 });
 
-it('adds the seeder to the ones DatabaseSeeder calls', function () {
-    makeVendorPermissions($this)->assertSuccessful()->run();
-
-    expect(file_get_contents($this->scratchPath.'/database/seeders/DatabaseSeeder.php'))
-        ->toContain('$this->call([AccessControlSeeder::class, UserPermissionSeeder::class, VendorPermissionSeeder::class]);');
-});
-
-it('keeps a list of seeders written one to a line that way', function () {
-    (new Filesystem)->put($this->scratchPath.'/database/seeders/DatabaseSeeder.php', "<?php\n\n        \$this->call([\n            AccessControlSeeder::class,\n        ]);\n");
-
-    makeVendorPermissions($this)->assertSuccessful()->run();
-
-    expect(file_get_contents($this->scratchPath.'/database/seeders/DatabaseSeeder.php'))
-        ->toContain("\$this->call([\n            AccessControlSeeder::class,\n            VendorPermissionSeeder::class,\n        ]);");
-});
-
 it('drops the placeholder from a test folder that now holds a test', function () {
     $placeholder = $this->scratchPath.'/tests/Feature/Vendors/.gitkeep';
     (new Filesystem)->ensureDirectoryExists(dirname($placeholder));
@@ -85,15 +68,6 @@ it('drops the placeholder from a test folder that now holds a test', function ()
     makeVendorPermissions($this)->assertSuccessful()->run();
 
     expect($placeholder)->not->toBeFile();
-});
-
-it('starts an empty list of seeders', function () {
-    (new Filesystem)->put($this->scratchPath.'/database/seeders/DatabaseSeeder.php', "<?php\n\n\$this->call([]);\n");
-
-    makeVendorPermissions($this)->assertSuccessful()->run();
-
-    expect(file_get_contents($this->scratchPath.'/database/seeders/DatabaseSeeder.php'))
-        ->toContain('$this->call([VendorPermissionSeeder::class]);');
 });
 
 it('refuses to write over a feature\'s permissions, and says how to add one', function () {

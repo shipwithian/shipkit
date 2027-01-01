@@ -14,7 +14,8 @@ Before planning or editing, find the row whose globs match the file's path and r
 | app/Policies/** | .ai/rules/policies.md |
 | app/Enums/** | .ai/rules/enums.md |
 | app/Flags/** | .ai/rules/flags.md |
-| app/Mcp/**, routes/ai.php | .ai/rules/mcp.md |
+| app/Mcp/** | .ai/rules/mcp.md |
+| app/Mcp/Servers/**, app/Mcp/Methods/**, app/Mcp/Support/**, app/Mcp/Concerns/**, config/mcp.php, routes/ai.php | .ai/rules/mcp-server.md |
 | app/Http/Controllers/** | .ai/rules/controllers.md |
 | app/Http/Requests/** | .ai/rules/requests.md |
 | app/Http/Resources/**, app/Http/Props/**, app/Http/Middleware/HandleInertiaRequests.php | .ai/rules/responses.md |
@@ -25,7 +26,8 @@ Before planning or editing, find the row whose globs match the file's path and r
 | database/factories/** | .ai/rules/factories.md |
 | database/seeders/** | .ai/rules/seeders.md |
 | ** | .ai/rules/branches.md |
+| .github/**, config/shipkit.php, app/Support/Ship/**, app/Support/Review/** | .ai/rules/trunk-upkeep.md |
 | routes/** | .ai/rules/routes.md |
 | tests/** | .ai/rules/tests.md |
-| tests/ShipKit/**, .ai/rules/*.md, .ai/guidelines/** | .ai/rules/enforcement.md |
+| tests/ShipKit/**, .ai/guidelines/** | .ai/rules/enforcement.md |
 | ** | .ai/rules/general.md |

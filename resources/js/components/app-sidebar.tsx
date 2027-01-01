@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Globe, LayoutGrid } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavAppearance } from '@/components/nav-appearance';
@@ -14,15 +14,26 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard, home } from '@/routes';
-import type { NavItem } from '@/types';
+import type { FeatureNavItem, NavItem } from '@/types';
+
+const featureNavItems = Object.values(
+    import.meta.glob<FeatureNavItem>('../navigation/*.ts', {
+        eager: true,
+        import: 'default',
+    }),
+).sort((a, b) => a.title.localeCompare(b.title));
 
 export function AppSidebar() {
+    const { viewable } = usePage().props;
     const mainNavItems: NavItem[] = [
         {
             title: 'Dashboard',
             href: dashboard(),
             icon: LayoutGrid,
         },
+        ...featureNavItems.filter(
+            (item) => !item.viewable || viewable.includes(item.viewable),
+        ),
     ];
 
     return (

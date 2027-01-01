@@ -87,7 +87,6 @@ class MakeFeaturePermissionsCommand extends Command
 
         $this->components->info("Created {$enum} and what gets its permissions into production:");
         $this->components->bulletList(array_keys($targets));
-        $this->registerSeeder($files, $seeder);
         $this->components->bulletList([
             "Check them in the feature's policy, such as \$user->can({$enum}::".array_key_first($cases).'->value).',
             'The super admin holds them only once seeded: a test that needs that seeds DatabaseSeeder.',
@@ -114,32 +113,5 @@ class MakeFeaturePermissionsCommand extends Command
 
             return implode("\n", $imports)."\n";
         }, $contents);
-    }
-
-    /**
-     * Add the seeder to the ones `DatabaseSeeder` calls, so a fresh database gets the permissions.
-     */
-    private function registerSeeder(Filesystem $files, string $seeder): void
-    {
-        $path = base_path('database/seeders/DatabaseSeeder.php');
-        $contents = $files->exists($path) ? $files->get($path) : '';
-        $registered = preg_replace_callback(
-            '/(\$this->call\(\[)(.*?)(,?)(\s*\]\);)/s',
-            fn (array $match): string => trim($match[2]) === ''
-                ? "{$match[1]}{$seeder}::class]);"
-                : $match[1].$match[2].','.(str_contains($match[2], "\n") ? "\n            " : ' ')."{$seeder}::class".$match[3].$match[4],
-            $contents,
-            1,
-            $count,
-        );
-
-        if ($count === 0) {
-            $this->components->warn("DatabaseSeeder calls no list of seeders; call {$seeder} from it yourself.");
-
-            return;
-        }
-
-        $files->put($path, (string) $registered);
-        $this->components->info("Added {$seeder} to DatabaseSeeder.");
     }
 }

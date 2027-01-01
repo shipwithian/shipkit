@@ -9,13 +9,14 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Flags\Flags;
+use App\Support\Navigation\ViewableModels;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
-    public function __construct(private readonly Flags $flags) {}
+    public function __construct(private readonly Flags $flags, private readonly ViewableModels $viewableModels) {}
 
     /**
      * The root template that's loaded on the first page visit.
@@ -59,6 +60,7 @@ class HandleInertiaRequests extends Middleware
                     viewPermissions: Gate::allows('viewAny', Permission::class),
                     viewUsers: Gate::allows('viewAny', User::class),
                 )),
+                viewable: $this->viewableModels->for($request->user()),
                 sidebarOpen: ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
                 flags: $this->flags->activeFor($request->user()),
             ),

@@ -11,7 +11,7 @@ Work in parallel only when slices are independent. Two slices that edit the same
 
 ## Steps
 
-1. **Split.** List the slices, each with its outcome in one line, the files and folders it owns, and the slices it waits for. Done when no file is owned twice, apart from the tables that merge by themselves (`.ai/rules/index.md`, `.ai/rules/enforcement.md`).
+1. **Split.** List the slices, each with its outcome in one line, the files and folders it owns, and the slices it waits for. Done when no file is owned twice, apart from the tables that merge by themselves (`.ai/rules/index.md`, `.ai/rules/enforcement.md`). A feature's routes, sidebar item, permission seeder, and tools are files of its own that the app discovers.
 2. **Ship the base first**, from the lead's worktree: the feature folder and rule file, the migrations, models, factories, permissions, and anything else two slices need. Builders start from a trunk that has it. Done when it is pushed.
 3. **Create the worktrees**: `php artisan shipkit:worktree {slice}` for each, which may run at the same time.
 4. **Brief the builders**, all in one message, each with a model and effort from the sub-agents guideline. A brief holds:

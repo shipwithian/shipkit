@@ -81,7 +81,7 @@ it('describes the trunk workflow, not pull requests', function () {
         $inOptInSection = false;
 
         foreach (file($document) ?: [] as $number => $line) {
-            if ($relative === '.ai/rules/branches.md' && preg_match('/^## /', $line) === 1) {
+            if ($relative === '.ai/rules/trunk-upkeep.md' && preg_match('/^## /', $line) === 1) {
                 $inOptInSection = str_starts_with(trim($line), '## Outside contributors and opt-in approval');
             }
 

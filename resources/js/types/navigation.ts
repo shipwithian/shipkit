@@ -12,3 +12,9 @@ export type NavItem = {
     icon?: LucideIcon | null;
     isActive?: boolean;
 };
+
+/** A feature's item in the main sidebar, exported from `resources/js/navigation/{feature}.ts`. */
+export type FeatureNavItem = NavItem & {
+    /** The model whose policy's `viewAny` decides who sees the item; leave it out for everyone. */
+    viewable?: string;
+};

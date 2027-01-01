@@ -5,7 +5,7 @@ paths:
 
 # The trunk
 
-Every change goes to one branch, the trunk: `php artisan config:show shipkit.workflow.trunk`, `main` unless the project set `SHIPKIT_TRUNK`. By default there are no pull requests. Small increments reach the trunk often, each one checked before the push, reviewed after it, and deployed once CI is green on the trunk. Big batches are where integration goes wrong; small increments, validated often, are what keep the trunk deployable. `php artisan shipkit:doctor` checks everything the flow relies on: `gh` signed in to a GitHub origin, the configured review runner (`shipkit.review.runner`, `claude` or `codex`), the trunk as GitHub's default branch, a ruleset that blocks deleting and force-pushing it, and the `review` label; `--fix` sets up what it can. Where a private repository's plan offers no rulesets, it only warns that the trunk is unprotected, unless `shipkit.workflow.require_approval` is on. `shipkit:ship` refuses to start when the review could not run; if it does, run `shipkit:doctor` and tell the user what it reports, rather than shipping with `--review=later`.
+Every change goes to one branch, the trunk: `php artisan config:show shipkit.workflow.trunk`, `main` unless the project set `SHIPKIT_TRUNK`. By default there are no pull requests. Small increments reach the trunk often, each one checked before the push, reviewed after it, and deployed once CI is green on the trunk. Big batches are where integration goes wrong; small increments, validated often, are what keep the trunk deployable. When `shipkit:ship` says the review cannot run, run `php artisan shipkit:doctor` and tell the user what it reports, rather than shipping with `--review=later`.
 
 ## One session, one change, one worktree
 
@@ -51,11 +51,3 @@ When CI goes red on the trunk or production misbehaves, fixing it comes before a
 `shipkit:ship` files the review's findings as one GitHub issue labelled `review` and assigned to the person who pushed. The session that pushed fixes its own `review` issue in its next increment, `fix-first` findings before any other, and closes it from the commit that fixes it ("Fixes #90"), keeping the ticket's "Refs #41" beside it so `shipkit:review` reviews the fix against the ticket. `shipkit:doctor` warns about a `review` issue open longer than `shipkit.ship.review_issue_days`.
 
 An issue nobody is working on, because its session ended, is claimed before it is fixed: `gh issue comment <number> --body "Fixing in <worktree>"`, and only when no such comment from the last day is there. That keeps agents that share one GitHub account from fixing the same issue twice.
-
-## Outside contributors and opt-in approval
-
-Outside contributors without push access to the trunk—and teams that explicitly opt into pre-merge human approval (`shipkit.workflow.require_approval`)—integrate through pull requests instead of pushing straight to the trunk. CI still runs `composer ci:check` and `shipkit:checks` on those pull requests. When `shipkit.ship.review` is `ci`, `.github/workflows/review.yml` reviews same-repo pull requests automatically; otherwise (and always for fork pull requests, so repository API secrets are never exposed to forks), maintainers review them with `php artisan shipkit:review --pr=<number> --publish`, which comments on the pull request and sets `shipkit/review` on its head commit. See `docs/branch-protection.md`.
-
-## Releases
-
-In a project created from ShipKit, a release is a `vMAJOR.MINOR.PATCH` tag on the trunk, cut by the maintainer, and the tags are the version's source of truth. Nothing needs merging to release: the trunk is always what would ship. ShipKit itself has no releases: a new project is created from its trunk, as with Laravel's starter kits.

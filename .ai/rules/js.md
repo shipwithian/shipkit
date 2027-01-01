@@ -54,7 +54,9 @@ The server sends dates as ISO 8601. Show a moment with `dateTime()` from `@/lib/
 
 Every item in a navigation list, the main sidebar and the Settings menu alike, has a `lucide-react` icon (`icon: Users`), so the lists scan at a glance and collapse to icons on a narrow screen.
 
-An item needs an entry in `NavigationAbilities` only when some signed-in users may not open its page; one everyone may open goes straight into the list. For a restricted item, also compute the boolean with the Gate in `HandleInertiaRequests`, list the item only when `auth.can` allows it, run `composer types:generate`, and update the `auth.can` shapes `InertiaAuthPermissionsTest` pins.
+A feature's item in the main sidebar is the default export of `resources/js/navigation/{feature}.ts`, which the sidebar finds by itself: `export default { title: 'Suppliers', href: index(), icon: Truck, viewable: 'Supplier' } satisfies FeatureNavItem;`. `viewable` names the model whose policy's `viewAny` decides who sees it; leave it out when every signed-in user may open the page. Never add a feature to `app-sidebar.tsx`, so features built at the same time do not conflict.
+
+An item in the Settings menu needs an entry in `NavigationAbilities` only when some signed-in users may not open its page; one everyone may open goes straight into the list. For a restricted item, also compute the boolean with the Gate in `HandleInertiaRequests`, list the item only when `auth.can` allows it, run `composer types:generate`, and update the `auth.can` shapes `InertiaAuthPermissionsTest` pins.
 
 ## Build list pages from the list components
 
